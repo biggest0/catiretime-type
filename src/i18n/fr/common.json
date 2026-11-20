@@ -44,6 +44,8 @@
     "RATE_LIMITED": "Trop de tentatives. Veuillez patienter quelques minutes.",
     "SERVER_ERROR": "Une erreur s'est produite de notre côté. Veuillez réessayer.",
     "EMAIL_INVALID": "Saisissez une adresse courriel valide.",
+    "EMAIL_ALREADY_VERIFIED": "Votre courriel est déjà vérifié.",
+    "LOGIN_REQUIRED": "Connectez-vous, puis réessayez.",
     "NEW_PASSWORD_REQUIRED": "Choisissez un mot de passe.",
     "CONFIRM_PASSWORD_REQUIRED": "Saisissez de nouveau le même mot de passe.",
     "PASSWORDS_MISMATCH": "Les mots de passe ne correspondent pas.",
@@ -56,7 +58,11 @@
     "PASSWORD_RULE_NOT_MET": "pas encore respecté",
     "PASSWORD_RULES_UNMET": "Votre mot de passe ne respecte pas toutes les règles.",
     "VERIFY_EMAIL_SENT": "Nous avons envoyé un courriel de vérification à :",
-    "VERIFY_EMAIL_NEXT": "Cliquez sur le lien pour vérifier votre compte."
+    "VERIFY_EMAIL_NEXT": "Cliquez sur le lien pour vérifier votre compte.",
+    "VERIFY_RESEND": "Renvoyer le courriel de vérification",
+    "VERIFY_RESEND_IN": "Renvoyer dans {{seconds}}s",
+    "VERIFY_RESENDING": "Envoi en cours...",
+    "VERIFY_RESEND_SUCCESS": "Courriel de vérification envoyé !"
   },
   "FOOTER": {
     "BRAND_TAGLINE": "Exercices de dactylo par {{parentSite}}",

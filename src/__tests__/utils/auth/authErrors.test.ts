@@ -29,6 +29,8 @@ describe('authErrorMessage', () => {
 			['PAYLOAD_TOO_LARGE', en.AUTH.SERVER_ERROR],
 			['EMAIL_INVALID', en.AUTH.EMAIL_INVALID],
 			['CREDENTIALS_REQUIRED', en.AUTH.SERVER_ERROR],
+			['EMAIL_ALREADY_VERIFIED', en.AUTH.EMAIL_ALREADY_VERIFIED],
+			['USER_NOT_FOUND', en.AUTH.SERVER_ERROR],
 		])('translates %s', (code, message) => {
 			// a 400 alone would show the server's text: the code decides
 			const error = new ApiError(400, 'whatever the server wrote', code);
@@ -130,5 +132,76 @@ describe('authErrorMessage', () => {
 		['something that is not an error', 'oops'],
 	])('blames our side, not the network, for %s', (_label, thrown) => {
 		expect(authErrorMessage(t, thrown)).toBe(en.AUTH.SERVER_ERROR);
+	});
+
+	describe("a call that needs a session ('signedIn')", () => {
+		it.each(['SESSION_INVALID', 'ACCESS_TOKEN_REQUIRED', null])(
+			'asks the visitor to log in for a 401 (code %s)',
+			(code) => {
+				// by the time a 401 reaches the page, the API layer has already
+				// tried to refresh the session: there is none
+				const refused = new ApiError(401, 'Access token required', code);
+
+				expect(authErrorMessage(t, refused, 'signedIn')).toBe(
+					en.AUTH.LOGIN_REQUIRED
+				);
+			}
+		);
+	});
+
+	describe('an error from an RTK Query call (`.unwrap()`)', () => {
+		it("reads a refusal's code and text, as from an ApiError", () => {
+			const refused = {
+				status: 400,
+				data: {
+					error: 'Email is already verified',
+					code: 'EMAIL_ALREADY_VERIFIED',
+				},
+			};
+
+			expect(authErrorMessage(t, refused)).toBe(en.AUTH.EMAIL_ALREADY_VERIFIED);
+		});
+
+		it('reads a refusal without a code by its status, then its text', () => {
+			expect(authErrorMessage(t, { status: 429, data: { error: 'x' } })).toBe(
+				en.AUTH.RATE_LIMITED
+			);
+			expect(
+				authErrorMessage(t, { status: 400, data: { error: 'Pick another' } })
+			).toBe('Pick another');
+			expect(authErrorMessage(t, { status: 401, data: {} }, 'signedIn')).toBe(
+				en.AUTH.LOGIN_REQUIRED
+			);
+		});
+
+		it.each([
+			[
+				'fetch failed',
+				{ status: 'FETCH_ERROR', error: 'TypeError: Failed to fetch' },
+			],
+			['no answer in time', { status: 'TIMEOUT_ERROR', error: 'AbortError' }],
+		])("says the server couldn't be reached when %s", (_label, error) => {
+			expect(authErrorMessage(t, error)).toBe(en.AUTH.NETWORK_ERROR);
+		});
+
+		it.each([
+			[502, en.AUTH.SERVER_ERROR],
+			[429, en.AUTH.RATE_LIMITED],
+			// a success whose body isn't JSON: the server answered oddly
+			[200, en.AUTH.SERVER_ERROR],
+		])(
+			'reads a %i answer that was not JSON by its status',
+			(status, message) => {
+				// a proxy's HTML page, say
+				const notJson = {
+					status: 'PARSING_ERROR',
+					originalStatus: status,
+					data: '<html>…</html>',
+					error: 'SyntaxError: Unexpected token <',
+				};
+
+				expect(authErrorMessage(t, notJson)).toBe(message);
+			}
+		);
 	});
 });

@@ -44,6 +44,8 @@
     "RATE_LIMITED": "Too many attempts. Please wait a few minutes.",
     "SERVER_ERROR": "Something went wrong on our side. Please try again.",
     "EMAIL_INVALID": "Enter a valid email address.",
+    "EMAIL_ALREADY_VERIFIED": "Your email is already verified.",
+    "LOGIN_REQUIRED": "Log in, then try again.",
     "NEW_PASSWORD_REQUIRED": "Choose a password.",
     "CONFIRM_PASSWORD_REQUIRED": "Enter the same password again.",
     "PASSWORDS_MISMATCH": "Passwords do not match.",
@@ -56,7 +58,11 @@
     "PASSWORD_RULE_NOT_MET": "not met yet",
     "PASSWORD_RULES_UNMET": "Your password doesn't meet every rule.",
     "VERIFY_EMAIL_SENT": "We've sent a verification email to:",
-    "VERIFY_EMAIL_NEXT": "Click the link inside to verify your account."
+    "VERIFY_EMAIL_NEXT": "Click the link inside to verify your account.",
+    "VERIFY_RESEND": "Resend Verification Email",
+    "VERIFY_RESEND_IN": "Resend in {{seconds}}s",
+    "VERIFY_RESENDING": "Sending...",
+    "VERIFY_RESEND_SUCCESS": "Verification email sent!"
   },
   "FOOTER": {
     "BRAND_TAGLINE": "Typing practice by {{parentSite}}",

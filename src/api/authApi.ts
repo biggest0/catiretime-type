@@ -28,12 +28,13 @@ export class ApiError extends Error {
 /**
  * Picks the server's text and code out of a failed response's body, which
  * it sends as `{ "error": "Invalid email format", "code": "EMAIL_INVALID" }`.
+ * Also used by `authErrorMessage` for errors from RTK Query calls.
  *
  * @param payload - The parsed body, or null when it wasn't JSON.
  * @returns `text` (the body's `error`) and `code`, each undefined when the
  *   body has no such string.
  */
-function errorFields(payload: unknown): {
+export function errorFields(payload: unknown): {
 	text: string | undefined;
 	code: string | undefined;
 } {

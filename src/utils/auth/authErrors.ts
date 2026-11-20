@@ -1,15 +1,15 @@
 import type { TFunction } from 'i18next';
 
-import { ApiError } from '@/api/authApi';
+import { ApiError, errorFields } from '@/api/authApi';
 
 /**
  * The backend's error codes this app has a message for, and that message.
  * A code never changes meaning, so matching it is safe; the server's English
  * text isn't. Several codes can share a message.
  *
- * Here: the codes every app on the backend can get, and the sign-in and
- * register ones. The email-verification and password-reset codes come with
- * their pages. Left out on purpose: a refused origin (the browser hides that
+ * Here: the codes every app on the backend can get, and the sign-in,
+ * register and resend-verification ones. The verification link's and the
+ * password-reset codes come with their pages. Left out on purpose: a refused origin (the browser hides that
  * answer, so fetch fails first), the session codes (the session store acts
  * on the status), and the Google one-time code (its page names its own
  * problems).
@@ -32,6 +32,9 @@ const CODE_MESSAGES = {
 	PAYLOAD_TOO_LARGE: 'AUTH.SERVER_ERROR',
 	// the forms never send an empty field
 	CREDENTIALS_REQUIRED: 'AUTH.SERVER_ERROR',
+	EMAIL_ALREADY_VERIFIED: 'AUTH.EMAIL_ALREADY_VERIFIED',
+	// the session is valid but its account is gone: nothing the visitor can fix
+	USER_NOT_FOUND: 'AUTH.SERVER_ERROR',
 } as const;
 
 /** A code `CODE_MESSAGES` has a message for. */
@@ -49,9 +52,60 @@ function isKnownCode(code: string | null): code is KnownCode {
 }
 
 /**
+ * Turns an error from an RTK Query call into what `authApi` throws for the
+ * same failure, so one set of rules reads both. `.unwrap()` throws RTK
+ * Query's own plain objects, not `ApiError`s: `{ status: 400, data: { error,
+ * code } }` for a refusal, `{ status: 'FETCH_ERROR' }` when fetch failed,
+ * `{ status: 'PARSING_ERROR', originalStatus: 502 }` for an answer that
+ * wasn't JSON.
+ *
+ * @param error - What was caught.
+ * @returns An `ApiError` for a refusal, fetch's `TypeError` when the server
+ *   couldn't be reached, or the error unchanged (anything else, including an
+ *   `ApiError`).
+ */
+function fromQueryError(error: unknown): unknown {
+	// RTK Query's errors are plain objects with a status; authApi's are Errors
+	if (
+		error instanceof Error ||
+		typeof error !== 'object' ||
+		error === null ||
+		!('status' in error)
+	) {
+		return error;
+	}
+	const { status } = error;
+
+	// the server refused: its body holds the text and the code
+	if (typeof status === 'number') {
+		const { text, code } = errorFields('data' in error ? error.data : null);
+		return new ApiError(status, text ?? `HTTP ${status}`, code ?? null);
+	}
+
+	// a refusal whose body wasn't JSON (a proxy's error page): only its
+	// status is known, as in authApi
+	if (
+		status === 'PARSING_ERROR' &&
+		'originalStatus' in error &&
+		typeof error.originalStatus === 'number' &&
+		error.originalStatus >= 400
+	) {
+		return new ApiError(error.originalStatus, `HTTP ${error.originalStatus}`);
+	}
+
+	// fetch itself failed, or no answer came in time
+	if (status === 'FETCH_ERROR' || status === 'TIMEOUT_ERROR') {
+		return new TypeError('Failed to fetch');
+	}
+
+	return error;
+}
+
+/**
  * Turns whatever an auth call threw into a message for the visitor, in the
  * UI language. Pages show the result in `FormError`; they never show an
- * error's own text or test its wording.
+ * error's own text or test its wording. It reads what `authApi` throws and
+ * what an RTK Query call's `.unwrap()` throws alike.
  *
  * A refusal is read in order: its code, when the app knows it; else its
  * status (an answer from a server older than the codes, or with a code
@@ -59,18 +113,22 @@ function isKnownCode(code: string | null): code is KnownCode {
  * though in English only.
  *
  * @param t - The translate function from `useTranslation()`.
- * @param error - What was caught.
- * @param flow - Which form failed. For an answer without a known code, only
- *   on `'login'` does a 401 mean "wrong email or password"; elsewhere
+ * @param thrown - What was caught.
+ * @param flow - What kind of call failed, which decides what a 401 without
+ *   a known code means: on `'login'`, a wrong email or password; on
+ *   `'signedIn'` (a call that needs a session, made through RTK Query, which
+ *   has already tried to refresh it), that there's no session: log in. Else
  *   (default `'other'`) it's about a code or a link, and the server's text
  *   says which.
  * @returns The message, e.g. "Wrong email or password."
  */
 export function authErrorMessage(
 	t: TFunction,
-	error: unknown,
-	flow: 'login' | 'other' = 'other'
+	thrown: unknown,
+	flow: 'login' | 'signedIn' | 'other' = 'other'
 ): string {
+	const error = fromQueryError(thrown);
+
 	// the server answered with an error status
 	if (error instanceof ApiError) {
 		// its code names the problem exactly
@@ -79,6 +137,9 @@ export function authErrorMessage(
 		// no code the app knows: the status says what kind of problem it is
 		if (error.status === 401 && flow === 'login') {
 			return t('AUTH.INVALID_CREDENTIALS');
+		}
+		if (error.status === 401 && flow === 'signedIn') {
+			return t('AUTH.LOGIN_REQUIRED');
 		}
 		if (error.status === 409) return t('AUTH.EMAIL_IN_USE');
 		if (error.status === 429) return t('AUTH.RATE_LIMITED');
