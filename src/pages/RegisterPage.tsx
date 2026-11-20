@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 
+import { ResendVerification } from '@/components/common/auth/ResendVerification';
 import { FormError } from '@/components/common/form/FormError';
 import { PasswordRules } from '@/components/common/form/PasswordRules';
 import { TextField } from '@/components/common/form/TextField';
@@ -250,8 +251,9 @@ interface VerificationSentProps {
 
 /**
  * What the register page shows once the account exists: where the
- * verification email went, and what to do with it. The visitor is signed in
- * by then; the header shows it.
+ * verification email went, what to do with it, and a button to send it
+ * again (after a wait: one has just gone out). The visitor is signed in by
+ * then; the header shows it.
  *
  * @param props.email - The address the account was made for.
  * @returns The "check your inbox" view.
@@ -270,6 +272,9 @@ function VerificationSent({ email }: VerificationSentProps) {
 				    a long address wraps anywhere instead of widening the page */}
 				<p className="font-bold text-foreground wrap-anywhere">{email}</p>
 				<p>{t('AUTH.VERIFY_EMAIL_NEXT')}</p>
+				<div className="pt-4">
+					<ResendVerification justSent />
+				</div>
 			</div>
 		</section>
 	);

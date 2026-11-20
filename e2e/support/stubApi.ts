@@ -106,6 +106,34 @@ export async function stubRegister(
 }
 
 /**
+ * Answers the call that emails a signed-in account a new verification link.
+ * Without an argument the email "goes out"; pass a refusal to test a failed
+ * one.
+ *
+ * @param page - The test's page.
+ * @param refusal - The error answer to give instead.
+ * @returns How many resend calls the page has made so far, read when called.
+ */
+export async function stubResendVerification(
+	page: Page,
+	refusal?: Refusal
+): Promise<() => number> {
+	let calls = 0;
+	await page.route('**/auth/user/resend-verification', (route) => {
+		calls += 1;
+		if (!refusal) {
+			return route.fulfill({
+				status: 200,
+				json: { message: 'Verification email sent.' },
+			});
+		}
+		const { status, ...body } = refusal;
+		return route.fulfill({ status, json: body });
+	});
+	return () => calls;
+}
+
+/**
  * Answers the Google code exchange: the last step of a Google sign-in, made
  * by the Google return page. Without an argument it signs `TEST_USER` in.
  *

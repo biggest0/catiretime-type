@@ -246,6 +246,12 @@ describe('RegisterPage', () => {
 		expect(screen.queryByText('The home page')).not.toBeInTheDocument();
 		// the form and its button are gone: focus goes to the new heading
 		await waitFor(() => expect(heading).toHaveFocus());
+		// an email has just gone out, so sending another waits a while
+		expect(
+			screen.getByRole('button', {
+				name: en.AUTH.VERIFY_RESEND_IN.replace('{{seconds}}', '30'),
+			})
+		).toHaveAttribute('aria-disabled', 'true');
 	});
 
 	it('keeps the fields usable and ignores a second submit while registering', async () => {

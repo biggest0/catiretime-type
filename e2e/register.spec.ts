@@ -4,6 +4,7 @@ import en from '../src/i18n/en/common.json' with { type: 'json' };
 import {
 	stubAnonymousVisitor,
 	stubRegister,
+	stubResendVerification,
 	TEST_USER,
 } from './support/stubApi';
 
@@ -95,4 +96,38 @@ test('an email that already has an account is announced', async ({ page }) => {
 
 	await expect(page.getByRole('alert')).toHaveText(en.AUTH.EMAIL_IN_USE);
 	await expect(page.getByLabel('Email')).toHaveValue(TEST_USER.email);
+});
+
+test('the verification email can be sent again after 30 seconds', async ({
+	page,
+}) => {
+	// the page's own clock, moved on by the test instead of waiting
+	await page.clock.install();
+	await stubRegister(page);
+	const resendCalls = await stubResendVerification(page);
+	await page.goto('/register');
+
+	await page.getByLabel('Email').fill(TEST_USER.email);
+	await page.getByLabel('Password', { exact: true }).fill(GOOD_PASSWORD);
+	await page.getByLabel('Confirm Password').fill(GOOD_PASSWORD);
+	await page.getByRole('button', { name: 'Register' }).click();
+
+	// an email has just gone out: the button counts down first
+	const resend = page.getByRole('button', { name: /^Resend/ });
+	await expect(resend).toHaveText(
+		en.AUTH.VERIFY_RESEND_IN.replace('{{seconds}}', '30')
+	);
+	// 30 seconds later, all at once: as when a phone paused the tab's timers
+	await page.clock.fastForward(30_000);
+	await expect(resend).toHaveText(en.AUTH.VERIFY_RESEND);
+
+	await resend.click();
+
+	await expect(page.getByRole('status')).toHaveText(
+		en.AUTH.VERIFY_RESEND_SUCCESS
+	);
+	await expect(resend).toHaveText(
+		en.AUTH.VERIFY_RESEND_IN.replace('{{seconds}}', '30')
+	);
+	expect(resendCalls()).toBe(1);
 });
