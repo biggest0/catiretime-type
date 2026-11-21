@@ -31,6 +31,8 @@ describe('authErrorMessage', () => {
 			['CREDENTIALS_REQUIRED', en.AUTH.SERVER_ERROR],
 			['EMAIL_ALREADY_VERIFIED', en.AUTH.EMAIL_ALREADY_VERIFIED],
 			['USER_NOT_FOUND', en.AUTH.SERVER_ERROR],
+			['VERIFICATION_TOKEN_INVALID', en.AUTH.VERIFY_FAILED],
+			['VERIFICATION_TOKEN_REQUIRED', en.AUTH.VERIFY_FAILED],
 		])('translates %s', (code, message) => {
 			// a 400 alone would show the server's text: the code decides
 			const error = new ApiError(400, 'whatever the server wrote', code);

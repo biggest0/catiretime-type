@@ -134,6 +134,46 @@ export async function stubResendVerification(
 }
 
 /**
+ * Answers the call that checks the emailed verification link's token, as the
+ * backend does: the first token sent is accepted and then used up, so any
+ * later request is refused with `VERIFICATION_TOKEN_INVALID`. Pass a
+ * refusal to refuse every request instead.
+ *
+ * @param page - The test's page.
+ * @param refusal - The error answer to give every request.
+ * @returns The tokens the page has sent so far, read when called.
+ */
+export async function stubVerifyEmail(
+	page: Page,
+	refusal?: Refusal
+): Promise<() => string[]> {
+	const tokens: string[] = [];
+	await page.route('**/auth/user/verify-email', (route) => {
+		const body: unknown = route.request().postDataJSON();
+		const token =
+			typeof body === 'object' && body !== null && 'token' in body
+				? String(body.token)
+				: '';
+		tokens.push(token);
+
+		const answer = refusal ?? {
+			status: 401,
+			error: 'Invalid or expired verification token',
+			code: 'VERIFICATION_TOKEN_INVALID',
+		};
+		if (!refusal && tokens.length === 1) {
+			return route.fulfill({
+				status: 200,
+				json: { message: 'Email verified successfully.' },
+			});
+		}
+		const { status, ...json } = answer;
+		return route.fulfill({ status, json });
+	});
+	return () => tokens;
+}
+
+/**
  * Answers the Google code exchange: the last step of a Google sign-in, made
  * by the Google return page. Without an argument it signs `TEST_USER` in.
  *

@@ -32,6 +32,13 @@ export const GOOGLE_OAUTH_STATE = 'google_oauth_state';
 export const GOOGLE_OAUTH_RETURN_TO = 'google_oauth_return_to';
 
 /**
+ * The emailed verification link's token, once the backend has accepted it.
+ * A token works once: reloading the same link reads this instead of sending
+ * the spent token again, which the backend would refuse.
+ */
+export const VERIFIED_EMAIL_TOKEN = 'verified_email_token';
+
+/**
  * When this tab last reloaded itself to replace page files a deploy removed
  * (`RouteErrorBoundary`), so it never reloads in a loop.
  */

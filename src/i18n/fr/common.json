@@ -62,7 +62,13 @@
     "VERIFY_RESEND": "Renvoyer le courriel de vérification",
     "VERIFY_RESEND_IN": "Renvoyer dans {{seconds}}s",
     "VERIFY_RESENDING": "Envoi en cours...",
-    "VERIFY_RESEND_SUCCESS": "Courriel de vérification envoyé !"
+    "VERIFY_RESEND_SUCCESS": "Courriel de vérification envoyé !",
+    "VERIFY_VERIFYING": "Vérification en cours...",
+    "VERIFY_SUCCESS": "Votre adresse courriel a été vérifiée avec succès !",
+    "VERIFY_GO_HOME": "Aller à l'accueil",
+    "VERIFY_GO_TO_ACCOUNT": "Aller au compte",
+    "VERIFY_FAILED": "La vérification a échoué. Le lien est peut-être invalide ou expiré.",
+    "VERIFY_LOGIN_FOR_LINK": "Connectez-vous pour recevoir un nouveau lien."
   },
   "FOOTER": {
     "BRAND_TAGLINE": "Exercices de dactylo par {{parentSite}}",
@@ -86,6 +92,10 @@
     },
     "GOOGLE_CALLBACK": {
       "TITLE": "Connexion avec Google"
+    },
+    "VERIFY_EMAIL": {
+      "TITLE": "Vérifiez votre courriel",
+      "SUCCESS_TITLE": "Courriel vérifié"
     }
   },
   "SEO": {
@@ -108,6 +118,9 @@
     },
     "GOOGLE_CALLBACK": {
       "TITLE": "Connexion en cours"
+    },
+    "VERIFY_EMAIL": {
+      "TITLE": "Vérifiez votre courriel"
     }
   }
 }

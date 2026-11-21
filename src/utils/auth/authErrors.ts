@@ -8,11 +8,11 @@ import { ApiError, errorFields } from '@/api/authApi';
  * text isn't. Several codes can share a message.
  *
  * Here: the codes every app on the backend can get, and the sign-in,
- * register and resend-verification ones. The verification link's and the
- * password-reset codes come with their pages. Left out on purpose: a refused origin (the browser hides that
- * answer, so fetch fails first), the session codes (the session store acts
- * on the status), and the Google one-time code (its page names its own
- * problems).
+ * register, verification and resend-verification ones. The password-reset
+ * codes come with their pages. Left out on purpose: a refused origin (the
+ * browser hides that answer, so fetch fails first), the session codes (the
+ * session store acts on the status), and the Google one-time code (its page
+ * names its own problems).
  */
 const CODE_MESSAGES = {
 	INVALID_CREDENTIALS: 'AUTH.INVALID_CREDENTIALS',
@@ -35,6 +35,10 @@ const CODE_MESSAGES = {
 	EMAIL_ALREADY_VERIFIED: 'AUTH.EMAIL_ALREADY_VERIFIED',
 	// the session is valid but its account is gone: nothing the visitor can fix
 	USER_NOT_FOUND: 'AUTH.SERVER_ERROR',
+	// the emailed link: unknown, used or older than 24 hours, or cut short
+	// (the page sends no request for a link with no token at all)
+	VERIFICATION_TOKEN_INVALID: 'AUTH.VERIFY_FAILED',
+	VERIFICATION_TOKEN_REQUIRED: 'AUTH.VERIFY_FAILED',
 } as const;
 
 /** A code `CODE_MESSAGES` has a message for. */

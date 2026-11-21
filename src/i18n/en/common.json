@@ -62,7 +62,13 @@
     "VERIFY_RESEND": "Resend Verification Email",
     "VERIFY_RESEND_IN": "Resend in {{seconds}}s",
     "VERIFY_RESENDING": "Sending...",
-    "VERIFY_RESEND_SUCCESS": "Verification email sent!"
+    "VERIFY_RESEND_SUCCESS": "Verification email sent!",
+    "VERIFY_VERIFYING": "Verifying...",
+    "VERIFY_SUCCESS": "Your email has been verified successfully!",
+    "VERIFY_GO_HOME": "Go to home page",
+    "VERIFY_GO_TO_ACCOUNT": "Go to account",
+    "VERIFY_FAILED": "Verification failed. The link may be invalid or expired.",
+    "VERIFY_LOGIN_FOR_LINK": "Log in to have a new link sent."
   },
   "FOOTER": {
     "BRAND_TAGLINE": "Typing practice by {{parentSite}}",
@@ -86,6 +92,10 @@
     },
     "GOOGLE_CALLBACK": {
       "TITLE": "Signing in with Google"
+    },
+    "VERIFY_EMAIL": {
+      "TITLE": "Verify your email",
+      "SUCCESS_TITLE": "Email verified"
     }
   },
   "SEO": {
@@ -108,6 +118,9 @@
     },
     "GOOGLE_CALLBACK": {
       "TITLE": "Signing in"
+    },
+    "VERIFY_EMAIL": {
+      "TITLE": "Verify your email"
     }
   }
 }
