@@ -1,16 +1,9 @@
 import { cva } from 'class-variance-authority';
 
-/**
- * The button class recipe: give it a variant and a size, get back the
- * classes. `Button` uses it, and it can make a link look like a button
- * without rendering `Button`. Kept out of `Button.tsx` so that file exports
- * only the component, which Fast Refresh needs to hot-swap it.
- *
- * @param options - `variant` and `size` (both optional, see below) and
- *   `className`, extra classes added last.
- * @returns The class string, e.g. `buttonVariants({ variant: 'outline' })`.
- */
-export const buttonVariants = cva(
+import { cn } from '@/lib/utils';
+
+/** The recipe itself; `buttonVariants` (below) is the one to use. */
+const buttonRecipe = cva(
 	// every variant: layout, the uppercase newspaper type, and the disabled,
 	// invalid and icon styles. No focus classes: index.css draws the keyboard
 	// focus ring for everything (shadcn's own was too faint to see). The
@@ -57,3 +50,24 @@ export const buttonVariants = cva(
 		},
 	}
 );
+
+/**
+ * The button class recipe: give it a variant and a size, get back the
+ * classes. `Button` uses it, and it can make a link look like a button
+ * without rendering `Button`. Kept out of `Button.tsx` so that file exports
+ * only the component, which Fast Refresh needs to hot-swap it.
+ *
+ * The classes come merged (`cn`), so it can be used alone. Some variants
+ * replace a base class: the base's `border-transparent` and `outline`'s
+ * `border-border` both set the border colour, and without the merge the
+ * built CSS picks the base's, so an outline link had no border (measured).
+ *
+ * @param options - `variant` and `size` (both optional, see above) and
+ *   `className`, extra classes added last, which win over the recipe's.
+ * @returns The class string, e.g. `buttonVariants({ variant: 'outline' })`.
+ */
+export function buttonVariants(
+	options?: Parameters<typeof buttonRecipe>[0]
+): string {
+	return cn(buttonRecipe(options));
+}
