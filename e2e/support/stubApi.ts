@@ -174,6 +174,37 @@ export async function stubVerifyEmail(
 }
 
 /**
+ * Answers the request for a password-reset link. Without an argument it
+ * answers as the backend does for any address, with or without an account;
+ * pass a refusal to test a failed request.
+ *
+ * @param page - The test's page.
+ * @param refusal - The error answer to give instead.
+ * @returns The bodies the page has sent so far, read when called.
+ */
+export async function stubForgotPassword(
+	page: Page,
+	refusal?: Refusal
+): Promise<() => unknown[]> {
+	const bodies: unknown[] = [];
+	await page.route('**/auth/user/forgot-password', (route) => {
+		bodies.push(route.request().postDataJSON());
+		if (!refusal) {
+			return route.fulfill({
+				status: 200,
+				json: {
+					message:
+						'If an account with that email exists, a reset link has been sent.',
+				},
+			});
+		}
+		const { status, ...json } = refusal;
+		return route.fulfill({ status, json });
+	});
+	return () => bodies;
+}
+
+/**
  * Answers the Google code exchange: the last step of a Google sign-in, made
  * by the Google return page. Without an argument it signs `TEST_USER` in.
  *

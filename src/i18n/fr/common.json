@@ -68,7 +68,15 @@
     "VERIFY_GO_HOME": "Aller à l'accueil",
     "VERIFY_GO_TO_ACCOUNT": "Aller au compte",
     "VERIFY_FAILED": "La vérification a échoué. Le lien est peut-être invalide ou expiré.",
-    "VERIFY_LOGIN_FOR_LINK": "Connectez-vous pour recevoir un nouveau lien."
+    "VERIFY_LOGIN_FOR_LINK": "Connectez-vous pour recevoir un nouveau lien.",
+    "RESET_PASSWORD_SUBTITLE": "Entrez votre courriel et nous vous enverrons un lien pour réinitialiser votre mot de passe.",
+    "SEND_RESET_LINK": "Envoyer le lien",
+    "SENDING_RESET_LINK": "Envoi en cours...",
+    "RESET_EMAIL_SENT": "Si {{email}} a un compte, un lien pour réinitialiser son mot de passe est en route.",
+    "RESEND_RESET_LINK": "Renvoyer le lien",
+    "RESEND_IN": "Renvoyer dans {{seconds}}s",
+    "RESET_LINK_RESENT": "Lien renvoyé.",
+    "BACK_TO_LOGIN": "Retour à la connexion"
   },
   "FOOTER": {
     "BRAND_TAGLINE": "Exercices de dactylo par {{parentSite}}",
@@ -96,6 +104,10 @@
     "VERIFY_EMAIL": {
       "TITLE": "Vérifiez votre courriel",
       "SUCCESS_TITLE": "Courriel vérifié"
+    },
+    "RESET_PASSWORD": {
+      "TITLE": "Réinitialiser le mot de passe",
+      "SENT_TITLE": "Vérifiez votre boîte de réception"
     }
   },
   "SEO": {
@@ -121,6 +133,9 @@
     },
     "VERIFY_EMAIL": {
       "TITLE": "Vérifiez votre courriel"
+    },
+    "RESET_PASSWORD": {
+      "TITLE": "Réinitialiser le mot de passe"
     }
   }
 }

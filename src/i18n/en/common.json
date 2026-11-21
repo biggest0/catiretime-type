@@ -68,7 +68,15 @@
     "VERIFY_GO_HOME": "Go to home page",
     "VERIFY_GO_TO_ACCOUNT": "Go to account",
     "VERIFY_FAILED": "Verification failed. The link may be invalid or expired.",
-    "VERIFY_LOGIN_FOR_LINK": "Log in to have a new link sent."
+    "VERIFY_LOGIN_FOR_LINK": "Log in to have a new link sent.",
+    "RESET_PASSWORD_SUBTITLE": "Enter your email and we'll send you a link to reset your password.",
+    "SEND_RESET_LINK": "Send Reset Link",
+    "SENDING_RESET_LINK": "Sending...",
+    "RESET_EMAIL_SENT": "If {{email}} has an account, a link to reset its password is on its way.",
+    "RESEND_RESET_LINK": "Resend Reset Link",
+    "RESEND_IN": "Resend in {{seconds}}s",
+    "RESET_LINK_RESENT": "Link sent again.",
+    "BACK_TO_LOGIN": "Back to login"
   },
   "FOOTER": {
     "BRAND_TAGLINE": "Typing practice by {{parentSite}}",
@@ -96,6 +104,10 @@
     "VERIFY_EMAIL": {
       "TITLE": "Verify your email",
       "SUCCESS_TITLE": "Email verified"
+    },
+    "RESET_PASSWORD": {
+      "TITLE": "Reset password",
+      "SENT_TITLE": "Check your inbox"
     }
   },
   "SEO": {
@@ -121,6 +133,9 @@
     },
     "VERIFY_EMAIL": {
       "TITLE": "Verify your email"
+    },
+    "RESET_PASSWORD": {
+      "TITLE": "Reset password"
     }
   }
 }

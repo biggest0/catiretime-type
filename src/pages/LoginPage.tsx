@@ -22,6 +22,7 @@ import {
 	destinationAfterLogin,
 	readLoginPageState,
 } from '@/utils/auth/loginReturn';
+import type { ResetPasswordPageState } from '@/utils/auth/passwordReset';
 
 /** A link inside a line of text: underlined, since colour alone isn't a cue. */
 const TEXT_LINK = 'text-brand underline underline-offset-4';
@@ -110,6 +111,9 @@ export default function LoginPage() {
 		);
 		setGoogleProblem(started ? null : 'failed');
 	};
+
+	// the forgot-password form starts with the email typed here (owner AZ1)
+	const resetPageState: ResetPasswordPageState = { email: email.trim() };
 
 	const formMessage = failure
 		? authErrorMessage(t, failure.error, 'login')
@@ -200,7 +204,11 @@ export default function LoginPage() {
 				)}
 
 				<p className="mt-6 text-sm">
-					<Link to={PAGE_ROUTES.RESET_PASSWORD} className={TEXT_LINK}>
+					<Link
+						to={PAGE_ROUTES.RESET_PASSWORD}
+						state={resetPageState}
+						className={TEXT_LINK}
+					>
 						{t('AUTH.FORGOT_PASSWORD')}
 					</Link>
 				</p>

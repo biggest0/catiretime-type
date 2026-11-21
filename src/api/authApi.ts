@@ -181,6 +181,20 @@ export async function postVerifyEmail(token: string): Promise<void> {
 }
 
 /**
+ * Asks for a link to reset the password of the account with this email.
+ * The server answers the same whether or not there is such an account (so
+ * nobody can use it to find out who has one), and sends nothing for an
+ * account that has only ever signed in with Google. The request names this
+ * app (`app`), so the link opens this app.
+ *
+ * @param email - The address to send the link to, if it has an account.
+ * @throws ApiError 429 after too many requests from this address.
+ */
+export async function postForgotPassword(email: string): Promise<void> {
+	await post<unknown>('/auth/user/forgot-password', { email, app: APP_ID });
+}
+
+/**
  * Finishes a Google sign-in: trades the one-time code from the return URL
  * for session cookies.
  *

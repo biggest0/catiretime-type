@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	ApiError,
+	postForgotPassword,
 	postLogin,
 	postLogout,
 	postRefreshToken,
@@ -78,6 +79,24 @@ describe('authApi', () => {
 			password: 'pw',
 			app: APP_ID,
 		});
+	});
+
+	it('asks for a reset link, naming this app so the link opens it', async () => {
+		const fetchStub = stubFetch(
+			jsonResponse({ message: 'If an account with that email exists…' }, 200)
+		);
+
+		await postForgotPassword(user.email);
+
+		expect(fetchStub).toHaveBeenCalledWith(
+			`${API_URL}/auth/user/forgot-password`,
+			{
+				method: 'POST',
+				credentials: 'include',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ email: user.email, app: APP_ID }),
+			}
+		);
 	});
 
 	it("sends the emailed link's token to be checked", async () => {

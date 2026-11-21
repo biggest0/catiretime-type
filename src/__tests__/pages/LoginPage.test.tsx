@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
@@ -33,6 +33,11 @@ const session = {
 	login: vi.fn<(email: string, password: string) => Promise<void>>(),
 };
 
+/** Stands in for the forgot-password page: shows the state it was given. */
+function ResetPasswordStand() {
+	return <p data-testid="reset">{JSON.stringify(useLocation().state)}</p>;
+}
+
 /**
  * Renders the login page inside the routes it can lead to.
  *
@@ -45,6 +50,10 @@ function renderLogin(state?: unknown) {
 			<Route path={PAGE_ROUTES.HOME} element={<p>The home page</p>} />
 			<Route path={PAGE_ROUTES.ACCOUNT} element={<p>The account page</p>} />
 			<Route path="/somewhere" element={<p>Where they were going</p>} />
+			<Route
+				path={PAGE_ROUTES.RESET_PASSWORD}
+				element={<ResetPasswordStand />}
+			/>
 		</Routes>,
 		{ route: { pathname: PAGE_ROUTES.LOGIN, state } }
 	);
@@ -109,6 +118,22 @@ describe('LoginPage', () => {
 		expect(
 			screen.getByRole('link', { name: 'Forgot password?' })
 		).toHaveAttribute('href', PAGE_ROUTES.RESET_PASSWORD);
+	});
+
+	it('carries the email typed so far to the forgot-password page (owner AZ1)', async () => {
+		const user = userEvent.setup();
+		renderLogin();
+
+		// a pasted no-break space: the browser strips ordinary ones itself
+		await user.type(
+			screen.getByLabelText('Email'),
+			'\u00A0cat@example.com\u00A0'
+		);
+		await user.click(screen.getByRole('link', { name: 'Forgot password?' }));
+
+		expect(JSON.parse(screen.getByTestId('reset').textContent ?? '')).toEqual({
+			email: 'cat@example.com',
+		});
 	});
 
 	it('names each empty field and puts focus on the first', async () => {

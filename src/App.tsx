@@ -22,6 +22,7 @@ const GoogleCallbackPage = lazy(() => import('@/pages/GoogleCallbackPage'));
 const EmailVerificationPage = lazy(
 	() => import('@/pages/EmailVerificationPage')
 );
+const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
 /**
@@ -86,8 +87,12 @@ function AppLayout() {
 								path={PAGE_ROUTES.VERIFY_EMAIL}
 								element={<EmailVerificationPage />}
 							/>
+							<Route
+								path={PAGE_ROUTES.RESET_PASSWORD}
+								element={<ResetPasswordPage />}
+							/>
 							{/* Every other address, including the shell's paths whose
-							    pages come later (reset, privacy…) */}
+							    pages come later (the new password, privacy…) */}
 							<Route path="*" element={<NotFoundPage />} />
 						</Routes>
 					</Suspense>
