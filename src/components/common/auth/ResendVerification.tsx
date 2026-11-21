@@ -1,14 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { FormError } from '@/components/common/form/FormError';
 import { buttonVariants } from '@/components/ui/buttonVariants';
+import { useResendWait } from '@/hooks/useResendWait';
 import { cn } from '@/lib/utils';
 import { useResendVerificationMutation } from '@/store/api/authEndpoints';
 import { authErrorMessage } from '@/utils/auth/authErrors';
-
-/** How long to wait after an email went out before offering another. */
-const RESEND_WAIT_MS = 30_000;
 
 interface ResendVerificationProps {
 	justSent?: boolean;
@@ -16,13 +14,8 @@ interface ResendVerificationProps {
 
 /**
  * A button that emails the signed-in account a new verification link, with
- * what happened under it. After an email goes out it waits 30 seconds,
- * counting down on the button, before offering another, so a visitor who
- * clicks again at once doesn't get a pile of emails.
- *
- * The seconds left are worked out from the clock, not counted down one per
- * timer tick: a phone pauses a background tab's timers while the visitor
- * reads their email, and a tick-by-tick count would resume where it stopped.
+ * what happened under it. After an email goes out it waits 30 seconds
+ * (`useResendWait`), counting down on the button, before offering another.
  *
  * The button is only marked unavailable while it waits or sends
  * (`aria-disabled`): a disabled button would drop the keyboard focus of the
@@ -38,26 +31,11 @@ export function ResendVerification({
 	const { t } = useTranslation();
 	const [resend, { isLoading: isSending }] = useResendVerificationMutation();
 
-	// when another email may be asked for (0: now), and the time the page
-	// last looked at
-	const [availableAt, setAvailableAt] = useState(() =>
-		justSent ? Date.now() + RESEND_WAIT_MS : 0
-	);
-	const [now, setNow] = useState(() => Date.now());
+	const { secondsLeft, isWaiting, startWait } = useResendWait(justSent);
 	const [sent, setSent] = useState(false);
 	// What the last attempt threw, kept as thrown so its message follows a
 	// change of language. Wrapped: anything can be thrown, even `undefined`.
 	const [failure, setFailure] = useState<{ error: unknown } | null>(null);
-
-	const secondsLeft = Math.max(0, Math.ceil((availableAt - now) / 1000));
-	const isWaiting = secondsLeft > 0;
-
-	// while waiting, look at the clock every second, which redraws the count
-	useEffect(() => {
-		if (!isWaiting) return;
-		const timer = setInterval(() => setNow(Date.now()), 1000);
-		return () => clearInterval(timer);
-	}, [isWaiting]);
 
 	/** Asks for another email, unless one is on its way or just went out. */
 	const handleClick = async () => {
@@ -68,9 +46,7 @@ export function ResendVerification({
 		try {
 			await resend().unwrap();
 			setSent(true);
-			const sentAt = Date.now();
-			setAvailableAt(sentAt + RESEND_WAIT_MS);
-			setNow(sentAt);
+			startWait();
 		} catch (error) {
 			setFailure({ error });
 		}
