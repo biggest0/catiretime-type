@@ -1,4 +1,5 @@
 import { API_URL } from '@/config/config';
+import { APP_ID } from '@/constants/site';
 import type { AuthResponse, AuthUser, Credentials } from '@/types/authTypes';
 
 /**
@@ -132,7 +133,8 @@ async function postForUser(
 
 /**
  * Creates an account and signs it in. It stays unverified until the emailed
- * link is opened.
+ * link is opened. The request names this app (`app`), so the email's link
+ * opens this app; without it the backend links to Çatire Time.
  *
  * @param credentials - The new account's email and password.
  * @returns The new user.
@@ -140,7 +142,7 @@ async function postForUser(
  * already has an account.
  */
 export function postRegister(credentials: Credentials): Promise<AuthResponse> {
-	return postForUser('/auth/user/register', credentials);
+	return postForUser('/auth/user/register', { ...credentials, app: APP_ID });
 }
 
 /**
@@ -162,6 +164,20 @@ export function postLogin(credentials: Credentials): Promise<AuthResponse> {
  */
 export function postRefreshToken(): Promise<AuthResponse> {
 	return postForUser('/auth/user/refresh');
+}
+
+/**
+ * Marks the account's email as verified, with the token from the emailed
+ * link (`/account/verification?token=…`). Needs no session: the token is
+ * the proof. So it isn't an RTK Query call, whose wrapper would take a bad
+ * link's 401 for an expired session and refresh it.
+ *
+ * @param token - The token from the link. It works once, for 24 hours.
+ * @throws ApiError 401 `VERIFICATION_TOKEN_INVALID` for a token that is
+ * unknown, used or expired.
+ */
+export async function postVerifyEmail(token: string): Promise<void> {
+	await post<unknown>('/auth/user/verify-email', { token });
 }
 
 /**

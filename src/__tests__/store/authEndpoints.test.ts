@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AUTH_USER } from '@/constants/keys';
+import { APP_ID } from '@/constants/site';
 import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
 import { authErrorMessage } from '@/utils/auth/authErrors';
@@ -75,6 +76,16 @@ describe('authEndpoints.resendVerification', () => {
 		expect(received[0].credentials).toBe('include');
 	});
 
+	it('names this app, so the new link opens it', async () => {
+		const { store, endpoints } = await setup();
+		const received = fakeServer({ [RESEND]: [200] });
+
+		await store.dispatch(endpoints.resendVerification.initiate()).unwrap();
+
+		expect(received[0].headers.get('Content-Type')).toBe('application/json');
+		expect(await received[0].json()).toEqual({ app: APP_ID });
+	});
+
 	it('refreshes an expired session and asks again (owner AT1)', async () => {
 		// signed in, but the 15-minute access cookie has run out
 		localStorage.setItem(AUTH_USER, JSON.stringify(user));
@@ -84,6 +95,8 @@ describe('authEndpoints.resendVerification', () => {
 		await store.dispatch(endpoints.resendVerification.initiate()).unwrap();
 
 		expect(pathsOf(received)).toEqual([RESEND, REFRESH, RESEND]);
+		// the retry is the same request, still naming the app
+		expect(await received[2].json()).toEqual({ app: APP_ID });
 	});
 
 	it('throws what authErrorMessage reads, when the server is out of reach', async () => {

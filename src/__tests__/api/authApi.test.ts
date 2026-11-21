@@ -6,8 +6,10 @@ import {
 	postLogout,
 	postRefreshToken,
 	postRegister,
+	postVerifyEmail,
 } from '@/api/authApi';
 import { API_URL } from '@/config/config';
+import { APP_ID } from '@/constants/site';
 
 /**
  * Builds a JSON response, as the backend sends.
@@ -63,6 +65,37 @@ describe('authApi', () => {
 			method: 'POST',
 			credentials: 'include',
 		});
+	});
+
+	it('names this app when registering, so the email links back to it', async () => {
+		const fetchStub = stubFetch(jsonResponse({ user }, 201));
+
+		await postRegister({ email: user.email, password: 'pw' });
+
+		const [, init] = fetchStub.mock.calls[0];
+		expect(JSON.parse(String(init?.body))).toEqual({
+			email: user.email,
+			password: 'pw',
+			app: APP_ID,
+		});
+	});
+
+	it("sends the emailed link's token to be checked", async () => {
+		const fetchStub = stubFetch(
+			jsonResponse({ message: 'Email verified successfully.' }, 200)
+		);
+
+		await postVerifyEmail('a1b2c3');
+
+		expect(fetchStub).toHaveBeenCalledWith(
+			`${API_URL}/auth/user/verify-email`,
+			{
+				method: 'POST',
+				credentials: 'include',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ token: 'a1b2c3' }),
+			}
+		);
 	});
 
 	it("throws an ApiError with the status, the server's text and its code", async () => {

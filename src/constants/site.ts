@@ -12,8 +12,10 @@ export const SITE_NAME = 'Çatire Type';
 
 /**
  * The short id the backend knows this app by. It starts the Google sign-in
- * state, so the backend returns the visitor to this app and not another
- * Çatire app. Lowercase letters only; the backend holds the matching entry.
+ * state, and the requests that send an email carry it as `app`, so the
+ * backend returns the visitor, and points the email's link, to this app and
+ * not another Çatire app. Lowercase letters only; the backend holds the
+ * matching entry.
  */
 export const APP_ID = 'type';
 
