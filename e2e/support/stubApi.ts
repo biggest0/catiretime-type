@@ -205,6 +205,53 @@ export async function stubForgotPassword(
 }
 
 /**
+ * Answers the call that sets a new password with the reset link's token.
+ * Without an argument the password is changed; pass a refusal to test a
+ * failed one.
+ *
+ * @param page - The test's page.
+ * @param refusal - The error answer to give instead.
+ * @returns The bodies the page has sent so far, read when called.
+ */
+export async function stubResetPassword(
+	page: Page,
+	refusal?: Refusal
+): Promise<() => unknown[]> {
+	const bodies: unknown[] = [];
+	await page.route('**/auth/user/reset-password', (route) => {
+		bodies.push(route.request().postDataJSON());
+		if (!refusal) {
+			return route.fulfill({
+				status: 200,
+				json: { message: 'Password has been reset successfully.' },
+			});
+		}
+		const { status, ...json } = refusal;
+		return route.fulfill({ status, json });
+	});
+	return () => bodies;
+}
+
+/**
+ * Answers the sign-out call, as the backend does (it clears the session's
+ * cookies, which page code never sees).
+ *
+ * @param page - The test's page.
+ * @returns How many sign-out calls the page has made so far, read when called.
+ */
+export async function stubLogout(page: Page): Promise<() => number> {
+	let calls = 0;
+	await page.route('**/auth/user/logout', (route) => {
+		calls += 1;
+		return route.fulfill({
+			status: 200,
+			json: { message: 'Logged out successfully' },
+		});
+	});
+	return () => calls;
+}
+
+/**
  * Answers the Google code exchange: the last step of a Google sign-in, made
  * by the Google return page. Without an argument it signs `TEST_USER` in.
  *

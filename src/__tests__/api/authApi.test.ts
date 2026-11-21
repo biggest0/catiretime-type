@@ -7,6 +7,7 @@ import {
 	postLogout,
 	postRefreshToken,
 	postRegister,
+	postResetPassword,
 	postVerifyEmail,
 } from '@/api/authApi';
 import { API_URL } from '@/config/config';
@@ -95,6 +96,24 @@ describe('authApi', () => {
 				credentials: 'include',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ email: user.email, app: APP_ID }),
+			}
+		);
+	});
+
+	it("sends the reset link's token with the new password, as typed", async () => {
+		const fetchStub = stubFetch(
+			jsonResponse({ message: 'Password has been reset successfully.' }, 200)
+		);
+
+		await postResetPassword('f00d', ' Abcdefg1 ');
+
+		expect(fetchStub).toHaveBeenCalledWith(
+			`${API_URL}/auth/user/reset-password`,
+			{
+				method: 'POST',
+				credentials: 'include',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ token: 'f00d', newPassword: ' Abcdefg1 ' }),
 			}
 		);
 	});

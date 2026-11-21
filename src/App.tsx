@@ -8,7 +8,7 @@ import { Header } from '@/components/layout/header/Header';
 import { RouteFocus } from '@/components/layout/navigation/RouteFocus';
 import { ScrollToTop } from '@/components/layout/navigation/ScrollToTop';
 import { SkipLink } from '@/components/layout/navigation/SkipLink';
-import { PAGE_ROUTES } from '@/constants/routes';
+import { PAGE_ROUTES, ROUTE_PATTERNS } from '@/constants/routes';
 import HomePage from '@/pages/HomePage';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
 
@@ -23,6 +23,7 @@ const EmailVerificationPage = lazy(
 	() => import('@/pages/EmailVerificationPage')
 );
 const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'));
+const NewPasswordPage = lazy(() => import('@/pages/NewPasswordPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
 /**
@@ -91,8 +92,12 @@ function AppLayout() {
 								path={PAGE_ROUTES.RESET_PASSWORD}
 								element={<ResetPasswordPage />}
 							/>
+							<Route
+								path={ROUTE_PATTERNS.NEW_PASSWORD}
+								element={<NewPasswordPage />}
+							/>
 							{/* Every other address, including the shell's paths whose
-							    pages come later (the new password, privacy…) */}
+							    pages come later (privacy…) */}
 							<Route path="*" element={<NotFoundPage />} />
 						</Routes>
 					</Suspense>

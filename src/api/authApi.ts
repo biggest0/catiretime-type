@@ -167,6 +167,24 @@ export function postRefreshToken(): Promise<AuthResponse> {
 }
 
 /**
+ * Sets a new password with the token from the emailed reset link
+ * (`/reset-password/<token>`). Needs no session: the token is the proof.
+ * The server then ends every session of the account and signs nobody in.
+ *
+ * @param token - The token from the link. It works once, for one hour.
+ * @param newPassword - The new password, as typed.
+ * @throws ApiError 401 `RESET_TOKEN_INVALID` for a token that is unknown,
+ * used or expired; 400 with a `PASSWORD_*` code for a password that breaks
+ * a rule.
+ */
+export async function postResetPassword(
+	token: string,
+	newPassword: string
+): Promise<void> {
+	await post<unknown>('/auth/user/reset-password', { token, newPassword });
+}
+
+/**
  * Marks the account's email as verified, with the token from the emailed
  * link (`/account/verification?token=…`). Needs no session: the token is
  * the proof. So it isn't an RTK Query call, whose wrapper would take a bad
