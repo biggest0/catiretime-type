@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+	newPasswordProblems,
 	PASSWORD_MIN_LENGTH,
 	PASSWORD_RULES,
 	unmetPasswordRules,
 } from '@/utils/auth/passwordRules';
+
+/** A password that meets every rule. */
+const GOOD = 'Abcdefg1';
 
 /**
  * The codes of the rules a password breaks, in the list's order.
@@ -65,5 +69,34 @@ describe('passwordRules', () => {
 		// both count UTF-16 units, so four emoji make eight
 		expect(unmetCodes('Ab1😀😀😀')).toEqual([]);
 		expect(unmetCodes('Ab1😀😀')).toEqual(['PASSWORD_TOO_SHORT']);
+	});
+});
+
+describe('newPasswordProblems', () => {
+	it('finds nothing wrong with a good password typed twice', () => {
+		expect(newPasswordProblems(GOOD, GOOD)).toEqual({
+			password: null,
+			confirmation: null,
+		});
+	});
+
+	it('names both empty fields at once', () => {
+		expect(newPasswordProblems('', '')).toEqual({
+			password: 'AUTH.NEW_PASSWORD_REQUIRED',
+			confirmation: 'AUTH.CONFIRM_PASSWORD_REQUIRED',
+		});
+	});
+
+	it('names a broken rule and a confirmation that differs', () => {
+		expect(newPasswordProblems('abc', 'abd')).toEqual({
+			password: 'AUTH.PASSWORD_RULES_UNMET',
+			confirmation: 'AUTH.PASSWORDS_MISMATCH',
+		});
+	});
+
+	it('compares the two exactly: a space is part of a password', () => {
+		expect(newPasswordProblems(GOOD, `${GOOD} `).confirmation).toBe(
+			'AUTH.PASSWORDS_MISMATCH'
+		);
 	});
 });

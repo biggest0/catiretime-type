@@ -18,7 +18,10 @@ import {
 	destinationAfterLogin,
 	readLoginPageState,
 } from '@/utils/auth/loginReturn';
-import { unmetPasswordRules } from '@/utils/auth/passwordRules';
+import {
+	newPasswordProblems,
+	type NewPasswordProblems,
+} from '@/utils/auth/passwordRules';
 
 /** A link inside a line of text: underlined, since colour alone isn't a cue. */
 const TEXT_LINK = 'text-brand underline underline-offset-4';
@@ -28,11 +31,8 @@ const TEXT_LINK = 'text-brand underline underline-offset-4';
  * (translated while rendering, so it follows a change of language); `null`
  * while the field is fine.
  */
-interface FieldProblems {
+interface FieldProblems extends NewPasswordProblems {
 	email: 'AUTH.EMAIL_REQUIRED' | null;
-	password: 'AUTH.NEW_PASSWORD_REQUIRED' | 'AUTH.PASSWORD_RULES_UNMET' | null;
-	confirmation:
-		'AUTH.CONFIRM_PASSWORD_REQUIRED' | 'AUTH.PASSWORDS_MISMATCH' | null;
 }
 
 const NO_PROBLEMS: FieldProblems = {
@@ -56,24 +56,9 @@ function findProblems(
 	password: string,
 	confirmation: string
 ): FieldProblems {
-	let passwordProblem: FieldProblems['password'] = null;
-	if (password === '') {
-		passwordProblem = 'AUTH.NEW_PASSWORD_REQUIRED';
-	} else if (unmetPasswordRules(password).length > 0) {
-		passwordProblem = 'AUTH.PASSWORD_RULES_UNMET';
-	}
-
-	let confirmationProblem: FieldProblems['confirmation'] = null;
-	if (confirmation === '') {
-		confirmationProblem = 'AUTH.CONFIRM_PASSWORD_REQUIRED';
-	} else if (confirmation !== password) {
-		confirmationProblem = 'AUTH.PASSWORDS_MISMATCH';
-	}
-
 	return {
 		email: email.trim() === '' ? 'AUTH.EMAIL_REQUIRED' : null,
-		password: passwordProblem,
-		confirmation: confirmationProblem,
+		...newPasswordProblems(password, confirmation),
 	};
 }
 

@@ -50,3 +50,45 @@ export type PasswordRule = (typeof PASSWORD_RULES)[number];
 export function unmetPasswordRules(password: string): PasswordRule[] {
 	return PASSWORD_RULES.filter((rule) => !rule.isMetBy(password));
 }
+
+/**
+ * What's wrong with a new password and its confirmation, as the key of each
+ * field's message (translated while rendering, so it follows a change of
+ * language); `null` for a field that's fine.
+ */
+export interface NewPasswordProblems {
+	password: 'AUTH.NEW_PASSWORD_REQUIRED' | 'AUTH.PASSWORD_RULES_UNMET' | null;
+	confirmation:
+		'AUTH.CONFIRM_PASSWORD_REQUIRED' | 'AUTH.PASSWORDS_MISMATCH' | null;
+}
+
+/**
+ * Checks a new password and its confirmation before anything is sent, as
+ * every form that sets a password does (registering, choosing a new one).
+ * Both fields are checked, so the visitor sees all there is to fix at once.
+ *
+ * @param password - The password field, as typed (never trimmed: spaces
+ *   can be part of a password).
+ * @param confirmation - The password typed a second time.
+ * @returns Each field's problem, or `null` for a field that's fine.
+ */
+export function newPasswordProblems(
+	password: string,
+	confirmation: string
+): NewPasswordProblems {
+	let passwordProblem: NewPasswordProblems['password'] = null;
+	if (password === '') {
+		passwordProblem = 'AUTH.NEW_PASSWORD_REQUIRED';
+	} else if (unmetPasswordRules(password).length > 0) {
+		passwordProblem = 'AUTH.PASSWORD_RULES_UNMET';
+	}
+
+	let confirmationProblem: NewPasswordProblems['confirmation'] = null;
+	if (confirmation === '') {
+		confirmationProblem = 'AUTH.CONFIRM_PASSWORD_REQUIRED';
+	} else if (confirmation !== password) {
+		confirmationProblem = 'AUTH.PASSWORDS_MISMATCH';
+	}
+
+	return { password: passwordProblem, confirmation: confirmationProblem };
+}
