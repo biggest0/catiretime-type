@@ -3,6 +3,15 @@
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<!-- No request names the page it came from. The new-password page's
+			address holds the emailed one-time token, and browsers send the full
+			address with the requests for the page's own files (OWASP's Forgot
+			Password Cheat Sheet asks for no-referrer there). It's here, before
+			anything loads, because those files load before that page renders. The
+			origin, which requests to another site need, is still sent. The cost:
+			sites this app links to can't see that the visit came from it.
+			e2e/referrer.spec.ts checks it. -->
+		<meta name="referrer" content="no-referrer" />
 		<!-- Icons. The 48px PNG exists because Google Search only shows favicons
 			whose size is a multiple of 48px; browsers keep using the 32px one. -->
 		<link rel="icon" type="image/png" sizes="32x32" href="/app_icon.png" />
