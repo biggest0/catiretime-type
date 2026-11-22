@@ -26,6 +26,8 @@
     "EMAIL": "Courriel",
     "PASSWORD": "Mot de passe",
     "LOGGING_IN": "Connexion en cours...",
+    "LOGOUT": "Se déconnecter",
+    "LOGGING_OUT": "Déconnexion en cours...",
     "EMAIL_REQUIRED": "Entrez votre courriel.",
     "PASSWORD_REQUIRED": "Entrez votre mot de passe.",
     "OR": "ou",

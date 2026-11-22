@@ -26,6 +26,8 @@
     "EMAIL": "Email",
     "PASSWORD": "Password",
     "LOGGING_IN": "Logging in...",
+    "LOGOUT": "Log Out",
+    "LOGGING_OUT": "Logging out...",
     "EMAIL_REQUIRED": "Enter your email.",
     "PASSWORD_REQUIRED": "Enter your password.",
     "OR": "or",
