@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 
+import { RequireAuth } from '@/components/common/auth/RequireAuth';
 import { LoadingOverlay } from '@/components/common/feedback/LoadingOverlay';
 import { RouteErrorBoundary } from '@/components/common/feedback/RouteErrorBoundary';
 import { Footer } from '@/components/layout/footer/Footer';
@@ -77,7 +78,15 @@ function AppLayout() {
 					<Suspense fallback={<LoadingOverlay loading />}>
 						<Routes>
 							<Route path={PAGE_ROUTES.HOME} element={<HomePage />} />
-							<Route path={PAGE_ROUTES.ACCOUNT} element={<AccountPage />} />
+							{/* signed-in visitors only */}
+							<Route
+								path={PAGE_ROUTES.ACCOUNT}
+								element={
+									<RequireAuth>
+										<AccountPage />
+									</RequireAuth>
+								}
+							/>
 							<Route path={PAGE_ROUTES.LOGIN} element={<LoginPage />} />
 							<Route path={PAGE_ROUTES.REGISTER} element={<RegisterPage />} />
 							<Route

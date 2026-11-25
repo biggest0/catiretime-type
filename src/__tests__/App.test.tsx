@@ -55,13 +55,15 @@ describe('App', () => {
 		expect(screen.getByRole('contentinfo')).toBeInTheDocument();
 	});
 
-	it('loads the account page on demand', async () => {
-		renderApp('/account');
+	it('loads a page on demand', async () => {
+		// the login page: the account page now waits for the session check,
+		// which these tests don't run (RequireAuth.test.tsx covers it)
+		renderApp('/login');
 
 		expect(
 			await screen.findByRole('heading', {
 				level: 1,
-				name: en.PAGES.ACCOUNT.TITLE,
+				name: en.PAGES.LOGIN.TITLE,
 			})
 		).toBeInTheDocument();
 	});

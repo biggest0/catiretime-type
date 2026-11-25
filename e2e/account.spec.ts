@@ -3,18 +3,20 @@ import { expect, test } from '@playwright/test';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
 import {
 	stubAnonymousVisitor,
+	stubLogin,
 	stubLogout,
 	stubSignedInVisitor,
 	TEST_USER,
 } from './support/stubApi';
 
-// The account page, in the built app, against the fake backend.
+// The account page and its guard, in the built app, against the fake
+// backend.
 
 test.beforeEach(async ({ page }) => {
 	await stubAnonymousVisitor(page);
 });
 
-test('a signed-in visitor sees their email, logs out and lands on the home page (owner BF1)', async ({
+test('a signed-in visitor sees their email, logs out and lands on the home page (owner BF1, BG1)', async ({
 	page,
 }) => {
 	await stubSignedInVisitor(page);
@@ -35,4 +37,22 @@ test('a signed-in visitor sees their email, logs out and lands on the home page 
 	// the home page took the account page's place: Back skips it
 	await page.goBack();
 	await expect(page).toHaveURL('/');
+});
+
+test('a signed-out visitor who opens the account page logs in and comes back to it', async ({
+	page,
+}) => {
+	await stubLogin(page);
+	await page.goto('/account');
+
+	await expect(
+		page.getByRole('heading', { level: 1, name: en.PAGES.LOGIN.TITLE })
+	).toBeVisible();
+	await expect(page).toHaveURL('/login');
+	await page.getByLabel('Email').fill(TEST_USER.email);
+	await page.getByLabel('Password').fill('a password');
+	await page.getByRole('button', { name: 'Log In' }).click();
+
+	await expect(page).toHaveURL('/account');
+	await expect(page.getByRole('main').getByText(TEST_USER.email)).toBeVisible();
 });

@@ -1,6 +1,5 @@
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes, useNavigationType } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
@@ -9,7 +8,9 @@ import { useAuth } from '@/hooks/useAuth';
 import en from '@/i18n/en/common.json';
 import AccountPage from '@/pages/AccountPage';
 
-// the session comes from a fake useAuth; `logout` is a spy
+// the session comes from a fake useAuth; `logout` is a spy. Where the
+// visitor goes after logging out is RequireAuth's job (its own test, and
+// e2e/account.spec.ts for the two together)
 vi.mock('@/hooks/useAuth');
 const logout = vi.fn<() => Promise<void>>();
 
@@ -32,25 +33,9 @@ function sessionIs(isAuthenticated: boolean) {
 	});
 }
 
-/**
- * Stands in for the home page, and shows how the visitor got there
- * (`PUSH` or `REPLACE`).
- *
- * @returns E.g. "home, REPLACE".
- */
-function HomeStandIn() {
-	return <p>home, {useNavigationType()}</p>;
-}
-
-/** Renders the page at its address, next to a stand-in home page. */
+/** Renders the page at its address. */
 function renderPage() {
-	renderWithProviders(
-		<Routes>
-			<Route path={PAGE_ROUTES.ACCOUNT} element={<AccountPage />} />
-			<Route path={PAGE_ROUTES.HOME} element={<HomeStandIn />} />
-		</Routes>,
-		{ route: PAGE_ROUTES.ACCOUNT }
-	);
+	renderWithProviders(<AccountPage />, { route: PAGE_ROUTES.ACCOUNT });
 }
 
 const logoutButton = () => screen.getByRole('button', { name: en.AUTH.LOGOUT });
@@ -84,21 +69,10 @@ describe('AccountPage', () => {
 		await user.click(busy);
 
 		expect(logout).toHaveBeenCalledOnce();
-		// still here until the sign-out is done
-		expect(screen.queryByText(/^home/)).not.toBeInTheDocument();
 		await act(async () => answer());
 	});
 
-	it('then goes to the home page, in place of this one (owner BF1)', async () => {
-		const user = userEvent.setup();
-		renderPage();
-
-		await user.click(logoutButton());
-
-		expect(await screen.findByText('home, REPLACE')).toBeInTheDocument();
-	});
-
-	it('shows no email and no button to a signed-out visitor', () => {
+	it('shows only its title without a user (the guard keeps them away)', () => {
 		sessionIs(false);
 		renderPage();
 
