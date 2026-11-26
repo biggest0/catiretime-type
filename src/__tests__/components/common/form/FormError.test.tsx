@@ -19,4 +19,12 @@ describe('FormError', () => {
 			'Wrong email or password.'
 		);
 	});
+
+	it('adds the classes it is given to its own', () => {
+		renderWithProviders(
+			<FormError message="Too many attempts." className="mb-2" />
+		);
+
+		expect(screen.getByRole('alert')).toHaveClass('text-destructive', 'mb-2');
+	});
 });

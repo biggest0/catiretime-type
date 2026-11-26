@@ -59,14 +59,17 @@ export function ResendVerification({
 	}
 
 	return (
-		<div className="flex flex-col gap-2">
+		// No gap: each message brings its own space, only while it has text.
+		// A gap would also space the empty status line (8 px too many).
+		<div className="flex flex-col">
 			{/* Always in the page, empty until an email goes out: screen
 			    readers announce text that appears in a live region that was
 			    already there, not reliably one that appears with its text. */}
-			<p role="status" className="text-sm text-success">
+			<p role="status" className="text-sm text-success not-empty:mb-2">
 				{sent ? t('AUTH.VERIFY_RESEND_SUCCESS') : null}
 			</p>
 			<FormError
+				className="mb-2"
 				message={
 					failure ? authErrorMessage(t, failure.error, 'signedIn') : null
 				}

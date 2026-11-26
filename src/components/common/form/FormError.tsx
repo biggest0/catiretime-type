@@ -1,5 +1,8 @@
+import { cn } from '@/lib/utils';
+
 interface FormErrorProps {
 	message?: string | null;
+	className?: string;
 }
 
 /**
@@ -12,13 +15,15 @@ interface FormErrorProps {
  *
  * @param props.message - What went wrong, already translated; `null`,
  *   `undefined` or `''` while nothing has.
+ * @param props.className - Extra classes, e.g. a margin that should exist
+ *   only while there's a message.
  * @returns The message, or nothing.
  */
-export function FormError({ message }: FormErrorProps) {
+export function FormError({ message, className }: FormErrorProps) {
 	if (!message) return null;
 
 	return (
-		<p role="alert" className="text-sm text-destructive">
+		<p role="alert" className={cn('text-sm text-destructive', className)}>
 			{message}
 		</p>
 	);

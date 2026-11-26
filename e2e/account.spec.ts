@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 import en from '../src/i18n/en/common.json' with { type: 'json' };
 import {
@@ -74,4 +74,46 @@ test('an unverified email says so, and a new link can be sent from here (owner B
 		main.getByRole('status').filter({ hasText: en.AUTH.VERIFY_RESEND_SUCCESS })
 	).toBeVisible();
 	expect(resendCalls()).toBe(1);
+});
+
+/**
+ * The space between two elements, one above the other.
+ *
+ * @param upper - The element above.
+ * @param lower - The element below.
+ * @returns The distance in pixels from the upper one's bottom to the lower
+ *   one's top.
+ */
+async function spaceBetween(upper: Locator, lower: Locator): Promise<number> {
+	const top = await upper.boundingBox();
+	const bottom = await lower.boundingBox();
+	if (!top || !bottom) throw new Error('An element is not shown');
+	return Math.round(bottom.y - (top.y + top.height));
+}
+
+test("the resend button's empty message line adds no space; with its text, the line keeps its own", async ({
+	page,
+}) => {
+	await stubSignedInVisitor(page, false);
+	await stubResendVerification(page);
+	await page.goto('/account');
+	const main = page.getByRole('main');
+	const address = main.locator('dl');
+	// its label becomes a countdown once an email has gone out
+	const resend = main.getByRole('button', { name: /^Resend/ });
+	const logout = main.getByRole('button', { name: en.AUTH.LOGOUT });
+	await expect(address).toContainText(en.AUTH.EMAIL_NOT_VERIFIED);
+
+	// evenly spaced: before, the empty line added 8 px above the button
+	const aboveLogout = await spaceBetween(resend, logout);
+	expect(await spaceBetween(address, resend)).toBe(aboveLogout);
+
+	await resend.click();
+	const sent = main
+		.getByRole('status')
+		.filter({ hasText: en.AUTH.VERIFY_RESEND_SUCCESS });
+	await expect(sent).toBeVisible();
+
+	expect(await spaceBetween(address, sent)).toBe(aboveLogout);
+	expect(await spaceBetween(sent, resend)).toBe(8);
 });
