@@ -319,3 +319,57 @@ describe('authStore: sign-in and sign-out wait for a refresh on its way', () => 
 		expect(localStorage.getItem(AUTH_USER)).toBeNull();
 	});
 });
+
+describe('authStore.refreshUser', () => {
+	it('waits for a refresh on its way, then asks again', async () => {
+		saveUser({ ...user, emailVerified: false });
+		const authStore = await loadStore();
+		const { calls, answerRefresh } = holdRefresh(() => jsonResponse({}, 200));
+
+		// the startup check is out when the emailed link verifies the email
+		const startup = authStore.bootstrap();
+		const asking = authStore.refreshUser();
+		await settle();
+		// not shared with the check, whose answer may be from before
+		expect(calls).toEqual(['/auth/user/refresh']);
+
+		answerRefresh(
+			jsonResponse({ user: { ...user, email_verified: false } }, 200)
+		);
+		await settle();
+		expect(calls).toEqual(['/auth/user/refresh', '/auth/user/refresh']);
+
+		answerRefresh(
+			jsonResponse({ user: { ...user, email_verified: true } }, 200)
+		);
+		await Promise.all([startup, asking]);
+
+		expect(authStore.getState().user).toEqual({ ...user, emailVerified: true });
+	});
+
+	it('asks nothing when nobody is signed in', async () => {
+		const authStore = await loadStore();
+		const fetchStub = vi.spyOn(globalThis, 'fetch');
+
+		await authStore.refreshUser();
+
+		expect(fetchStub).not.toHaveBeenCalled();
+	});
+
+	it('asks nothing when the refresh it waited for signed the visitor out', async () => {
+		saveUser(user);
+		const authStore = await loadStore();
+		const { calls, answerRefresh } = holdRefresh(() => jsonResponse({}, 200));
+
+		const startup = authStore.bootstrap();
+		const asking = authStore.refreshUser();
+		await settle();
+		answerRefresh(
+			jsonResponse({ error: 'No session', code: 'SESSION_INVALID' }, 401)
+		);
+		await Promise.all([startup, asking]);
+
+		expect(calls).toEqual(['/auth/user/refresh']);
+		expect(authStore.getState().isAuthenticated).toBe(false);
+	});
+});

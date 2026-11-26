@@ -34,6 +34,7 @@ function sessionIs(user: AuthUser | null) {
 		register: vi.fn(),
 		loginWithGoogle: vi.fn(),
 		logout,
+		refreshUser: vi.fn(),
 	});
 }
 

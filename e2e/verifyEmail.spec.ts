@@ -48,6 +48,33 @@ test('the emailed link verifies the email, and a reload still says so', async ({
 	expect(tokens()).toEqual(['t0ken']);
 });
 
+test("then a signed-in visitor's account page no longer says not verified (owner BL1)", async ({
+	page,
+}) => {
+	const tokens = await stubVerifyEmail(page);
+	// the session check answers as the backend would at that moment: not
+	// verified until the link has been checked
+	let sessionChecks = 0;
+	await page.route('**/auth/user/refresh', (route) => {
+		sessionChecks += 1;
+		const user = { ...TEST_USER, email_verified: tokens().length > 0 };
+		return route.fulfill({ status: 200, json: { user } });
+	});
+	await page.goto(LINK);
+	const main = page.getByRole('main');
+	await expect(page.getByRole('status')).toHaveText(en.AUTH.VERIFY_SUCCESS);
+
+	await main.getByRole('link', { name: en.AUTH.VERIFY_GO_TO_ACCOUNT }).click();
+
+	await expect(
+		main.getByRole('heading', { level: 1, name: en.PAGES.ACCOUNT.TITLE })
+	).toBeVisible();
+	await expect(main.getByText(TEST_USER.email)).toBeVisible();
+	await expect(main.getByText(en.AUTH.EMAIL_NOT_VERIFIED)).toBeHidden();
+	// the startup check, then the one asked for after the link worked
+	expect(sessionChecks).toBe(2);
+});
+
 test('a refused link offers a login that comes back, then a new link (owner AW1)', async ({
 	page,
 }) => {

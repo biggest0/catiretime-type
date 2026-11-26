@@ -41,6 +41,7 @@ function sessionIs(isAuthenticated: boolean) {
 		register: vi.fn(),
 		loginWithGoogle: vi.fn(),
 		logout,
+		refreshUser: vi.fn(),
 	});
 }
 

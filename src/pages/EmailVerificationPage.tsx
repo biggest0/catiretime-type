@@ -55,6 +55,10 @@ function rememberVerified(token: string): void {
  * with links to the home and account pages (owner); or says the link didn't
  * work, with a way to get a new one (`NewLinkOffer`).
  *
+ * After a success it asks the server for the signed-in user again
+ * (`refreshUser`, owner BL1): the account page would otherwise still say
+ * "Not verified yet" in this tab.
+ *
  * The token works once, so the tab remembers it once it has worked: a
  * reload, or a phone reopening the tab, says "verified" again instead of
  * sending the spent token and saying the link failed.
@@ -67,6 +71,7 @@ function rememberVerified(token: string): void {
  */
 export default function EmailVerificationPage() {
 	const { t } = useTranslation();
+	const { refreshUser } = useAuth();
 	const [searchParams] = useSearchParams();
 	const token = searchParams.get('token');
 	const [verifiedBefore] = useState(
@@ -88,10 +93,12 @@ export default function EmailVerificationPage() {
 			() => {
 				rememberVerified(token);
 				setAnswer({ verified: true });
+				// the store decides: it asks nothing when nobody is signed in
+				void refreshUser();
 			},
 			(error: unknown) => setAnswer({ verified: false, error })
 		);
-	}, [token, verifiedBefore]);
+	}, [token, verifiedBefore, refreshUser]);
 
 	// what the page says, by what it knows about the link
 	let title = t('PAGES.VERIFY_EMAIL.TITLE');

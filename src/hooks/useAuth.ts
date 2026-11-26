@@ -8,6 +8,8 @@ export interface UseAuthResult extends AuthState {
 	register: (email: string, password: string) => Promise<void>;
 	loginWithGoogle: (loginCode: string) => Promise<void>;
 	logout: () => Promise<void>;
+	/** Asks the server for the user again, after the server changed it. */
+	refreshUser: () => Promise<void>;
 }
 
 /**
@@ -15,7 +17,7 @@ export interface UseAuthResult extends AuthState {
  * re-renders whenever the session changes.
  *
  * @returns The user, whether they're signed in, whether the startup check is
- * still running, and the sign-in and sign-out functions.
+ * still running, the sign-in and sign-out functions, and `refreshUser`.
  */
 export function useAuth(): UseAuthResult {
 	// subscribes on mount, unsubscribes on unmount, and re-renders when
@@ -28,5 +30,6 @@ export function useAuth(): UseAuthResult {
 		register: authStore.register,
 		loginWithGoogle: authStore.loginWithGoogle,
 		logout: authStore.logout,
+		refreshUser: authStore.refreshUser,
 	};
 }

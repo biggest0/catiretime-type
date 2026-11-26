@@ -17,8 +17,9 @@ vi.mock('@/api/authApi', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@/api/authApi')>()),
 	postVerifyEmail: vi.fn(),
 }));
-// the session comes from a fake useAuth
+// the session comes from a fake useAuth; `refreshUser` is a spy
 vi.mock('@/hooks/useAuth');
+const refreshUser = vi.fn<() => Promise<void>>();
 
 /** The token in the emailed link. */
 const TOKEN = 'c0ffee42';
@@ -48,6 +49,7 @@ function sessionIs({ isAuthenticated = false, isLoading = false } = {}) {
 		register: vi.fn(),
 		loginWithGoogle: vi.fn(),
 		logout: vi.fn(),
+		refreshUser,
 	});
 }
 
@@ -83,6 +85,7 @@ const pageHeading = () => screen.getByRole('heading', { level: 1 });
 beforeEach(() => {
 	sessionStorage.clear();
 	vi.mocked(postVerifyEmail).mockReset().mockResolvedValue();
+	refreshUser.mockReset().mockResolvedValue();
 	sessionIs();
 });
 
@@ -118,6 +121,16 @@ describe('EmailVerificationPage', () => {
 		expect(postVerifyEmail).toHaveBeenCalledExactlyOnceWith(TOKEN);
 	});
 
+	it('then asks the server for the user again, once (owner BL1)', async () => {
+		renderPage();
+
+		await screen.findByText(en.AUTH.VERIFY_SUCCESS);
+
+		// the account page would otherwise still say "Not verified yet". Once,
+		// though StrictMode ran the effect twice
+		expect(refreshUser).toHaveBeenCalledOnce();
+	});
+
 	it('announces the result in the status line that said it was checking', async () => {
 		renderPage();
 		const status = screen.getByRole('status');
@@ -151,6 +164,8 @@ describe('EmailVerificationPage', () => {
 			en.PAGES.VERIFY_EMAIL.SUCCESS_TITLE
 		);
 		expect(postVerifyEmail).toHaveBeenCalledTimes(1);
+		// nothing new to ask: this page load's session check is fresh
+		expect(refreshUser).toHaveBeenCalledTimes(1);
 	});
 
 	it("sends a different link's token, whatever this tab verified before", () => {
@@ -185,6 +200,7 @@ describe('EmailVerificationPage', () => {
 		);
 		expect(pageHeading()).toHaveTextContent(en.PAGES.VERIFY_EMAIL.TITLE);
 		expect(screen.getByRole('status')).toBeEmptyDOMElement();
+		expect(refreshUser).not.toHaveBeenCalled();
 	});
 
 	it('sends a visitor who is not signed in to log in, and back here (owner AW1)', async () => {

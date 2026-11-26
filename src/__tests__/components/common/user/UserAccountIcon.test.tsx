@@ -26,6 +26,7 @@ function renderAs(isAuthenticated: boolean, variant?: 'icon' | 'full') {
 		register: vi.fn(),
 		loginWithGoogle: vi.fn(),
 		logout: vi.fn(),
+		refreshUser: vi.fn(),
 	});
 	renderWithProviders(<UserAccountIcon variant={variant} />);
 }
@@ -71,6 +72,7 @@ describe('UserAccountIcon', () => {
 				register: vi.fn(),
 				loginWithGoogle: vi.fn(),
 				logout: vi.fn(),
+				refreshUser: vi.fn(),
 			});
 			renderWithProviders(
 				<Routes>

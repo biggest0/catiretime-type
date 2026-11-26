@@ -84,6 +84,7 @@ beforeEach(() => {
 		register: vi.fn(),
 		loginWithGoogle,
 		logout: vi.fn(),
+		refreshUser: vi.fn(),
 	});
 });
 

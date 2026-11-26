@@ -60,6 +60,7 @@ function useFakeAuth(): ReturnType<typeof useAuth> {
 		register,
 		loginWithGoogle: vi.fn(),
 		logout: vi.fn(),
+		refreshUser: vi.fn(),
 	};
 }
 

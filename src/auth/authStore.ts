@@ -247,6 +247,22 @@ async function logout(): Promise<void> {
 }
 
 /**
+ * Asks the server for the user again, after something changed it there (the
+ * emailed link verified the email). Never throws, and asks nothing when
+ * nobody is signed in.
+ *
+ * Not plain `refresh()`: that shares a refresh already on its way, whose
+ * answer may be from before the change (the startup check, on a page opened
+ * from the email). This waits for it, then sends its own.
+ */
+async function refreshUser(): Promise<void> {
+	await waitForRefresh();
+	// nobody to ask about, or the refresh just waited for signed them out
+	if (!state.isAuthenticated) return;
+	await refresh();
+}
+
+/**
  * Returns the current state: the same object until something changes.
  *
  * @returns The current state.
@@ -281,4 +297,5 @@ export const authStore = {
 	register,
 	loginWithGoogle,
 	logout,
+	refreshUser,
 };
