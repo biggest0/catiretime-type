@@ -178,9 +178,10 @@ describe('ResetPasswordPage', () => {
 
 		expect(postForgotPassword).toHaveBeenLastCalledWith(EMAIL);
 		expect(postForgotPassword).toHaveBeenCalledTimes(2);
-		// the same element: announced because its text changed
-		expect(screen.getByRole('status')).toBe(status);
-		expect(status).toHaveTextContent(en.AUTH.RESET_LINK_RESENT);
+		// the same element: announced because its text changed. Waited for:
+		// the text comes after the answer, and the fake clock moves with the
+		// real one, so a busy machine can be later than the click
+		expect(await screen.findByText(en.AUTH.RESET_LINK_RESENT)).toBe(status);
 		// and waits again
 		expect(resend).toHaveTextContent(waitLabel(30));
 	});
