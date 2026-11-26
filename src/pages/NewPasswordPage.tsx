@@ -81,8 +81,11 @@ export default function NewPasswordPage() {
 			// The server ended every session of the account, maybe this
 			// browser's too: sign out here as well, or the page would show a
 			// session that's gone (it can't tell whose account the link is
-			// for, so it signs out whoever is signed in).
-			if (isAuthenticated) await logout();
+			// for, so it signs out whoever is signed in). When that request
+			// fails, the change still worked and its view still shows: the
+			// session the logout would end is already gone on the server, so
+			// the next session check signs this tab out (owner BM1).
+			if (isAuthenticated) await logout().catch(() => {});
 			setChanged(true);
 		} catch (error) {
 			setFailure({ error });

@@ -101,6 +101,26 @@ describe('AccountPage', () => {
 		await act(async () => answer());
 	});
 
+	it("says when the logout didn't go through, and lets the visitor try again (owner BM1)", async () => {
+		// the store stays signed in and throws when the server can't be told
+		logout.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+		const user = userEvent.setup();
+		renderPage();
+
+		await user.click(logoutButton());
+
+		expect(await screen.findByRole('alert')).toHaveTextContent(
+			en.AUTH.LOGOUT_FAILED
+		);
+		expect(logoutButton()).toHaveAttribute('aria-disabled', 'false');
+
+		// the next try clears the message while it's out
+		logout.mockReturnValueOnce(new Promise(() => {}));
+		await user.click(logoutButton());
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		expect(logout).toHaveBeenCalledTimes(2);
+	});
+
 	it('shows only its title without a user (the guard keeps them away)', () => {
 		sessionIs(null);
 		renderPage();

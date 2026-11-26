@@ -232,16 +232,30 @@ async function loginWithGoogle(loginCode: string): Promise<void> {
 	signIn(user);
 }
 
-/** Signs out, here even when the server can't be told. */
+/**
+ * Signs out, once the server has ended the session. Only the server can:
+ * the session cookies are HttpOnly, out of page code's reach, and the
+ * server clears them in its answer. Signing out here without that answer
+ * would show the visitor signed out while the next page load signs them
+ * back in (owner BM1).
+ *
+ * @throws When the server didn't end the session: fetch's TypeError (out of
+ * reach), or an ApiError for any answer but the logout's own 400 (a 503
+ * from the platform while the server wakes, a 429 from the rate limit,
+ * which answers before the logout runs, a 500). The visitor stays signed
+ * in, for the page to say so.
+ */
 async function logout(): Promise<void> {
 	// after a refresh on its way, so the server ends the session that
 	// refresh just renewed, not the one it replaced
 	await waitForRefresh();
 	try {
 		await postLogout();
-	} catch {
-		// offline, or the session had already ended: the visitor asked to
-		// sign out, so do it here anyway
+	} catch (error) {
+		// a 400 is the logout saying there was no valid session to end: it
+		// has cleared the cookies too, so there's nothing left to sign out of
+		const noSessionToEnd = error instanceof ApiError && error.status === 400;
+		if (!noSessionToEnd) throw error;
 	}
 	signOut();
 }

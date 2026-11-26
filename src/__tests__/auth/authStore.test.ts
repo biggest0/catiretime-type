@@ -140,12 +140,17 @@ describe('authStore sign-in and sign-out', () => {
 		expect(listener).toHaveBeenCalled();
 	});
 
-	it('signs out even when the server call fails', async () => {
+	it.each([
+		['the server ends the session', jsonResponse({ message: 'ok' }, 200)],
+		// no valid session to end: the backend has cleared the cookies too
+		[
+			'the server says there was no session to end',
+			jsonResponse({ error: 'No session', code: 'SESSION_INVALID' }, 400),
+		],
+	])('signs out when %s', async (_label, answer) => {
 		saveUser(user);
 		const authStore = await loadStore();
-		vi.spyOn(globalThis, 'fetch').mockRejectedValue(
-			new TypeError('Failed to fetch')
-		);
+		vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer);
 
 		await authStore.logout();
 
@@ -155,6 +160,47 @@ describe('authStore sign-in and sign-out', () => {
 		});
 		expect(localStorage.getItem(AUTH_USER)).toBeNull();
 	});
+
+	// Only the server can clear the HttpOnly session cookies. Signing out
+	// here without it would show "Log In" while the next page load signs
+	// the visitor back in (plan 2.7, S1; owner BM1)
+	it.each([
+		['the server is out of reach', () => Promise.reject(new TypeError('x'))],
+		[
+			"the platform answers for a server that's waking (503)",
+			() =>
+				Promise.resolve(new Response('Service Unavailable', { status: 503 })),
+		],
+		[
+			'the rate limit answers before the logout runs (429)',
+			() =>
+				Promise.resolve(
+					jsonResponse({ error: 'Too many', code: 'RATE_LIMITED' }, 429)
+				),
+		],
+		[
+			"the server fails, so it can't be told what it did (500)",
+			() =>
+				Promise.resolve(
+					jsonResponse({ error: 'Oops', code: 'INTERNAL_ERROR' }, 500)
+				),
+		],
+	])(
+		'stays signed in and throws when %s (owner BM1)',
+		async (_label, answer) => {
+			saveUser(user);
+			const authStore = await loadStore();
+			vi.spyOn(globalThis, 'fetch').mockImplementation(answer);
+
+			await expect(authStore.logout()).rejects.toThrow();
+
+			expect(authStore.getState()).toMatchObject({
+				user,
+				isAuthenticated: true,
+			});
+			expect(JSON.parse(localStorage.getItem(AUTH_USER)!)).toEqual(user);
+		}
+	);
 
 	it('keeps the same state object until something changes', async () => {
 		// useSyncExternalStore re-renders whenever this object changes, and

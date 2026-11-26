@@ -40,6 +40,41 @@ test('a signed-in visitor sees their email, logs out and lands on the home page 
 	await expect(page).toHaveURL('/');
 });
 
+test("a Log Out the server didn't get says so and stays signed in, until one gets through (owner BM1)", async ({
+	page,
+}) => {
+	await stubSignedInVisitor(page);
+	// offline first, then the platform's own 503 while the server wakes,
+	// then the server: only that one can end the session
+	const answers = ['offline', 'waking', 'server'];
+	await page.route('**/auth/user/logout', (route) => {
+		const answer = answers.shift();
+		if (answer === 'offline') return route.abort('internetdisconnected');
+		if (answer === 'waking') {
+			return route.fulfill({ status: 503, body: 'Service Unavailable' });
+		}
+		return route.fulfill({ status: 200, json: { message: 'Logged out' } });
+	});
+	await page.goto('/account');
+	const header = page.getByRole('banner');
+	const logOut = page.getByRole('button', { name: en.AUTH.LOGOUT });
+
+	for (const attempt of ['offline', 'waking']) {
+		await logOut.click();
+
+		await expect(page.getByRole('alert'), attempt).toHaveText(
+			en.AUTH.LOGOUT_FAILED
+		);
+		await expect(page, attempt).toHaveURL('/account');
+		await expect(header.getByRole('link', { name: 'Account' })).toBeVisible();
+	}
+
+	await logOut.click();
+
+	await expect(page).toHaveURL('/');
+	await expect(header.getByRole('link', { name: 'Log In' })).toBeVisible();
+});
+
 test('a signed-out visitor who opens the account page logs in and comes back to it', async ({
 	page,
 }) => {

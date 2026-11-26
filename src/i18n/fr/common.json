@@ -28,6 +28,7 @@
     "LOGGING_IN": "Connexion en cours...",
     "LOGOUT": "Se déconnecter",
     "LOGGING_OUT": "Déconnexion en cours...",
+    "LOGOUT_FAILED": "Impossible de vous déconnecter. Vérifiez votre connexion et réessayez.",
     "EMAIL_REQUIRED": "Entrez votre courriel.",
     "PASSWORD_REQUIRED": "Entrez votre mot de passe.",
     "OR": "ou",

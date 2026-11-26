@@ -173,6 +173,19 @@ describe('NewPasswordPage', () => {
 		expect(logout).toHaveBeenCalledOnce();
 	});
 
+	it('still says the password changed when the logout after it fails (owner BM1)', async () => {
+		// the store stays signed in and throws when the server can't be told
+		logout.mockRejectedValue(new TypeError('Failed to fetch'));
+		sessionIs(true);
+		renderPage();
+
+		await submit(GOOD);
+
+		// the change worked: the server has ended every session already
+		expect(await screen.findByText(en.AUTH.RESET_SUCCESS)).toBeInTheDocument();
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+	});
+
 	it('signs nobody out when nobody is signed in', async () => {
 		renderPage();
 
