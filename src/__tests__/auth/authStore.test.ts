@@ -97,8 +97,23 @@ describe('authStore on load', () => {
 		expect(authStore.getState()).toMatchObject({ user, isAuthenticated: true });
 	});
 
+	it('starts from a saved user with their verified status', async () => {
+		saveUser({ ...user, emailVerified: false });
+
+		const authStore = await loadStore();
+
+		expect(authStore.getState().user).toEqual({
+			...user,
+			emailVerified: false,
+		});
+	});
+
 	it.each([
 		['a user without an id', JSON.stringify({ email: user.email })],
+		[
+			'a user whose emailVerified is not a boolean',
+			JSON.stringify({ ...user, emailVerified: 'yes' }),
+		],
 		['corrupt JSON', '{not json'],
 	])('ignores a saved value that is %s', async (_label, raw) => {
 		localStorage.setItem(AUTH_USER, raw);

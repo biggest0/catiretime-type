@@ -1,6 +1,8 @@
 import { API_URL } from '@/config/config';
 import { APP_ID } from '@/constants/site';
-import type { AuthResponse, AuthUser, Credentials } from '@/types/authTypes';
+import { mapDTOtoAuthUser } from '@/mappers/authMapper';
+import type { UserDTO } from '@/types/authDto';
+import type { AuthResponse, Credentials } from '@/types/authTypes';
 
 /**
  * Thrown when an auth endpoint answers with an error status. `code` names
@@ -86,31 +88,34 @@ async function post<T>(path: string, body?: unknown): Promise<T> {
 }
 
 /**
- * Checks that a value has the shape of a user.
+ * Checks that a value from the server has the shape of its user.
  *
- * @param value - Something from outside the app: the server's answer, or
- *   what was found in storage.
- * @returns `true` for an object with a string `id` and `email`.
+ * @param value - The `user` field of the server's answer.
+ * @returns `true` for an object with a string `id` and `email`, and an
+ *   `email_verified` that's missing or a boolean. The backend always sends a
+ *   boolean, so anything else isn't its user, like a missing id.
  */
-export function isAuthUser(value: unknown): value is AuthUser {
+function isUserDTO(value: unknown): value is UserDTO {
 	return (
 		typeof value === 'object' &&
 		value !== null &&
 		'id' in value &&
 		typeof value.id === 'string' &&
 		'email' in value &&
-		typeof value.email === 'string'
+		typeof value.email === 'string' &&
+		(!('email_verified' in value) || typeof value.email_verified === 'boolean')
 	);
 }
 
 /**
- * Posts to an endpoint that answers with the signed-in user, and checks the
- * answer holds one. The session store signs in whoever this returns, so an
- * answer without a user must not pass for a sign-in.
+ * Posts to an endpoint that answers with the signed-in user, checks the
+ * answer holds one, and maps it to the app's user. The session store signs
+ * in whoever this returns, so an answer without a user must not pass for a
+ * sign-in.
  *
  * @param path - The endpoint's path under API_URL.
  * @param body - The JSON body to send; omit it for endpoints that take none.
- * @returns The answer, holding a user.
+ * @returns The answer, holding the app's user.
  * @throws ApiError when the server answers with an error status; a plain
  * Error when it answers 200 with no usable user (not an ApiError: the
  * server didn't refuse anything).
@@ -124,9 +129,9 @@ async function postForUser(
 		typeof answer === 'object' &&
 		answer !== null &&
 		'user' in answer &&
-		isAuthUser(answer.user)
+		isUserDTO(answer.user)
 	) {
-		return { user: answer.user };
+		return { user: mapDTOtoAuthUser(answer.user) };
 	}
 	throw new Error(`The answer from ${path} holds no user`);
 }

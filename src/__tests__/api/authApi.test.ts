@@ -58,6 +58,15 @@ describe('authApi', () => {
 		});
 	});
 
+	it("maps the server's user to the app's", async () => {
+		stubFetch(jsonResponse({ user: { ...user, email_verified: false } }, 200));
+
+		const result = await postRefreshToken();
+
+		// the app's name for the flag, and no snake_case left over
+		expect(result).toStrictEqual({ user: { ...user, emailVerified: false } });
+	});
+
 	it('sends no body for endpoints that take none', async () => {
 		const fetchStub = stubFetch(jsonResponse({ user }, 200));
 
@@ -187,6 +196,10 @@ describe('authApi', () => {
 	it.each([
 		['no user at all', {}],
 		['a user without an id or email', { user: { name: 'cat' } }],
+		[
+			'a user whose email_verified is not a boolean',
+			{ user: { ...user, email_verified: 'yes' } },
+		],
 		['something that is not an object', 'ok'],
 	])('rejects a successful answer holding %s', async (_label, body) => {
 		stubFetch(jsonResponse(body, 200));

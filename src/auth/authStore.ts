@@ -1,6 +1,5 @@
 import {
 	ApiError,
-	isAuthUser,
 	postGoogleExchange,
 	postLogin,
 	postLogout,
@@ -24,6 +23,26 @@ export interface AuthState {
 	isAuthenticated: boolean;
 	/** True until the startup check has answered: don't decide anything yet. */
 	isLoading: boolean;
+}
+
+/**
+ * Checks that a value found in storage has the shape of the app's user.
+ *
+ * @param value - What was saved under `AUTH_USER`, parsed.
+ * @returns `true` for an object with a string `id` and `email`, and an
+ *   `emailVerified` that's missing (saved before the flag, or not known) or
+ *   a boolean.
+ */
+function isAuthUser(value: unknown): value is AuthUser {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		'id' in value &&
+		typeof value.id === 'string' &&
+		'email' in value &&
+		typeof value.email === 'string' &&
+		(!('emailVerified' in value) || typeof value.emailVerified === 'boolean')
+	);
 }
 
 /**
