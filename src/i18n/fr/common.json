@@ -47,6 +47,7 @@
     "SERVER_ERROR": "Une erreur s'est produite de notre côté. Veuillez réessayer.",
     "EMAIL_INVALID": "Saisissez une adresse courriel valide.",
     "EMAIL_ALREADY_VERIFIED": "Votre courriel est déjà vérifié.",
+    "EMAIL_NOT_VERIFIED": "Pas encore vérifié",
     "LOGIN_REQUIRED": "Connectez-vous, puis réessayez.",
     "NEW_PASSWORD_REQUIRED": "Choisissez un mot de passe.",
     "CONFIRM_PASSWORD_REQUIRED": "Saisissez de nouveau le même mot de passe.",

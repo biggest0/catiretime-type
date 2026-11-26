@@ -47,6 +47,7 @@
     "SERVER_ERROR": "Something went wrong on our side. Please try again.",
     "EMAIL_INVALID": "Enter a valid email address.",
     "EMAIL_ALREADY_VERIFIED": "Your email is already verified.",
+    "EMAIL_NOT_VERIFIED": "Not verified yet",
     "LOGIN_REQUIRED": "Log in, then try again.",
     "NEW_PASSWORD_REQUIRED": "Choose a password.",
     "CONFIRM_PASSWORD_REQUIRED": "Enter the same password again.",

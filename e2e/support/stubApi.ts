@@ -40,10 +40,21 @@ export async function stubAnonymousVisitor(page: Page): Promise<void> {
  * answers for the same address, Playwright uses the one added last.
  *
  * @param page - The test's page.
+ * @param emailVerified - What the backend says about the email
+ *   (`email_verified`). Left out by default, as a backend older than the
+ *   flag answers.
  */
-export async function stubSignedInVisitor(page: Page): Promise<void> {
+export async function stubSignedInVisitor(
+	page: Page,
+	emailVerified?: boolean
+): Promise<void> {
+	// the flag only when asked for: by default, as a backend older than it
+	const user =
+		emailVerified === undefined
+			? TEST_USER
+			: { ...TEST_USER, email_verified: emailVerified };
 	await page.route('**/auth/user/refresh', (route) =>
-		route.fulfill({ status: 200, json: { user: TEST_USER } })
+		route.fulfill({ status: 200, json: { user } })
 	);
 }
 

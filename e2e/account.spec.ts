@@ -5,6 +5,7 @@ import {
 	stubAnonymousVisitor,
 	stubLogin,
 	stubLogout,
+	stubResendVerification,
 	stubSignedInVisitor,
 	TEST_USER,
 } from './support/stubApi';
@@ -55,4 +56,22 @@ test('a signed-out visitor who opens the account page logs in and comes back to 
 
 	await expect(page).toHaveURL('/account');
 	await expect(page.getByRole('main').getByText(TEST_USER.email)).toBeVisible();
+});
+
+test('an unverified email says so, and a new link can be sent from here (owner BE1)', async ({
+	page,
+}) => {
+	await stubSignedInVisitor(page, false);
+	const resendCalls = await stubResendVerification(page);
+	await page.goto('/account');
+	const main = page.getByRole('main');
+	await expect(main.getByText(TEST_USER.email)).toBeVisible();
+	await expect(main.getByText(en.AUTH.EMAIL_NOT_VERIFIED)).toBeVisible();
+
+	await main.getByRole('button', { name: en.AUTH.VERIFY_RESEND }).click();
+
+	await expect(
+		main.getByRole('status').filter({ hasText: en.AUTH.VERIFY_RESEND_SUCCESS })
+	).toBeVisible();
+	expect(resendCalls()).toBe(1);
 });
