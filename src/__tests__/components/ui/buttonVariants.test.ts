@@ -21,6 +21,25 @@ describe('buttonVariants', () => {
 		expect(classList(buttonVariants())).toContain('border-transparent');
 	});
 
+	it.each([
+		'default',
+		'outline',
+		'secondary',
+		'ghost',
+		'destructive',
+		'link',
+	] as const)(
+		'looks unavailable while marked aria-disabled: %s (owner BO)',
+		(variant) => {
+			// a button kept focusable while it waits or sends: the recipe
+			// gives the look, so no page has to remember it
+			const classes = classList(buttonVariants({ variant }));
+
+			expect(classes).toContain('aria-disabled:opacity-50');
+			expect(classes).toContain('aria-disabled:cursor-not-allowed');
+		}
+	);
+
 	it("lets extra classes win over the recipe's", () => {
 		const classes = classList(
 			buttonVariants({ size: 'sm', className: 'h-12' })

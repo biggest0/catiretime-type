@@ -8,6 +8,7 @@ import { TextField } from '@/components/common/form/TextField';
 import { SectionHeader } from '@/components/common/layout/SectionHeader';
 import { PageMeta } from '@/components/common/seo/PageMeta';
 import { buttonVariants } from '@/components/ui/buttonVariants';
+import { TEXT_LINK } from '@/components/ui/textLink';
 import { PAGE_ROUTES } from '@/constants/routes';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
@@ -23,9 +24,6 @@ import {
 	readLoginPageState,
 } from '@/utils/auth/loginReturn';
 import type { ResetPasswordPageState } from '@/utils/auth/passwordReset';
-
-/** A link inside a line of text: underlined, since colour alone isn't a cue. */
-const TEXT_LINK = 'text-brand underline underline-offset-4';
 
 /**
  * The login page: email and password, or Google when the build has its
@@ -171,10 +169,7 @@ export default function LoginPage() {
 					<button
 						type="submit"
 						aria-disabled={isSubmitting}
-						className={cn(
-							buttonVariants(),
-							'aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
-						)}
+						className={buttonVariants()}
 					>
 						{isSubmitting ? t('AUTH.LOGGING_IN') : t('AUTH.LOGIN')}
 					</button>

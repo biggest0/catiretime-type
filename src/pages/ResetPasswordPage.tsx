@@ -9,20 +9,11 @@ import { TextField } from '@/components/common/form/TextField';
 import { SectionHeader } from '@/components/common/layout/SectionHeader';
 import { PageMeta } from '@/components/common/seo/PageMeta';
 import { buttonVariants } from '@/components/ui/buttonVariants';
+import { TEXT_LINK } from '@/components/ui/textLink';
 import { PAGE_ROUTES } from '@/constants/routes';
-import { cn } from '@/lib/utils';
 import { focusPageStart } from '@/utils/a11y/pageFocus';
 import { authErrorMessage } from '@/utils/auth/authErrors';
 import { emailFromResetPageState } from '@/utils/auth/passwordReset';
-
-/** A link inside a line of text: underlined, since colour alone isn't a cue. */
-const TEXT_LINK = 'text-brand underline underline-offset-4';
-
-/** The classes of a button that stays focusable while it's unavailable. */
-const BUTTON = cn(
-	buttonVariants(),
-	'aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
-);
 
 /**
  * The forgot-password page (`/reset-password`): the visitor gives their
@@ -126,7 +117,11 @@ export default function ResetPasswordPage() {
 
 					{/* aria-disabled, not disabled: a disabled button loses
 					    keyboard focus. handleSubmit ignores the extra clicks. */}
-					<button type="submit" aria-disabled={isSending} className={BUTTON}>
+					<button
+						type="submit"
+						aria-disabled={isSending}
+						className={buttonVariants()}
+					>
 						{isSending
 							? t('AUTH.SENDING_RESET_LINK')
 							: t('AUTH.SEND_RESET_LINK')}

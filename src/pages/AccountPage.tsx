@@ -7,7 +7,6 @@ import { SectionHeader } from '@/components/common/layout/SectionHeader';
 import { PageMeta } from '@/components/common/seo/PageMeta';
 import { buttonVariants } from '@/components/ui/buttonVariants';
 import { useAuth } from '@/hooks/useAuth';
-import { cn } from '@/lib/utils';
 
 /**
  * The account page (`/account`): the signed-in visitor's email and a button
@@ -86,10 +85,7 @@ export default function AccountPage() {
 							type="button"
 							onClick={handleLogout}
 							aria-disabled={isLoggingOut}
-							className={cn(
-								buttonVariants({ variant: 'outline' }),
-								'aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
-							)}
+							className={buttonVariants({ variant: 'outline' })}
 						>
 							{isLoggingOut ? t('AUTH.LOGGING_OUT') : t('AUTH.LOGOUT')}
 						</button>

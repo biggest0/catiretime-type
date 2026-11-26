@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { FormError } from '@/components/common/form/FormError';
 import { buttonVariants } from '@/components/ui/buttonVariants';
 import { useResendWait } from '@/hooks/useResendWait';
-import { cn } from '@/lib/utils';
 import { authErrorMessage, type AuthErrorFlow } from '@/utils/auth/authErrors';
 
 /** What the button and its status line say, already translated. */
@@ -99,10 +98,7 @@ export function ResendButton({
 				type="button"
 				onClick={handleClick}
 				aria-disabled={isWaiting || isSending}
-				className={cn(
-					buttonVariants(),
-					'aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
-				)}
+				className={buttonVariants()}
 			>
 				{label}
 			</button>
