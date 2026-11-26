@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import CatLoading from '@/assets/cat_loading.gif';
 import CatLoadingDark from '@/assets/cat_loading_dark.gif';
 import { useAppSettings } from '@/hooks/useAppSettings';
 import { cn } from '@/lib/utils';
+import { makeAppInert } from '@/utils/a11y/appInert';
 
 /** How long the fade-out lasts, in ms. Keep equal to `duration-300` below. */
 const FADE_OUT_MS = 300;
@@ -14,11 +16,16 @@ interface LoadingOverlayProps {
 }
 
 /**
- * A full-screen loading cat with "Loading...". It fades out when `loading`
- * turns false, but only if it stays rendered: write
- * `<LoadingOverlay loading={isLoading} />`, not
+ * A full-screen loading cat with "Loading...". While `loading`, the app
+ * behind it is inert: nothing there can be focused, clicked or read out, so
+ * no Tab stop hides under the cat (owner BI2, WCAG 2.4.11). The cat is
+ * rendered in `<body>`, outside the app, so it isn't inert itself.
+ *
+ * It fades out when `loading` turns false, but only if it stays rendered:
+ * write `<LoadingOverlay loading={isLoading} />`, not
  * `if (isLoading) return <LoadingOverlay loading />`, which removes it at
- * once. As a `Suspense` fallback it simply disappears when the page is ready.
+ * once. The app is usable again as soon as loading ends, while it fades. As
+ * a `Suspense` fallback it simply disappears when the page is ready.
  *
  * @param props.loading - Whether something is loading.
  * @returns The overlay, or nothing once it has faded out.
@@ -37,13 +44,22 @@ export function LoadingOverlay({ loading }: LoadingOverlayProps) {
 		}
 	}, [loading]);
 
+	// the app is unreachable while loading. A layout effect runs before the
+	// browser paints, so there's no moment where it shows under the cat and
+	// can still be reached.
+	useLayoutEffect(() => {
+		if (loading) return makeAppInert();
+	}, [loading]);
+
 	return (
-		show && (
+		show &&
+		createPortal(
 			<div
 				role="status"
 				className={cn(
 					'fixed inset-0 z-50 flex flex-col items-center justify-center bg-background text-foreground-secondary transition-opacity duration-300',
-					loading ? 'opacity-100' : 'opacity-0'
+					// fading: clicks go through to the app, as keys already do
+					loading ? 'opacity-100' : 'pointer-events-none opacity-0'
 				)}
 			>
 				{/* One <img> picked here rather than two swapped with dark:
@@ -55,7 +71,8 @@ export function LoadingOverlay({ loading }: LoadingOverlayProps) {
 					className="h-32 w-32"
 				/>
 				<div>{t('COMMON.LOADING')}</div>
-			</div>
+			</div>,
+			document.body
 		)
 	);
 }

@@ -1,9 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { APP_SETTING } from '../src/constants/keys';
+import { PAGE_ROUTES } from '../src/constants/routes';
 import { SITE_NAME } from '../src/constants/site';
+import en from '../src/i18n/en/common.json' with { type: 'json' };
 import { findTabKey } from './support/keyboard';
-import { stubAnonymousVisitor } from './support/stubApi';
+import { stubAnonymousVisitor, TEST_USER } from './support/stubApi';
 
 // Keyboard users find their place by the focus ring. index.css draws one ring
 // for every link and button; the first tests walk the whole page with Tab
@@ -161,6 +163,37 @@ test('the skip link is the first Tab stop and jumps to the content', async ({
 	// and Tab goes on into the page, not back through the header
 	await page.keyboard.press(tabKey);
 	await expect(page.getByRole('link', { name: 'Back to home' })).toBeFocused();
+});
+
+test('Tab reaches nothing under the loading cat, and the page once it goes (owner BI2)', async ({
+	page,
+}) => {
+	const tabKey = await findTabKey(page);
+	// the session check waits for an answer, given below: until then the
+	// account page shows the cat over the header and footer
+	let sessionCheck: Route | undefined;
+	await page.route('**/auth/user/refresh', (route) => {
+		sessionCheck = route;
+	});
+	await page.goto(PAGE_ROUTES.ACCOUNT);
+	await expect(page.getByRole('status')).toHaveText(en.COMMON.LOADING);
+
+	// before: the skip link, then the header's controls, each hidden under
+	// the cat (WCAG 2.4.11)
+	for (let press = 0; press < 3; press += 1) {
+		await page.keyboard.press(tabKey);
+		await expect(page.locator(':focus')).toHaveCount(0);
+	}
+
+	await expect.poll(() => sessionCheck).toBeDefined();
+	await sessionCheck?.fulfill({ status: 200, json: { user: TEST_USER } });
+	await expect(
+		page.getByRole('heading', { level: 1, name: en.PAGES.ACCOUNT.TITLE })
+	).toBeVisible();
+	await page.keyboard.press(tabKey);
+	await expect(
+		page.getByRole('link', { name: 'Skip to main content' })
+	).toBeFocused();
 });
 
 test("a link followed by keyboard puts focus on the new page's heading", async ({

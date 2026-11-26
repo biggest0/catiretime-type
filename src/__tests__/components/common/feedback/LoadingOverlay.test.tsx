@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { LoadingOverlay } from '@/components/common/feedback/LoadingOverlay';
 import { APP_SETTING } from '@/constants/keys';
+import { APP_ROOT_ID } from '@/utils/a11y/appInert';
 
 /**
  * Renders the overlay for a visitor with a saved theme.
@@ -22,9 +23,24 @@ function renderOverlay(themeMode: 'light' | 'dark', loading = true) {
 	};
 }
 
+/**
+ * Adds the element the app renders into, as `index.html` has it, holding a
+ * button. (Tests render elsewhere, so the overlay finds none otherwise.)
+ *
+ * @returns The app's element.
+ */
+function addAppRoot(): HTMLElement {
+	const root = document.createElement('div');
+	root.id = APP_ROOT_ID;
+	root.innerHTML = '<button type="button">Under the cat</button>';
+	document.body.append(root);
+	return root;
+}
+
 afterEach(() => {
 	vi.useRealTimers();
 	localStorage.clear();
+	document.getElementById(APP_ROOT_ID)?.remove();
 });
 
 describe('LoadingOverlay', () => {
@@ -68,5 +84,35 @@ describe('LoadingOverlay', () => {
 		setLoading(true);
 
 		expect(screen.getByRole('status')).toHaveClass('opacity-100');
+	});
+
+	it('makes the app behind it inert while loading, and is outside it', () => {
+		const root = addAppRoot();
+		renderOverlay('light');
+
+		expect(root).toHaveAttribute('inert');
+		// inside the app, the cat would be inert too
+		expect(root).not.toContainElement(screen.getByRole('status'));
+	});
+
+	it('gives the app back as soon as loading ends, and lets clicks through while fading', () => {
+		vi.useFakeTimers();
+		const root = addAppRoot();
+		const { setLoading } = renderOverlay('light');
+
+		setLoading(false);
+
+		// not after the fade: the page is usable while the cat fades
+		expect(root).not.toHaveAttribute('inert');
+		expect(screen.getByRole('status')).toHaveClass('pointer-events-none');
+	});
+
+	it('gives the app back when it goes away while loading', () => {
+		const root = addAppRoot();
+		const { unmount } = renderOverlay('light');
+
+		unmount();
+
+		expect(root).not.toHaveAttribute('inert');
 	});
 });
