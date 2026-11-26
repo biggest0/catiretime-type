@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	ApiError,
 	postForgotPassword,
+	postGoogleExchange,
 	postLogin,
 	postLogout,
 	postRefreshToken,
@@ -125,6 +126,24 @@ describe('authApi', () => {
 				body: JSON.stringify({ token: 'f00d', newPassword: ' Abcdefg1 ' }),
 			}
 		);
+	});
+
+	it("exchanges Google's one-time code for a session, as loginCode", async () => {
+		const fetchStub = stubFetch(jsonResponse({ user }, 200));
+
+		const result = await postGoogleExchange('c0de');
+
+		// the backend reads `loginCode`, the name its redirect gave the code
+		expect(fetchStub).toHaveBeenCalledWith(
+			`${API_URL}/auth/user/google/exchange`,
+			{
+				method: 'POST',
+				credentials: 'include',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ loginCode: 'c0de' }),
+			}
+		);
+		expect(result).toEqual({ user });
 	});
 
 	it("sends the emailed link's token to be checked", async () => {
