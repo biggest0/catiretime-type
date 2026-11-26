@@ -2,17 +2,17 @@ import { screen } from '@testing-library/react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { fakeSession } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { ApiError } from '@/api/authApi';
 import { GOOGLE_OAUTH_RETURN_TO, GOOGLE_OAUTH_STATE } from '@/constants/keys';
 import { PAGE_ROUTES } from '@/constants/routes';
-import { useAuth } from '@/hooks/useAuth';
 import en from '@/i18n/en/common.json';
 import GoogleCallbackPage from '@/pages/GoogleCallbackPage';
 
 // the session comes from a fake useAuth; `loginWithGoogle` is a spy
 vi.mock('@/hooks/useAuth');
-const loginWithGoogle = vi.fn<(loginCode: string) => Promise<void>>();
+const session = fakeSession();
 
 /** The state this tab saved when it started the sign-in. */
 const STATE = 'type.0b9c6f4e-3a5d-4c1e-9f7a-2d8b6e5c4a31';
@@ -75,23 +75,13 @@ async function loginPageState() {
 beforeEach(() => {
 	loginShown = false;
 	sessionStorage.clear();
-	loginWithGoogle.mockReset().mockResolvedValue();
-	vi.mocked(useAuth).mockReturnValue({
-		user: null,
-		isAuthenticated: false,
-		isLoading: false,
-		login: vi.fn(),
-		register: vi.fn(),
-		loginWithGoogle,
-		logout: vi.fn(),
-		refreshUser: vi.fn(),
-	});
+	session.reset();
 });
 
 describe('GoogleCallbackPage', () => {
 	it('says it is signing in, out of search results', () => {
 		// a code that never answers, so the page stays
-		loginWithGoogle.mockReturnValue(new Promise(() => {}));
+		session.loginWithGoogle.mockReturnValue(new Promise(() => {}));
 		startedHere();
 
 		renderReturn(`loginCode=c1&state=${STATE}`);
@@ -113,7 +103,7 @@ describe('GoogleCallbackPage', () => {
 		expect(await screen.findByText('Where they were')).toBeInTheDocument();
 		// StrictMode ran the effect twice; the code was sent once, and the
 		// second run didn't refuse the (now used) state on the way
-		expect(loginWithGoogle).toHaveBeenCalledExactlyOnceWith('c1');
+		expect(session.loginWithGoogle).toHaveBeenCalledExactlyOnceWith('c1');
 		expect(loginShown).toBe(false);
 	});
 
@@ -132,7 +122,7 @@ describe('GoogleCallbackPage', () => {
 
 		// no message, and the page to come back to is kept
 		expect(await loginPageState()).toEqual({ from: '/somewhere' });
-		expect(loginWithGoogle).not.toHaveBeenCalled();
+		expect(session.loginWithGoogle).not.toHaveBeenCalled();
 	});
 
 	it.each([
@@ -150,7 +140,7 @@ describe('GoogleCallbackPage', () => {
 				from: '/somewhere',
 				googleProblem,
 			});
-			expect(loginWithGoogle).not.toHaveBeenCalled();
+			expect(session.loginWithGoogle).not.toHaveBeenCalled();
 		}
 	);
 
@@ -159,7 +149,7 @@ describe('GoogleCallbackPage', () => {
 		renderReturn(`loginCode=c1&state=${STATE}`);
 
 		expect(await loginPageState()).toEqual({ googleProblem: 'stateInvalid' });
-		expect(loginWithGoogle).not.toHaveBeenCalled();
+		expect(session.loginWithGoogle).not.toHaveBeenCalled();
 	});
 
 	it.each([
@@ -169,7 +159,7 @@ describe('GoogleCallbackPage', () => {
 	])(
 		'sends the visitor back to log in when %s',
 		async (_label, thrown, googleProblem) => {
-			loginWithGoogle.mockRejectedValue(thrown);
+			session.loginWithGoogle.mockRejectedValue(thrown);
 			startedHere('/somewhere');
 
 			renderReturn(`loginCode=c1&state=${STATE}`);

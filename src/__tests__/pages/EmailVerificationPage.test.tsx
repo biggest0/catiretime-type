@@ -3,11 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { fakeSession } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { ApiError, postVerifyEmail } from '@/api/authApi';
 import { VERIFIED_EMAIL_TOKEN } from '@/constants/keys';
 import { PAGE_ROUTES } from '@/constants/routes';
-import { useAuth } from '@/hooks/useAuth';
 import en from '@/i18n/en/common.json';
 import EmailVerificationPage from '@/pages/EmailVerificationPage';
 
@@ -19,7 +19,7 @@ vi.mock('@/api/authApi', async (importOriginal) => ({
 }));
 // the session comes from a fake useAuth; `refreshUser` is a spy
 vi.mock('@/hooks/useAuth');
-const refreshUser = vi.fn<() => Promise<void>>();
+const session = fakeSession();
 
 /** The token in the emailed link. */
 const TOKEN = 'c0ffee42';
@@ -33,25 +33,6 @@ const refusedLink = new ApiError(
 	'Invalid or expired verification token',
 	'VERIFICATION_TOKEN_INVALID'
 );
-
-/**
- * Fakes the session as the page reads it.
- *
- * @param session - Whether the visitor is signed in, and whether the
- *   startup check is still out.
- */
-function sessionIs({ isAuthenticated = false, isLoading = false } = {}) {
-	vi.mocked(useAuth).mockReturnValue({
-		user: isAuthenticated ? { id: 'u1', email: 'cat@example.com' } : null,
-		isAuthenticated,
-		isLoading,
-		login: vi.fn(),
-		register: vi.fn(),
-		loginWithGoogle: vi.fn(),
-		logout: vi.fn(),
-		refreshUser,
-	});
-}
 
 /** Stands in for the login page: shows the state it was given. */
 function LoginStand() {
@@ -85,8 +66,7 @@ const pageHeading = () => screen.getByRole('heading', { level: 1 });
 beforeEach(() => {
 	sessionStorage.clear();
 	vi.mocked(postVerifyEmail).mockReset().mockResolvedValue();
-	refreshUser.mockReset().mockResolvedValue();
-	sessionIs();
+	session.reset();
 });
 
 afterEach(() => {
@@ -128,7 +108,7 @@ describe('EmailVerificationPage', () => {
 
 		// the account page would otherwise still say "Not verified yet". Once,
 		// though StrictMode ran the effect twice
-		expect(refreshUser).toHaveBeenCalledOnce();
+		expect(session.refreshUser).toHaveBeenCalledOnce();
 	});
 
 	it('announces the result in the status line that said it was checking', async () => {
@@ -165,7 +145,7 @@ describe('EmailVerificationPage', () => {
 		);
 		expect(postVerifyEmail).toHaveBeenCalledTimes(1);
 		// nothing new to ask: this page load's session check is fresh
-		expect(refreshUser).toHaveBeenCalledTimes(1);
+		expect(session.refreshUser).toHaveBeenCalledTimes(1);
 	});
 
 	it("sends a different link's token, whatever this tab verified before", () => {
@@ -200,7 +180,7 @@ describe('EmailVerificationPage', () => {
 		);
 		expect(pageHeading()).toHaveTextContent(en.PAGES.VERIFY_EMAIL.TITLE);
 		expect(screen.getByRole('status')).toBeEmptyDOMElement();
-		expect(refreshUser).not.toHaveBeenCalled();
+		expect(session.refreshUser).not.toHaveBeenCalled();
 	});
 
 	it('sends a visitor who is not signed in to log in, and back here (owner AW1)', async () => {
@@ -227,7 +207,7 @@ describe('EmailVerificationPage', () => {
 
 	it('gives a signed-in visitor the resend button instead', async () => {
 		vi.mocked(postVerifyEmail).mockRejectedValue(refusedLink);
-		sessionIs({ isAuthenticated: true });
+		session.signIn();
 
 		renderPage();
 
@@ -241,7 +221,7 @@ describe('EmailVerificationPage', () => {
 
 	it('offers neither until the session check has answered', async () => {
 		vi.mocked(postVerifyEmail).mockRejectedValue(refusedLink);
-		sessionIs({ isLoading: true });
+		session.set({ isLoading: true });
 
 		renderPage();
 

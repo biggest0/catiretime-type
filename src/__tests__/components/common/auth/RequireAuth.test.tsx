@@ -1,5 +1,4 @@
 import { act, screen } from '@testing-library/react';
-import { useSyncExternalStore } from 'react';
 import {
 	Route,
 	Routes,
@@ -8,67 +7,18 @@ import {
 } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { fakeSession, FAKE_USER } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { RequireAuth } from '@/components/common/auth/RequireAuth';
 import { PAGE_ROUTES } from '@/constants/routes';
-import { useAuth } from '@/hooks/useAuth';
 import en from '@/i18n/en/common.json';
 import { readLoginPageState } from '@/utils/auth/loginReturn';
 
-// the session comes from a fake useAuth, below
+// the session comes from a fake useAuth: a stand-in store that, like the
+// real one, re-renders what reads it, so a sign-out while the page is shown
+// reaches the guard as it would in the app
 vi.mock('@/hooks/useAuth');
-
-/** The two facts the guard reads. */
-interface FakeSession {
-	isLoading: boolean;
-	isAuthenticated: boolean;
-}
-
-/**
- * A stand-in for the session store. Like the real one, it re-renders what
- * reads it when it changes, so a sign-out while the page is shown reaches
- * the guard as it would in the app.
- */
-const session = (() => {
-	let state: FakeSession = { isLoading: false, isAuthenticated: false };
-	const listeners = new Set<() => void>();
-	return {
-		get: () => state,
-		/** @param patch - What changes. */
-		set(patch: Partial<FakeSession>) {
-			state = { ...state, ...patch };
-			listeners.forEach((listener) => listener());
-		},
-		/** @param listener - Called on every change. */
-		subscribe(listener: () => void) {
-			listeners.add(listener);
-			return () => listeners.delete(listener);
-		},
-	};
-})();
-
-/**
- * The fake `useAuth`: reads the stand-in store as the real hook reads the
- * real one.
- *
- * @returns What `useAuth()` returns.
- */
-function useFakeAuth(): ReturnType<typeof useAuth> {
-	const { isLoading, isAuthenticated } = useSyncExternalStore(
-		session.subscribe,
-		session.get
-	);
-	return {
-		user: isAuthenticated ? { id: 'u1', email: 'cat@example.com' } : null,
-		isAuthenticated,
-		isLoading,
-		login: vi.fn(),
-		register: vi.fn(),
-		loginWithGoogle: vi.fn(),
-		logout: vi.fn(),
-		refreshUser: vi.fn(),
-	};
-}
+const session = fakeSession();
 
 /**
  * Stands in for the login page: shows the page it was asked to return to,
@@ -119,13 +69,12 @@ function renderGuarded(route: string = PAGE_ROUTES.ACCOUNT) {
 }
 
 beforeEach(() => {
-	vi.mocked(useAuth).mockImplementation(useFakeAuth);
-	session.set({ isLoading: false, isAuthenticated: false });
+	session.reset();
 });
 
 describe('RequireAuth', () => {
 	it('shows the page to a signed-in visitor', () => {
-		session.set({ isAuthenticated: true });
+		session.signIn();
 		renderGuarded();
 
 		expect(screen.getByText('the page')).toBeInTheDocument();
@@ -134,7 +83,7 @@ describe('RequireAuth', () => {
 
 	it('shows the loading cat, and nothing else, while the session check runs', () => {
 		// a saved user counts as signed in meanwhile: the guard still waits
-		session.set({ isLoading: true, isAuthenticated: true });
+		session.set({ isLoading: true, user: FAKE_USER });
 		renderGuarded();
 
 		expect(screen.getByRole('status')).toHaveTextContent(en.COMMON.LOADING);
@@ -146,7 +95,7 @@ describe('RequireAuth', () => {
 		session.set({ isLoading: true });
 		renderGuarded();
 
-		act(() => session.set({ isLoading: false, isAuthenticated: true }));
+		act(() => session.set({ isLoading: false, user: FAKE_USER }));
 
 		expect(screen.getByText('the page')).toBeInTheDocument();
 	});
@@ -155,7 +104,7 @@ describe('RequireAuth', () => {
 		session.set({ isLoading: true });
 		renderGuarded();
 
-		act(() => session.set({ isLoading: false, isAuthenticated: true }));
+		act(() => session.set({ isLoading: false, user: FAKE_USER }));
 
 		// still rendered, fading: removing it would skip the fade
 		expect(screen.getByRole('status')).toHaveClass('opacity-0');
@@ -175,10 +124,10 @@ describe('RequireAuth', () => {
 	it('sends a saved user whose session has ended to log in, not home', () => {
 		// the saved user said signed in; the check says otherwise. The page
 		// was never shown, so this is arriving signed out
-		session.set({ isLoading: true, isAuthenticated: true });
+		session.set({ isLoading: true, user: FAKE_USER });
 		renderGuarded();
 
-		act(() => session.set({ isLoading: false, isAuthenticated: false }));
+		act(() => session.set({ isLoading: false, user: null }));
 
 		expect(
 			screen.getByText(`login, from ${PAGE_ROUTES.ACCOUNT}, REPLACE`)
@@ -186,11 +135,11 @@ describe('RequireAuth', () => {
 	});
 
 	it('sends a visitor who signs out on the page home, in its place (owner BG1)', () => {
-		session.set({ isAuthenticated: true });
+		session.signIn();
 		renderGuarded();
 		expect(screen.getByText('the page')).toBeInTheDocument();
 
-		act(() => session.set({ isAuthenticated: false }));
+		act(() => session.set({ user: null }));
 
 		expect(screen.getByText('home, REPLACE')).toBeInTheDocument();
 	});

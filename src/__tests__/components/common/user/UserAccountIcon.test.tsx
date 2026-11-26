@@ -1,15 +1,18 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { fakeSession } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { UserAccountIcon } from '@/components/common/user/UserAccountIcon';
 import { PAGE_ROUTES } from '@/constants/routes';
-import { useAuth } from '@/hooks/useAuth';
 
 // the session comes from a fake useAuth, set per test
 vi.mock('@/hooks/useAuth');
+const session = fakeSession();
+
+beforeEach(() => session.reset());
 
 /**
  * Renders the icon for a signed-in or signed-out visitor.
@@ -18,16 +21,7 @@ vi.mock('@/hooks/useAuth');
  * @param variant - Which version to render (the icon by default).
  */
 function renderAs(isAuthenticated: boolean, variant?: 'icon' | 'full') {
-	vi.mocked(useAuth).mockReturnValue({
-		user: isAuthenticated ? { id: '1', email: 'reader@example.com' } : null,
-		isAuthenticated,
-		isLoading: false,
-		login: vi.fn(),
-		register: vi.fn(),
-		loginWithGoogle: vi.fn(),
-		logout: vi.fn(),
-		refreshUser: vi.fn(),
-	});
+	if (isAuthenticated) session.signIn();
 	renderWithProviders(<UserAccountIcon variant={variant} />);
 }
 
@@ -64,16 +58,7 @@ describe('UserAccountIcon', () => {
 	])(
 		'tells the login page which page the visitor was on (%s)',
 		async (_label, variant) => {
-			vi.mocked(useAuth).mockReturnValue({
-				user: null,
-				isAuthenticated: false,
-				isLoading: false,
-				login: vi.fn(),
-				register: vi.fn(),
-				loginWithGoogle: vi.fn(),
-				logout: vi.fn(),
-				refreshUser: vi.fn(),
-			});
+			// signed out, as session.reset() leaves it
 			renderWithProviders(
 				<Routes>
 					<Route

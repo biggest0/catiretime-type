@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { fakeSession } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { ApiError, postResetPassword } from '@/api/authApi';
 import { PAGE_ROUTES, ROUTE_PATTERNS } from '@/constants/routes';
-import { useAuth } from '@/hooks/useAuth';
 import en from '@/i18n/en/common.json';
 import NewPasswordPage from '@/pages/NewPasswordPage';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
@@ -19,31 +19,13 @@ vi.mock('@/api/authApi', async (importOriginal) => ({
 }));
 // the session comes from a fake useAuth; `logout` is a spy
 vi.mock('@/hooks/useAuth');
-const logout = vi.fn<() => Promise<void>>();
+const session = fakeSession();
 
 /** The token in the emailed link. */
 const TOKEN = 'f00d42';
 
 /** A password that meets every rule. */
 const GOOD = 'Abcdefg1';
-
-/**
- * Fakes the session as the page reads it.
- *
- * @param isAuthenticated - Whether someone is signed in on this browser.
- */
-function sessionIs(isAuthenticated: boolean) {
-	vi.mocked(useAuth).mockReturnValue({
-		user: isAuthenticated ? { id: 'u1', email: 'cat@example.com' } : null,
-		isAuthenticated,
-		isLoading: false,
-		login: vi.fn(),
-		register: vi.fn(),
-		loginWithGoogle: vi.fn(),
-		logout,
-		refreshUser: vi.fn(),
-	});
-}
 
 /**
  * Renders the page as the emailed link opens it, in a `<main>` as the app
@@ -84,8 +66,7 @@ async function submit(password: string, confirmation = password) {
 
 beforeEach(() => {
 	vi.mocked(postResetPassword).mockReset().mockResolvedValue();
-	logout.mockReset().mockResolvedValue();
-	sessionIs(false);
+	session.reset();
 });
 
 describe('NewPasswordPage', () => {
@@ -164,19 +145,19 @@ describe('NewPasswordPage', () => {
 	});
 
 	it('signs out a visitor signed in on this browser, once the password is changed (owner BB1)', async () => {
-		sessionIs(true);
+		session.signIn();
 		renderPage();
 
 		await submit(GOOD);
 
 		await screen.findByText(en.AUTH.RESET_SUCCESS);
-		expect(logout).toHaveBeenCalledOnce();
+		expect(session.logout).toHaveBeenCalledOnce();
 	});
 
 	it('still says the password changed when the logout after it fails (owner BM1)', async () => {
 		// the store stays signed in and throws when the server can't be told
-		logout.mockRejectedValue(new TypeError('Failed to fetch'));
-		sessionIs(true);
+		session.logout.mockRejectedValue(new TypeError('Failed to fetch'));
+		session.signIn();
 		renderPage();
 
 		await submit(GOOD);
@@ -192,7 +173,7 @@ describe('NewPasswordPage', () => {
 		await submit(GOOD);
 
 		await screen.findByText(en.AUTH.RESET_SUCCESS);
-		expect(logout).not.toHaveBeenCalled();
+		expect(session.logout).not.toHaveBeenCalled();
 	});
 
 	it('says it is resetting, and ignores a second submit meanwhile', async () => {
@@ -214,7 +195,7 @@ describe('NewPasswordPage', () => {
 		vi.mocked(postResetPassword).mockRejectedValue(
 			new ApiError(401, 'Invalid or expired reset token', 'RESET_TOKEN_INVALID')
 		);
-		sessionIs(true);
+		session.signIn();
 		renderPage();
 
 		await submit(GOOD);
@@ -225,7 +206,7 @@ describe('NewPasswordPage', () => {
 		expect(
 			screen.getByRole('link', { name: en.AUTH.REQUEST_NEW_LINK })
 		).toHaveAttribute('href', PAGE_ROUTES.RESET_PASSWORD);
-		expect(logout).not.toHaveBeenCalled();
+		expect(session.logout).not.toHaveBeenCalled();
 	});
 
 	it('says why any other refusal failed, without offering a new link', async () => {

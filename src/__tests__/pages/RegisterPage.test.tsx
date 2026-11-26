@@ -1,68 +1,21 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useSyncExternalStore } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { fakeSession } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { ApiError } from '@/api/authApi';
 import { PAGE_ROUTES } from '@/constants/routes';
-import { useAuth } from '@/hooks/useAuth';
 import en from '@/i18n/en/common.json';
 import RegisterPage from '@/pages/RegisterPage';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
 
-// the session comes from a fake useAuth, below
+// the session comes from a fake useAuth: a stand-in store that, like the
+// real one, re-renders what reads it. Registering signs the visitor in
+// *before* the call returns, and the page must cope with that order
 vi.mock('@/hooks/useAuth');
-
-/**
- * A stand-in for the session store. Like the real one, it re-renders what
- * reads it when it changes: registering signs the visitor in *before* the
- * call returns, and the page must cope with that order. (A plain object
- * would only be seen at the page's next render of its own.)
- */
-const session = (() => {
-	let signedIn = false;
-	const listeners = new Set<() => void>();
-	return {
-		isSignedIn: () => signedIn,
-		/** @param value - Whether the visitor is now signed in. */
-		set(value: boolean) {
-			signedIn = value;
-			listeners.forEach((listener) => listener());
-		},
-		/** @param listener - Called on every change. */
-		subscribe(listener: () => void) {
-			listeners.add(listener);
-			return () => listeners.delete(listener);
-		},
-	};
-})();
-
-const register = vi.fn<(email: string, password: string) => Promise<void>>();
-
-/**
- * The fake `useAuth`: reads the stand-in store as the real hook reads the
- * real one.
- *
- * @returns What `useAuth()` returns.
- */
-function useFakeAuth(): ReturnType<typeof useAuth> {
-	const isAuthenticated = useSyncExternalStore(
-		session.subscribe,
-		session.isSignedIn
-	);
-	return {
-		user: isAuthenticated ? { id: '1', email: 'cat@example.com' } : null,
-		isAuthenticated,
-		isLoading: false,
-		login: vi.fn(),
-		register,
-		loginWithGoogle: vi.fn(),
-		logout: vi.fn(),
-		refreshUser: vi.fn(),
-	};
-}
+const session = fakeSession();
 
 /**
  * Renders the register page inside the routes it can lead to, in a `<main>`
@@ -118,10 +71,9 @@ const literally = (text: string) =>
 const GOOD_PASSWORD = 'Abcdefg1';
 
 beforeEach(() => {
-	session.set(false);
+	session.reset();
 	// like the real store: the visitor is signed in before the call returns
-	register.mockReset().mockImplementation(async () => session.set(true));
-	vi.mocked(useAuth).mockImplementation(useFakeAuth);
+	session.register.mockImplementation(async () => session.signIn());
 });
 
 describe('RegisterPage', () => {
@@ -171,7 +123,7 @@ describe('RegisterPage', () => {
 			en.AUTH.CONFIRM_PASSWORD_REQUIRED
 		);
 		expect(emailField()).toHaveFocus();
-		expect(register).not.toHaveBeenCalled();
+		expect(session.register).not.toHaveBeenCalled();
 	});
 
 	it('refuses a password that breaks a rule, before sending it', async () => {
@@ -185,7 +137,7 @@ describe('RegisterPage', () => {
 			literally(en.AUTH.PASSWORD_RULES_UNMET)
 		);
 		expect(passwordField()).toHaveFocus();
-		expect(register).not.toHaveBeenCalled();
+		expect(session.register).not.toHaveBeenCalled();
 	});
 
 	it('refuses a confirmation that differs, with focus on it', async () => {
@@ -199,7 +151,7 @@ describe('RegisterPage', () => {
 			en.AUTH.PASSWORDS_MISMATCH
 		);
 		expect(confirmationField()).toHaveFocus();
-		expect(register).not.toHaveBeenCalled();
+		expect(session.register).not.toHaveBeenCalled();
 	});
 
 	it("clears a field's message once something is typed in it", async () => {
@@ -225,7 +177,7 @@ describe('RegisterPage', () => {
 
 		await userEvent.click(submitButton());
 
-		expect(register).toHaveBeenCalledExactlyOnceWith(
+		expect(session.register).toHaveBeenCalledExactlyOnceWith(
 			'cat@example.com',
 			' Abcdefg1 '
 		);
@@ -258,7 +210,7 @@ describe('RegisterPage', () => {
 	it('keeps the fields usable and ignores a second submit while registering', async () => {
 		// a registration that stays out until the test answers it
 		let finish = () => {};
-		register.mockImplementation(
+		session.register.mockImplementation(
 			() => new Promise<void>((resolve) => (finish = resolve))
 		);
 		renderRegister();
@@ -273,7 +225,7 @@ describe('RegisterPage', () => {
 		expect(emailField()).toBeEnabled();
 
 		await userEvent.click(busy);
-		expect(register).toHaveBeenCalledOnce();
+		expect(session.register).toHaveBeenCalledOnce();
 
 		finish();
 		expect(
@@ -296,7 +248,7 @@ describe('RegisterPage', () => {
 		],
 		['no connection', new TypeError('Failed to fetch'), en.AUTH.NETWORK_ERROR],
 	])('announces %s and keeps the form', async (_label, thrown, message) => {
-		register.mockRejectedValue(thrown);
+		session.register.mockRejectedValue(thrown);
 		renderRegister();
 		await fillIn('cat@example.com', GOOD_PASSWORD);
 
@@ -308,7 +260,7 @@ describe('RegisterPage', () => {
 	});
 
 	it('sends an already signed-in visitor on, without showing the form', () => {
-		session.set(true);
+		session.signIn();
 
 		renderRegister({ from: '/somewhere' });
 
@@ -317,7 +269,7 @@ describe('RegisterPage', () => {
 	});
 
 	it('sends an already signed-in visitor home when nothing says where', () => {
-		session.set(true);
+		session.signIn();
 
 		renderRegister();
 

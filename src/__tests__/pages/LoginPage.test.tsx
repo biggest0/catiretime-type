@@ -3,15 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { fakeSession } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { ApiError } from '@/api/authApi';
 import { PAGE_ROUTES } from '@/constants/routes';
-import { useAuth } from '@/hooks/useAuth';
 import en from '@/i18n/en/common.json';
 import LoginPage from '@/pages/LoginPage';
 
-// the session comes from a fake useAuth, set per test
+// the session comes from a fake useAuth; `login` is a spy. Like the real
+// store, signing in re-renders the page at once
 vi.mock('@/hooks/useAuth');
+const session = fakeSession();
 
 // Google sign-in is faked too: whether this build offers it, and the call
 // that would leave the page
@@ -26,12 +28,6 @@ vi.mock('@/utils/auth/googleLogin', async (importOriginal) => ({
 	},
 	startGoogleLogin: google.start,
 }));
-
-/** The fake session: tests change it, and `login` is a spy. */
-const session = {
-	isAuthenticated: false,
-	login: vi.fn<(email: string, password: string) => Promise<void>>(),
-};
 
 /** Stands in for the forgot-password page: shows the state it was given. */
 function ResetPasswordStand() {
@@ -72,20 +68,7 @@ const submitButton = () => screen.getByRole('button', { name: /^log/i });
 beforeEach(() => {
 	google.available = true;
 	google.start.mockReset().mockReturnValue(true);
-	session.isAuthenticated = false;
-	session.login.mockReset().mockResolvedValue();
-	vi.mocked(useAuth).mockImplementation(() => ({
-		user: session.isAuthenticated
-			? { id: '1', email: 'cat@example.com' }
-			: null,
-		isAuthenticated: session.isAuthenticated,
-		isLoading: false,
-		login: session.login,
-		register: vi.fn(),
-		loginWithGoogle: vi.fn(),
-		logout: vi.fn(),
-		refreshUser: vi.fn(),
-	}));
+	session.reset();
 });
 
 describe('LoginPage', () => {
@@ -233,9 +216,7 @@ describe('LoginPage', () => {
 	});
 
 	it('goes to the home page when the visitor came straight here', async () => {
-		session.login.mockImplementation(async () => {
-			session.isAuthenticated = true;
-		});
+		session.login.mockImplementation(async () => session.signIn());
 		renderLogin();
 		await fillIn('cat@example.com', 'secret');
 
@@ -245,9 +226,7 @@ describe('LoginPage', () => {
 	});
 
 	it('goes back to the page that sent the visitor here', async () => {
-		session.login.mockImplementation(async () => {
-			session.isAuthenticated = true;
-		});
+		session.login.mockImplementation(async () => session.signIn());
 		renderLogin({ from: '/somewhere' });
 		await fillIn('cat@example.com', 'secret');
 
@@ -259,7 +238,7 @@ describe('LoginPage', () => {
 	});
 
 	it('sends an already signed-in visitor on, without showing the form', () => {
-		session.isAuthenticated = true;
+		session.signIn();
 
 		renderLogin({ from: PAGE_ROUTES.ACCOUNT });
 
@@ -274,7 +253,7 @@ describe('LoginPage', () => {
 		['the login page itself', '/login'],
 		['the login page with a query', '/login?next=1'],
 	])('goes home instead of a "from" that is %s', (_label, from) => {
-		session.isAuthenticated = true;
+		session.signIn();
 
 		renderLogin({ from });
 

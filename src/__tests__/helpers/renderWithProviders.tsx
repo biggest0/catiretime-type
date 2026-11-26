@@ -22,7 +22,7 @@ interface RenderWithProvidersOptions extends Omit<RenderOptions, 'wrapper'> {
  * new Redux store, the settings provider and a router at `route`. Use it for
  * every component test, so a component that starts using the router or the
  * settings doesn't break its tests. The session isn't included: a test that
- * needs a signed-in visitor mocks `useAuth`.
+ * needs one mocks `useAuth` and fakes it with `fakeSession()`.
  *
  * To render the whole app (it brings its own router), use `renderApp`.
  *
