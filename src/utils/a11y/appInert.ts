@@ -4,7 +4,10 @@
  */
 export const APP_ROOT_ID = 'root';
 
-/** How many callers want the app inert now: several cats can show at once. */
+/**
+ * How many callers hold the app inert now. Counted, so the app comes back
+ * only when the last lets go, whatever order they start and end in.
+ */
 let holds = 0;
 
 /**
