@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 
 import { postForgotPassword } from '@/api/authApi';
+import { ResendButton } from '@/components/common/auth/ResendButton';
 import { FormError } from '@/components/common/form/FormError';
 import { TextField } from '@/components/common/form/TextField';
 import { SectionHeader } from '@/components/common/layout/SectionHeader';
 import { PageMeta } from '@/components/common/seo/PageMeta';
 import { buttonVariants } from '@/components/ui/buttonVariants';
 import { PAGE_ROUTES } from '@/constants/routes';
-import { useResendWait } from '@/hooks/useResendWait';
 import { cn } from '@/lib/utils';
 import { focusPageStart } from '@/utils/a11y/pageFocus';
 import { authErrorMessage } from '@/utils/auth/authErrors';
@@ -156,33 +156,6 @@ interface ResetLinkSentProps {
  */
 function ResetLinkSent({ email }: ResetLinkSentProps) {
 	const { t } = useTranslation();
-	// a link just went out: start with the wait
-	const { secondsLeft, isWaiting, startWait } = useResendWait(true);
-	const [isSending, setIsSending] = useState(false);
-	const [resent, setResent] = useState(false);
-	const [failure, setFailure] = useState<{ error: unknown } | null>(null);
-
-	/** Asks for the link again, unless a request is out or just went. */
-	const handleResend = async () => {
-		if (isWaiting || isSending) return;
-
-		setResent(false);
-		setFailure(null);
-		setIsSending(true);
-		try {
-			await postForgotPassword(email);
-			setResent(true);
-			startWait();
-		} catch (error) {
-			setFailure({ error });
-		} finally {
-			setIsSending(false);
-		}
-	};
-
-	let label = t('AUTH.RESEND_RESET_LINK');
-	if (isSending) label = t('AUTH.SENDING_RESET_LINK');
-	else if (isWaiting) label = t('AUTH.RESEND_IN', { seconds: secondsLeft });
 
 	return (
 		<section className="py-6">
@@ -194,27 +167,19 @@ function ResetLinkSent({ email }: ResetLinkSentProps) {
 				    anywhere instead of widening the page */}
 				<p className="wrap-anywhere">{t('AUTH.RESET_EMAIL_SENT', { email })}</p>
 
-				<div className="flex flex-col gap-2">
-					{/* Always in the page, empty until the link goes out again:
-					    a live region is announced when its text changes, not
-					    reliably when it appears with its text. */}
-					<p role="status" className="text-sm text-success">
-						{resent ? t('AUTH.RESET_LINK_RESENT') : null}
-					</p>
-					<FormError
-						message={failure ? authErrorMessage(t, failure.error) : null}
-					/>
-					{/* aria-disabled, not disabled: the button the visitor just
-					    pressed keeps keyboard focus while it waits */}
-					<button
-						type="button"
-						onClick={handleResend}
-						aria-disabled={isWaiting || isSending}
-						className={BUTTON}
-					>
-						{label}
-					</button>
-				</div>
+				{/* a link just went out: start with the wait. The call needs no
+				    session, so a 401 is the server's to explain ('other') */}
+				<ResendButton
+					send={() => postForgotPassword(email)}
+					labels={{
+						send: t('AUTH.RESEND_RESET_LINK'),
+						sending: t('AUTH.SENDING_RESET_LINK'),
+						wait: (seconds) => t('AUTH.RESEND_IN', { seconds }),
+						sent: t('AUTH.RESET_LINK_RESENT'),
+					}}
+					errorFlow="other"
+					justSent
+				/>
 
 				<p className="text-sm">
 					<Link to={PAGE_ROUTES.LOGIN} className={TEXT_LINK}>

@@ -112,6 +112,12 @@ function fromQueryError(error: unknown): unknown {
 }
 
 /**
+ * What kind of call failed, which decides what a 401 without a known code
+ * means (see `authErrorMessage`).
+ */
+export type AuthErrorFlow = 'login' | 'signedIn' | 'other';
+
+/**
  * Turns whatever an auth call threw into a message for the visitor, in the
  * UI language. Pages show the result in `FormError`; they never show an
  * error's own text or test its wording. It reads what `authApi` throws and
@@ -135,7 +141,7 @@ function fromQueryError(error: unknown): unknown {
 export function authErrorMessage(
 	t: TFunction,
 	thrown: unknown,
-	flow: 'login' | 'signedIn' | 'other' = 'other'
+	flow: AuthErrorFlow = 'other'
 ): string {
 	const error = fromQueryError(thrown);
 
