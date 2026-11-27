@@ -34,15 +34,21 @@
 			in src/contexts/AppSettingProvider.tsx. e2e/theme.spec.ts checks it. -->
 		<script>
 			{
+				// the defaults, as in localStorageUtils.ts
 				let mode = 'system';
+				let style = 'classic';
 				try {
-					const saved = JSON.parse(
-						localStorage.getItem('appSetting')
-					)?.themeMode;
-					if (saved === 'light' || saved === 'dark') mode = saved;
+					const saved = JSON.parse(localStorage.getItem('appSetting'));
+					if (saved?.themeMode === 'light' || saved?.themeMode === 'dark') {
+						mode = saved.themeMode;
+					}
+					if (saved?.visualStyle === 'modern') style = 'modern';
 				} catch {
-					// corrupt or blocked storage: keep the default, as the app does
+					// corrupt or blocked storage: keep the defaults, as the app does
 				}
+
+				// the visual style first: the Modern blocks in index.css match it
+				document.documentElement.setAttribute('data-style', style);
 
 				const dark =
 					mode === 'dark' ||
@@ -52,7 +58,9 @@
 				// refers to html element, either adding or removing 'dark' class name
 				document.documentElement.classList.toggle('dark', dark);
 
-				// the browser bar: both tags take the colour of the theme shown
+				// the browser bar: both tags take the colour of the theme shown.
+				// The tags hold the page backgrounds, which Modern shares with
+				// Classic; a style with its own backgrounds would need its colours here
 				const scheme = dark ? 'dark' : 'light';
 				const color = document.querySelector(
 					`meta[name="theme-color"][media*="${scheme}"]`

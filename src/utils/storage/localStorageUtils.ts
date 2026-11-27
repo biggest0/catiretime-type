@@ -1,12 +1,17 @@
 import { APP_SETTING } from '@/constants/keys';
-import type { AppSetting, ThemeMode } from '@/types/localStorageTypes';
+import type {
+	AppSetting,
+	ThemeMode,
+	VisualStyle,
+} from '@/types/localStorageTypes';
 
 /**
- * What a first-time visitor gets. The theme script in index.html repeats the
- * `themeMode` default: change both together.
+ * What a first-time visitor gets. The theme script in index.html repeats
+ * both defaults: change them together.
  */
 const DEFAULT_APP_SETTING: AppSetting = {
 	themeMode: 'system',
+	visualStyle: 'classic',
 };
 
 /**
@@ -17,6 +22,16 @@ const DEFAULT_APP_SETTING: AppSetting = {
  */
 function isThemeMode(value: unknown): value is ThemeMode {
 	return value === 'light' || value === 'dark' || value === 'system';
+}
+
+/**
+ * Checks that a stored value is one of the visual styles.
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `'classic'` or `'modern'`.
+ */
+function isVisualStyle(value: unknown): value is VisualStyle {
+	return value === 'classic' || value === 'modern';
 }
 
 /**
@@ -39,11 +54,15 @@ export function getAppSetting(): AppSetting {
 
 		// keep each stored field only if it's valid; unknown keys are dropped,
 		// so they aren't saved back forever
-		const { themeMode } = stored as Record<string, unknown>;
+		// (a setting saved before the style existed has none: Classic)
+		const { themeMode, visualStyle } = stored as Record<string, unknown>;
 		return {
 			themeMode: isThemeMode(themeMode)
 				? themeMode
 				: DEFAULT_APP_SETTING.themeMode,
+			visualStyle: isVisualStyle(visualStyle)
+				? visualStyle
+				: DEFAULT_APP_SETTING.visualStyle,
 		};
 	} catch (error) {
 		// corrupt JSON, or storage the browser blocks (cookies disabled)

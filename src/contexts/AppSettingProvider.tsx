@@ -11,7 +11,11 @@ import {
 	AppSettingContext,
 	type AppSettingContextValue,
 } from '@/contexts/appSettingContext';
-import type { AppSetting, ThemeMode } from '@/types/localStorageTypes';
+import type {
+	AppSetting,
+	ThemeMode,
+	VisualStyle,
+} from '@/types/localStorageTypes';
 import {
 	getAppSetting,
 	setAppSetting,
@@ -21,14 +25,18 @@ import {
 const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)';
 
 /**
- * Puts the page in light or dark, then matches the browser's bar colour
- * (`theme-color`) to the page background. The colour tokens in index.css
- * switch on the `dark` class of `<html>`.
+ * Puts the page in its visual style and in light or dark, then matches the
+ * browser's bar colour (`theme-color`) to the page background. The tokens
+ * in index.css switch on `<html>`'s `data-style` attribute (the Modern
+ * blocks) and its `dark` class.
  *
  * @param isDark - Whether the page should be dark.
+ * @param visualStyle - The style to show.
  */
-function applyTheme(isDark: boolean): void {
+function applyTheme(isDark: boolean, visualStyle: VisualStyle): void {
 	const root = document.documentElement;
+	// both before reading the background below: each changes it
+	root.setAttribute('data-style', visualStyle);
 	// the `dark` class is toggled on/off at root HTML to determine CSS theme
 	root.classList.toggle('dark', isDark);
 
@@ -52,8 +60,8 @@ interface AppSettingProviderProps {
 
 /**
  * Holds the display settings for the whole app: loads them on start, saves
- * each change, applies the theme to the page, and picks up changes saved in
- * other tabs.
+ * each change, applies the theme and the visual style to the page, and
+ * picks up changes saved in other tabs.
  *
  * @param props.children - The part of the app that can read the settings.
  * @returns The children, with the settings available to `useAppSettings()`.
@@ -68,15 +76,15 @@ export function AppSettingProvider({ children }: AppSettingProviderProps) {
 		() => window.matchMedia(DARK_SCHEME_QUERY).matches
 	);
 
-	const { themeMode } = appSetting;
+	const { themeMode, visualStyle } = appSetting;
 	const isDarkMode =
 		themeMode === 'dark' || (themeMode === 'system' && systemPrefersDark);
 
-	// keep the page in step with the theme; the script in index.html did it
-	// for the first paint
+	// keep the page in step with the theme and the style; the script in
+	// index.html did it for the first paint
 	useEffect(() => {
-		applyTheme(isDarkMode);
-	}, [isDarkMode]);
+		applyTheme(isDarkMode, visualStyle);
+	}, [isDarkMode, visualStyle]);
 
 	// follow the OS setting, in every mode, so switching to `system` already
 	// knows the current value
@@ -127,12 +135,23 @@ export function AppSettingProvider({ children }: AppSettingProviderProps) {
 		[appSetting, isDarkMode, saveSetting]
 	);
 
+	const setVisualStyle = useCallback(
+		(style: VisualStyle) => saveSetting({ ...appSetting, visualStyle: style }),
+		[appSetting, saveSetting]
+	);
+
 	// a new object only when something in it changes, so components reading
 	// the settings don't re-render for nothing (React docs: "Optimizing
 	// re-renders when passing objects and functions")
 	const value = useMemo<AppSettingContextValue>(
-		() => ({ appSetting, isDarkMode, setThemeMode, toggleDarkMode }),
-		[appSetting, isDarkMode, setThemeMode, toggleDarkMode]
+		() => ({
+			appSetting,
+			isDarkMode,
+			setThemeMode,
+			toggleDarkMode,
+			setVisualStyle,
+		}),
+		[appSetting, isDarkMode, setThemeMode, toggleDarkMode, setVisualStyle]
 	);
 
 	return <AppSettingContext value={value}>{children}</AppSettingContext>;

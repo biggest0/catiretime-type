@@ -6,10 +6,17 @@
 export type ThemeMode = 'light' | 'dark' | 'system';
 
 /**
+ * The visual style the visitor picked (plan 3.1): `classic`, Çatire's
+ * newspaper look, or `modern`. Independent of light and dark.
+ */
+export type VisualStyle = 'classic' | 'modern';
+
+/**
  * Display settings, saved under `APP_SETTING`. A new field needs a default
  * and a check in `getAppSetting()`, so a visitor who saved before the field
  * existed still gets a complete object.
  */
 export interface AppSetting {
 	themeMode: ThemeMode;
+	visualStyle: VisualStyle;
 }

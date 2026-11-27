@@ -1,6 +1,10 @@
 import { createContext } from 'react';
 
-import type { AppSetting, ThemeMode } from '@/types/localStorageTypes';
+import type {
+	AppSetting,
+	ThemeMode,
+	VisualStyle,
+} from '@/types/localStorageTypes';
 
 /** What `useAppSettings()` gives a component. */
 export interface AppSettingContextValue {
@@ -12,6 +16,8 @@ export interface AppSettingContextValue {
 	setThemeMode: (mode: ThemeMode) => void;
 	/** Switches to the opposite of what's showing. For a one-button toggle. */
 	toggleDarkMode: () => void;
+	/** Picks a visual style, Classic or Modern; the theme stays as it is. */
+	setVisualStyle: (style: VisualStyle) => void;
 }
 
 /**

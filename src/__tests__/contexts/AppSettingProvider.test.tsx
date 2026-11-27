@@ -60,22 +60,76 @@ function pageIsDark(): boolean {
 	return document.documentElement.classList.contains('dark');
 }
 
+/**
+ * The visual style on the page: the attribute the Modern blocks match.
+ *
+ * @returns `<html>`'s `data-style`, or null.
+ */
+function pageStyle(): string | null {
+	return document.documentElement.getAttribute('data-style');
+}
+
 afterEach(() => {
 	vi.restoreAllMocks();
 	localStorage.clear();
 	document.documentElement.classList.remove('dark');
+	document.documentElement.removeAttribute('data-style');
 });
 
 describe('AppSettingProvider', () => {
 	it('starts from the saved setting', () => {
 		mockSystemTheme(false);
-		localStorage.setItem(APP_SETTING, JSON.stringify({ themeMode: 'dark' }));
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ themeMode: 'dark', visualStyle: 'modern' })
+		);
 
 		const { result } = renderSettings();
 
 		expect(result.current.appSetting.themeMode).toBe('dark');
 		expect(result.current.isDarkMode).toBe(true);
 		expect(pageIsDark()).toBe(true);
+		expect(result.current.appSetting.visualStyle).toBe('modern');
+		expect(pageStyle()).toBe('modern');
+	});
+
+	it('shows Classic when nothing is saved (plan 3.3)', () => {
+		mockSystemTheme(false);
+
+		const { result } = renderSettings();
+
+		expect(result.current.appSetting.visualStyle).toBe('classic');
+		expect(pageStyle()).toBe('classic');
+	});
+
+	it('saves a picked style and applies it, keeping the theme', () => {
+		mockSystemTheme(true);
+		const { result } = renderSettings();
+
+		act(() => result.current.setVisualStyle('modern'));
+
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toEqual({
+			themeMode: 'system',
+			visualStyle: 'modern',
+		});
+		expect(pageStyle()).toBe('modern');
+		expect(pageIsDark()).toBe(true);
+	});
+
+	it('picks up a style saved in another tab', () => {
+		mockSystemTheme(false);
+		const { result } = renderSettings();
+
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ themeMode: 'system', visualStyle: 'modern' })
+		);
+		act(() => {
+			window.dispatchEvent(new StorageEvent('storage', { key: APP_SETTING }));
+		});
+
+		expect(result.current.appSetting.visualStyle).toBe('modern');
+		expect(pageStyle()).toBe('modern');
 	});
 
 	it('follows the OS in system mode, also when the OS changes', () => {
@@ -99,6 +153,7 @@ describe('AppSettingProvider', () => {
 
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toEqual({
 			themeMode: 'dark',
+			visualStyle: 'classic',
 		});
 		expect(pageIsDark()).toBe(true);
 	});
@@ -142,7 +197,10 @@ describe('AppSettingProvider', () => {
 
 	it('returns to the defaults when another tab clears storage', () => {
 		mockSystemTheme(false);
-		localStorage.setItem(APP_SETTING, JSON.stringify({ themeMode: 'dark' }));
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ themeMode: 'dark', visualStyle: 'modern' })
+		);
 		const { result } = renderSettings();
 
 		// clear() sends a storage event whose key is null
@@ -153,6 +211,7 @@ describe('AppSettingProvider', () => {
 
 		expect(result.current.appSetting.themeMode).toBe('system');
 		expect(pageIsDark()).toBe(false);
+		expect(pageStyle()).toBe('classic');
 	});
 });
 

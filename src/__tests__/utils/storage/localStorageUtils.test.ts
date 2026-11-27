@@ -7,7 +7,7 @@ import {
 } from '@/utils/storage/localStorageUtils';
 
 /** What a first-time visitor gets. */
-const DEFAULTS = { themeMode: 'system' };
+const DEFAULTS = { themeMode: 'system', visualStyle: 'classic' };
 
 beforeEach(() => {
 	// the readers log what they recover from; keep the test output clean
@@ -27,8 +27,51 @@ describe('getAppSetting', () => {
 	it.each(['light', 'dark', 'system'])('returns a saved %s theme', (mode) => {
 		localStorage.setItem(APP_SETTING, JSON.stringify({ themeMode: mode }));
 
-		expect(getAppSetting()).toEqual({ themeMode: mode });
+		expect(getAppSetting()).toEqual({
+			themeMode: mode,
+			visualStyle: 'classic',
+		});
 	});
+
+	it.each(['classic', 'modern'])(
+		'returns a saved %s style (plan 3.3)',
+		(style) => {
+			localStorage.setItem(
+				APP_SETTING,
+				JSON.stringify({ themeMode: 'dark', visualStyle: style })
+			);
+
+			expect(getAppSetting()).toEqual({
+				themeMode: 'dark',
+				visualStyle: style,
+			});
+		}
+	);
+
+	it('reads a setting saved before the style existed, as Classic', () => {
+		// every visitor who saved a theme before Phase 3 has this shape
+		localStorage.setItem(APP_SETTING, JSON.stringify({ themeMode: 'dark' }));
+
+		expect(getAppSetting()).toEqual({
+			themeMode: 'dark',
+			visualStyle: 'classic',
+		});
+	});
+
+	it.each([['fancy'], [42], [null]])(
+		'gives an invalid style (%s) its default, keeping the theme',
+		(visualStyle) => {
+			localStorage.setItem(
+				APP_SETTING,
+				JSON.stringify({ themeMode: 'light', visualStyle })
+			);
+
+			expect(getAppSetting()).toEqual({
+				themeMode: 'light',
+				visualStyle: 'classic',
+			});
+		}
+	);
 
 	it('returns the defaults when the saved data is corrupt', () => {
 		localStorage.setItem(APP_SETTING, '{not json');
@@ -61,7 +104,10 @@ describe('getAppSetting', () => {
 			JSON.stringify({ themeMode: 'dark', homeLayout: { visible: {} } })
 		);
 
-		expect(getAppSetting()).toEqual({ themeMode: 'dark' });
+		expect(getAppSetting()).toEqual({
+			themeMode: 'dark',
+			visualStyle: 'classic',
+		});
 	});
 
 	it('returns the defaults when the browser blocks storage', () => {
@@ -82,12 +128,16 @@ describe('getAppSetting', () => {
 
 describe('setAppSetting', () => {
 	it('saves under APP_SETTING, where getAppSetting reads it', () => {
-		setAppSetting({ themeMode: 'dark' });
+		setAppSetting({ themeMode: 'dark', visualStyle: 'modern' });
 
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toEqual({
 			themeMode: 'dark',
+			visualStyle: 'modern',
 		});
-		expect(getAppSetting()).toEqual({ themeMode: 'dark' });
+		expect(getAppSetting()).toEqual({
+			themeMode: 'dark',
+			visualStyle: 'modern',
+		});
 	});
 
 	it('logs instead of throwing when storage is full', () => {
@@ -95,7 +145,9 @@ describe('setAppSetting', () => {
 			throw new DOMException('Storage full', 'QuotaExceededError');
 		});
 
-		expect(() => setAppSetting({ themeMode: 'dark' })).not.toThrow();
+		expect(() =>
+			setAppSetting({ themeMode: 'dark', visualStyle: 'classic' })
+		).not.toThrow();
 		expect(console.error).toHaveBeenCalled();
 	});
 });

@@ -3,26 +3,27 @@ import { expect, test, type Page } from '@playwright/test';
 import { APP_SETTING } from '../src/constants/keys';
 import { stubAnonymousVisitor } from './support/stubApi';
 
-// The theme script in index.html must show the saved theme before the app's
-// JavaScript runs. The first three tests block that JavaScript, so only the
-// script can pass them. They use the app's own storage key: if keys.ts and
-// the script stop agreeing, the saved theme is missed and they fail.
+// The theme script in index.html must show the saved theme and visual style
+// before the app's JavaScript runs. The tests that block that JavaScript can
+// only be passed by the script. They use the app's own storage key: if
+// keys.ts and the script stop agreeing, the saved setting is missed and they
+// fail.
 
 test.beforeEach(async ({ page }) => {
 	await stubAnonymousVisitor(page);
 });
 
 /**
- * Saves a theme the way the app does, before the page loads.
+ * Saves a setting the way the app does, before the page loads.
  *
  * @param page - The test's page.
- * @param themeMode - The mode to save: 'light', 'dark' or 'system'.
+ * @param setting - What to save, e.g. `{ themeMode: 'dark' }` (the shape
+ *   saved before the visual style existed) or with a `visualStyle`.
  */
-async function saveTheme(page: Page, themeMode: string) {
+async function saveSetting(page: Page, setting: Record<string, string>) {
 	await page.addInitScript(
-		([key, mode]) =>
-			localStorage.setItem(key, JSON.stringify({ themeMode: mode })),
-		[APP_SETTING, themeMode]
+		([key, value]) => localStorage.setItem(key, value),
+		[APP_SETTING, JSON.stringify(setting)]
 	);
 }
 
@@ -71,7 +72,7 @@ test.describe('on a light OS', () => {
 	test('a saved dark theme shows before the JavaScript runs', async ({
 		page,
 	}) => {
-		await saveTheme(page, 'dark');
+		await saveSetting(page, { themeMode: 'dark' });
 		await blockAppScripts(page);
 		await page.goto('/');
 
@@ -95,7 +96,7 @@ test.describe('on a dark OS', () => {
 	test.use({ colorScheme: 'dark' });
 
 	test('a saved light theme wins over the OS', async ({ page }) => {
-		await saveTheme(page, 'light');
+		await saveSetting(page, { themeMode: 'light' });
 		await blockAppScripts(page);
 		await page.goto('/');
 
@@ -108,5 +109,45 @@ test.describe('on a dark OS', () => {
 		await page.goto('/');
 
 		await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+	});
+});
+
+test.describe('the visual style (plan 3.3)', () => {
+	test('a saved Modern style shows before the JavaScript runs', async ({
+		page,
+	}) => {
+		await saveSetting(page, { themeMode: 'light', visualStyle: 'modern' });
+		await blockAppScripts(page);
+		await page.goto('/');
+
+		await expect(page.locator('html')).toHaveAttribute('data-style', 'modern');
+		// the stylesheet's Modern block took over
+		expect(
+			await page.evaluate(() => getComputedStyle(document.body).fontFamily)
+		).toMatch(/^"?Figtree Variable/);
+	});
+
+	test('with nothing saved, the page is Classic', async ({ page }) => {
+		await blockAppScripts(page);
+		await page.goto('/');
+
+		await expect(page.locator('html')).toHaveAttribute('data-style', 'classic');
+	});
+
+	test("a Modern page downloads Modern's font, never Classic's", async ({
+		page,
+	}) => {
+		// a first paint in Classic would fetch Tinos and Cardo too
+		const fonts: string[] = [];
+		page.on('request', (request) => {
+			if (request.url().endsWith('.woff2')) fonts.push(request.url());
+		});
+		await saveSetting(page, { themeMode: 'light', visualStyle: 'modern' });
+		await page.goto('/login');
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		await page.evaluate(() => document.fonts.ready);
+
+		expect(fonts.some((url) => url.includes('/figtree-'))).toBe(true);
+		expect(fonts.filter((url) => /\/(tinos|cardo)-/.test(url))).toEqual([]);
 	});
 });

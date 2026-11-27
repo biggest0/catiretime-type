@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import en from '../src/i18n/en/common.json' with { type: 'json' };
+import { APP_SETTING } from '../src/constants/keys';
 import { SITE_NAME } from '../src/constants/site';
 import { stubAnonymousVisitor } from './support/stubApi';
 
@@ -17,18 +18,16 @@ test.beforeEach(async ({ page }) => {
 });
 
 /**
- * Switches the page to a style. Until the style setting exists (plan 3.3),
- * Modern is the attribute set by hand, after the page has loaded.
+ * Saves a visual style the way the app does, before the page loads.
  *
- * @param page - The test's page, already on the app.
+ * @param page - The test's page, not yet on the app.
  * @param style - The style to show.
  */
 async function useStyle(page: Page, style: Style) {
-	if (style === 'modern') {
-		await page.evaluate(() =>
-			document.documentElement.setAttribute('data-style', 'modern')
-		);
-	}
+	await page.addInitScript(
+		([key, value]) => localStorage.setItem(key, value),
+		[APP_SETTING, JSON.stringify({ themeMode: 'system', visualStyle: style })]
+	);
 }
 
 /**
@@ -70,8 +69,8 @@ const EXPECTED = {
 for (const style of ['classic', 'modern'] as const) {
 	test.describe(`${style} style`, () => {
 		test('a button, the page title and the wordmark', async ({ page }) => {
-			await page.goto('/login');
 			await useStyle(page, style);
+			await page.goto('/login');
 			const main = page.getByRole('main');
 
 			expect(
@@ -87,8 +86,8 @@ for (const style of ['classic', 'modern'] as const) {
 
 		test('the current section', async ({ page }) => {
 			await page.setViewportSize({ width: 1280, height: 800 });
-			await page.goto('/');
 			await useStyle(page, style);
+			await page.goto('/');
 			const home = page
 				.getByRole('navigation')
 				.getByRole('link', { name: en.NAVIGATION.HOME });
@@ -105,8 +104,8 @@ for (const style of ['classic', 'modern'] as const) {
 
 		test("the mobile menu's current page and language", async ({ page }) => {
 			await page.setViewportSize({ width: 375, height: 800 });
-			await page.goto('/');
 			await useStyle(page, style);
+			await page.goto('/');
 
 			await page
 				.getByRole('button', { name: en.NAVIGATION.TOGGLE_MENU })

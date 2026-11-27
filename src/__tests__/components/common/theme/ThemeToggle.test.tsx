@@ -31,8 +31,10 @@ describe('ThemeToggle', () => {
 		await userEvent.click(screen.getByRole('button'));
 
 		expect(document.documentElement).toHaveClass('dark');
+		// the style is saved alongside, unchanged
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toEqual({
 			themeMode: 'dark',
+			visualStyle: 'classic',
 		});
 		expect(screen.getByRole('button')).toHaveAccessibleName(
 			'Switch to Light mode'
