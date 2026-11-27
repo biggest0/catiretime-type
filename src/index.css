@@ -8,6 +8,9 @@
 @import '@fontsource/tinos/700.css';
 @import '@fontsource/cardo/400.css';
 @import '@fontsource/cardo/700.css';
+/* the Modern style's font: one variable file per script holds every weight
+   (300-900); its files download only on a page that uses it */
+@import '@fontsource-variable/figtree/wght.css';
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
@@ -20,6 +23,8 @@
  * corner radius.
  *
  *   1. Plain CSS variables hold the values: light in :root, dark in .dark.
+ *      That's the Classic style; the Modern style redefines them in the
+ *      [data-style='modern'] blocks below (owner, plan 3.1).
  *   2. @theme inline maps them to Tailwind utilities
  *      (font-heading, bg-background, text-foreground, text-brand, …).
  *
@@ -151,6 +156,105 @@
 	--ring: #fbbf24; /* amber-400 | 10.7:1 on the page, 6.2:1 on a highlighted menu item */
 
 	/* status */
+	--destructive: #f87171; /* red-400 */
+	--success: #4ade80; /* green-400 */
+	--warning: #facc15; /* yellow-400 */
+	--warning-subtle: rgba(113, 63, 18, 0.3); /* yellow-900 at 30% */
+	--warning-border: #ca8a04; /* yellow-600 */
+}
+
+/*
+ * The Modern style (owner, plan 3.1): Figtree, slate greys, softer corners,
+ * and dark text on the amber button, which passes contrast where Classic's
+ * white doesn't (K16). Set by `data-style="modern"` on <html>; without it,
+ * the page is Classic. Roles as in :root; each value's contrast is checked
+ * by tokenContrast.test.ts.
+ *
+ * Both blocks set every colour. `.dark` and this first block are equally
+ * specific, so on a dark Modern page this block, being later in the file,
+ * wins over `.dark`; the `.dark` block after it then wins over both. A
+ * colour set here but not there would show its light value on a dark page
+ * (the test checks they match).
+ */
+[data-style='modern'] {
+	--typeface-body: 'Figtree Variable', sans-serif;
+	--typeface-heading: 'Figtree Variable', sans-serif;
+	--radius: 0.375rem;
+
+	--background: #ffffff;
+	--foreground: #0f172a; /* slate-900 */
+	--card: #ffffff;
+	--card-foreground: #0f172a;
+	--popover: #ffffff;
+	--popover-foreground: #0f172a;
+	--background-glass: rgba(255, 255, 255, 0.8); /* = --background at 80% */
+	--elevated-glass: rgba(255, 255, 255, 0.8);
+
+	--foreground-secondary: #334155; /* slate-700 */
+	--muted-foreground: #64748b; /* slate-500 | 4.8:1 on white */
+	--section-label: #0f172a; /* titles in the text colour, not amber */
+	--disabled: #cbd5e1; /* slate-300 */
+	--placeholder: #64748b; /* slate-500 */
+
+	--brand: #b45309; /* amber-700 | links, 4.9:1 */
+	--primary: #f59e0b; /* amber-500 | button fill */
+	--primary-hover: #fbbf24; /* amber-400 */
+	--primary-foreground: #0f172a; /* slate-900 on amber: 8.3:1 (white was 2.2:1) */
+	--accent: #fef3c7; /* amber-100 */
+	--accent-foreground: #78350f; /* amber-900 */
+
+	--muted: #f1f5f9; /* slate-100 */
+	--secondary: #f1f5f9;
+	--secondary-foreground: #0f172a;
+	--control-active: #ffffff;
+	--disabled-bg: #94a3b8; /* slate-400 */
+
+	--border: #cbd5e1; /* slate-300 */
+	--border-subtle: #e2e8f0; /* slate-200 */
+	--input: #64748b; /* slate-500 | 4.8:1, a field's line must be 3:1 */
+	--ring: #b45309; /* amber-700 | 5.0:1 */
+
+	--destructive: #dc2626; /* red-600 */
+	--success: #15803d; /* green-700 */
+	--warning: #a16207; /* yellow-700 */
+	--warning-subtle: #fef9c3; /* yellow-100 */
+	--warning-border: #eab308; /* yellow-500 */
+}
+
+[data-style='modern'].dark {
+	--background: #0f172a; /* slate-900, as Classic's dark */
+	--foreground: #f8fafc; /* slate-50 */
+	--card: #1e293b; /* slate-800 */
+	--card-foreground: #f8fafc;
+	--popover: #1e293b;
+	--popover-foreground: #f8fafc;
+	--background-glass: rgba(15, 23, 42, 0.8); /* = --background at 80% */
+	--elevated-glass: rgba(30, 41, 59, 0.8); /* slate-800 at 80% */
+
+	--foreground-secondary: #cbd5e1; /* slate-300 */
+	--muted-foreground: #94a3b8; /* slate-400 */
+	--section-label: #f8fafc; /* titles in the text colour */
+	--disabled: #475569; /* slate-600 */
+	--placeholder: #94a3b8; /* slate-400 */
+
+	--brand: #fbbf24; /* amber-400 */
+	--primary: #f59e0b; /* amber-500 */
+	--primary-hover: #fbbf24; /* amber-400 */
+	--primary-foreground: #0f172a; /* slate-900 on amber: 8.3:1 */
+	--accent: #451a03; /* amber-950: a solid tint, so its text can be checked */
+	--accent-foreground: #fcd34d; /* amber-300 */
+
+	--muted: #334155; /* slate-700 */
+	--secondary: #334155;
+	--secondary-foreground: #f8fafc;
+	--control-active: #475569; /* slate-600 */
+	--disabled-bg: #475569;
+
+	--border: #475569; /* slate-600 */
+	--border-subtle: #334155; /* slate-700 */
+	--input: #64748b; /* slate-500 | 3.1:1 on a card */
+	--ring: #fbbf24; /* amber-400 */
+
 	--destructive: #f87171; /* red-400 */
 	--success: #4ade80; /* green-400 */
 	--warning: #facc15; /* yellow-400 */

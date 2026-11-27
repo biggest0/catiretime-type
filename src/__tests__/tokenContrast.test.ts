@@ -9,9 +9,9 @@ import stylesheet from '@/index.css?raw';
 // listed here, not every combination a component could make: add a pair
 // when a token gets a new job.
 //
-// Not listed on purpose: white text on the amber button fill
+// Not checked for Classic on purpose: white text on the amber button fill
 // (primary-foreground on primary). It's below 4.5:1, and the owner kept
-// Çatire's colours there.
+// Çatire's colours there (K16). The Modern style is checked for it.
 
 /** WCAG 1.4.3: text, including an input's placeholder. */
 const TEXT = 4.5;
@@ -68,11 +68,33 @@ function readBlock(selector: string): Record<string, string> {
 	return values;
 }
 
-/** The light theme's tokens, and the dark theme's laid over them. */
+/** The Modern style's two blocks (plan 3.2a). */
+const MODERN = readBlock("[data-style='modern']");
+const MODERN_DARK = readBlock("[data-style='modern'].dark");
+
+/**
+ * Each theme's tokens, laid over each other in the order the page applies
+ * them. Modern on a dark page: `.dark` and `[data-style='modern']` are
+ * equally specific, so the one later in the file wins, Modern's light
+ * block; then `[data-style='modern'].dark`, more specific, wins over both.
+ */
 const THEMES = {
 	light: readBlock(':root'),
 	dark: { ...readBlock(':root'), ...readBlock('.dark') },
+	modernLight: { ...readBlock(':root'), ...MODERN },
+	modernDark: {
+		...readBlock(':root'),
+		...readBlock('.dark'),
+		...MODERN,
+		...MODERN_DARK,
+	},
 };
+
+/** Button text on the amber fill, and on its hover fill (Modern only). */
+const BUTTON_PAIRS = [
+	{ token: 'primary-foreground', on: 'primary', min: TEXT },
+	{ token: 'primary-foreground', on: 'primary-hover', min: TEXT },
+];
 
 /**
  * How bright a colour is, from 0 (black) to 1 (white): WCAG's "relative
@@ -109,16 +131,17 @@ function contrast(first: string, second: string): number {
  * Checks every pair in one theme.
  *
  * @param tokens - The theme's tokens by name.
+ * @param pairs - The pairs to check (the list above by default).
  * @returns `tooFaint`: the pairs under their minimum, as readable lines;
  *   `notPlain`: the pairs that can't be computed because a value isn't a
  *   plain `#rrggbb` colour (a translucent one depends on what's behind it).
  */
-function checkPairs(tokens: Record<string, string>) {
+function checkPairs(tokens: Record<string, string>, pairs = PAIRS) {
 	const isPlain = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
 	const tooFaint: string[] = [];
 	const notPlain: string[] = [];
 
-	for (const { token, on, min } of PAIRS) {
+	for (const { token, on, min } of pairs) {
 		const [colour, surface] = [tokens[token], tokens[on]];
 		if (!isPlain(colour) || !isPlain(surface)) {
 			notPlain.push(`${token} on ${on}`);
@@ -158,4 +181,39 @@ describe('colour tokens', () => {
 		// surface under it, so this pair is checked by eye, not here
 		expect(notPlain).toEqual(['accent-foreground on accent']);
 	});
+
+	it("reads the Modern style's blocks from index.css (plan 3.2a)", () => {
+		expect(MODERN['typeface-body']).toContain('Figtree');
+		expect(MODERN.background).toMatch(/^#[0-9a-f]{6}$/i);
+		expect(MODERN_DARK.background).toMatch(/^#[0-9a-f]{6}$/i);
+		expect(MODERN.foreground).not.toBe(THEMES.light.foreground);
+	});
+
+	it('gives Modern on a dark page every colour Modern sets on a light one', () => {
+		// otherwise the light block's value shows on the dark page (see THEMES)
+		const lightOnly = Object.keys(MODERN).filter(
+			(name) =>
+				!name.startsWith('typeface') &&
+				name !== 'radius' &&
+				!(name in MODERN_DARK)
+		);
+
+		expect(lightOnly).toEqual([]);
+	});
+
+	it.each([
+		['light', THEMES.modernLight],
+		['dark', THEMES.modernDark],
+	])(
+		'are readable on their surfaces in the Modern style, %s, button text included',
+		(_theme, tokens) => {
+			const { tooFaint, notPlain } = checkPairs(tokens, [
+				...PAIRS,
+				...BUTTON_PAIRS,
+			]);
+
+			expect(tooFaint).toEqual([]);
+			expect(notPlain).toEqual([]);
+		}
+	);
 });
