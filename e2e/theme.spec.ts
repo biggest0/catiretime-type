@@ -178,9 +178,27 @@ test.describe('the visual style (plan 3.3)', () => {
 		await page.goto('/');
 		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-		await expect(page.getByRole('group', { name: en.THEME.STYLE })).toHaveCount(
-			0
-		);
+		await expect(
+			page.getByRole('banner').getByRole('group', { name: en.THEME.STYLE })
+		).toHaveCount(0);
+	});
+
+	test('a signed-out desktop visitor picks the style in the footer, kept after a reload (owner, plan 3.4)', async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto('/');
+
+		await page
+			.getByRole('contentinfo')
+			.getByRole('group', { name: en.THEME.STYLE })
+			.getByRole('button', { name: en.THEME.MODERN })
+			.click();
+		await expect(page.locator('html')).toHaveAttribute('data-style', 'modern');
+
+		await page.reload();
+
+		await expect(page.locator('html')).toHaveAttribute('data-style', 'modern');
 	});
 
 	test('the account page offers the style, applied at once', async ({

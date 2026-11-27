@@ -60,6 +60,14 @@ describe('Footer', () => {
 		).toHaveAttribute('href', PAGE_ROUTES.PRIVACY);
 	});
 
+	it('offers the visual style, the one place a signed-out desktop visitor can pick it (owner, plan 3.4)', () => {
+		const footer = renderFooter();
+
+		expect(
+			within(footer).getByRole('group', { name: en.THEME.STYLE })
+		).toBeInTheDocument();
+	});
+
 	it('adds no navigation landmark (the section bar is the only one)', () => {
 		const footer = renderFooter();
 

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import { SocialMediaLinks } from '@/components/common/social/SocialMediaLinks';
+import { StyleSelector } from '@/components/common/theme/StyleSelector';
 import { PAGE_ROUTES } from '@/constants/routes';
 import { PARENT_SITE, SITE_NAME } from '@/constants/site';
 
@@ -31,6 +32,10 @@ export function Footer() {
 				</div>
 				{/* Çatire's spacing: its icon row had this margin built in */}
 				<SocialMediaLinks className="mt-2" />
+				{/* the only place a signed-out visitor on a desktop can pick the
+				    style: no mobile menu there, and no style in the header
+				    (owner, plan 3.4) */}
+				<StyleSelector className="text-sm text-muted-foreground" />
 			</div>
 
 			{/* Bottom row: the copyright on its own line on phones, the links
