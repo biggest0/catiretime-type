@@ -16,7 +16,10 @@
     "LIGHT": "Clair",
     "DARK": "Sombre",
     "SYSTEM": "Système",
-    "SWITCH_TO": "Passer en mode {{mode}}"
+    "SWITCH_TO": "Passer en mode {{mode}}",
+    "STYLE": "Style",
+    "CLASSIC": "Classique",
+    "MODERN": "Moderne"
   },
   "ACCOUNT": {
     "ACCOUNT_LABEL": "Compte"

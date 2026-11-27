@@ -5,6 +5,7 @@ import { ResendVerification } from '@/components/common/auth/ResendVerification'
 import { FormError } from '@/components/common/form/FormError';
 import { SectionHeader } from '@/components/common/layout/SectionHeader';
 import { PageMeta } from '@/components/common/seo/PageMeta';
+import { StyleSelector } from '@/components/common/theme/StyleSelector';
 import { buttonVariants } from '@/components/ui/buttonVariants';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -73,6 +74,10 @@ export default function AccountPage() {
 					</dl>
 
 					{isUnverified && <ResendVerification />}
+
+					{/* a display setting, kept here too: the desktop header has
+					    no room for something chosen once (owner, plan 3.4) */}
+					<StyleSelector className="text-sm text-muted-foreground" />
 
 					{/* one item, so the message sits next to its button */}
 					<div className="flex flex-col gap-2">

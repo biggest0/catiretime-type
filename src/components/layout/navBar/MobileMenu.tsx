@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { LuX } from 'react-icons/lu';
 
 import { SocialMediaLinks } from '@/components/common/social/SocialMediaLinks';
+import { StyleSelector } from '@/components/common/theme/StyleSelector';
 import { ThemeToggle } from '@/components/common/theme/ThemeToggle';
 import { UserAccountIcon } from '@/components/common/user/UserAccountIcon';
 import { LanguageSwitcherMobile } from '@/components/layout/navBar/LanguageSwitcherMobile';
@@ -86,12 +87,14 @@ export function MobileMenu({
 
 						<NavigationLinks />
 
-						{/* Account and language */}
+						{/* Account, language and style */}
 						<div className="mt-6 border-t border-border-subtle pt-4">
 							<UserAccountIcon variant="full" />
 							<div className="mt-4">
 								<LanguageSwitcherMobile />
 							</div>
+							{/* px-4 lines the label up with "Language" above */}
+							<StyleSelector className="mt-4 px-4" />
 						</div>
 
 						<div className="mt-6 flex justify-center border-t border-border-subtle pt-4">

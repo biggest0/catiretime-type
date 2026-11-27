@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
 import { APP_SETTING } from '../src/constants/keys';
 import { SITE_NAME } from '../src/constants/site';
-import { stubAnonymousVisitor } from './support/stubApi';
+import { stubAnonymousVisitor, stubSignedInVisitor } from './support/stubApi';
 
 // The two visual styles' type, in the built app (plan 3.2b). Classic sets
 // labels (buttons, page titles, the section bar) in spaced
@@ -124,6 +124,22 @@ for (const style of ['classic', 'modern'] as const) {
 			};
 			expect(await typeOf(home)).toMatchObject(current);
 			expect(await typeOf(english)).toMatchObject(current);
+		});
+
+		test('the chosen style on the account page', async ({ page }) => {
+			await stubSignedInVisitor(page);
+			await useStyle(page, style);
+			await page.goto('/account');
+			const chosen = page
+				.getByRole('main')
+				.getByRole('group', { name: en.THEME.STYLE })
+				.getByRole('button', { pressed: true });
+
+			// Classic keeps the buttons' weight (500) on the chosen one
+			expect(await typeOf(chosen)).toMatchObject({
+				...EXPECTED[style].current,
+				...(style === 'classic' ? { weight: '500' } : {}),
+			});
 		});
 	});
 }

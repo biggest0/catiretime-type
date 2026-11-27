@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { APP_SETTING } from '../src/constants/keys';
-import { stubAnonymousVisitor } from './support/stubApi';
+import en from '../src/i18n/en/common.json' with { type: 'json' };
+import { stubAnonymousVisitor, stubSignedInVisitor } from './support/stubApi';
 
 // The theme script in index.html must show the saved theme and visual style
 // before the app's JavaScript runs. The tests that block that JavaScript can
@@ -149,5 +150,52 @@ test.describe('the visual style (plan 3.3)', () => {
 
 		expect(fonts.some((url) => url.includes('/figtree-'))).toBe(true);
 		expect(fonts.filter((url) => /\/(tinos|cardo)-/.test(url))).toEqual([]);
+	});
+
+	test('the style picked in the mobile menu survives a reload (owner, plan 3.4)', async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await page.goto('/');
+
+		await page.getByRole('button', { name: en.NAVIGATION.TOGGLE_MENU }).click();
+		await page
+			.getByRole('dialog')
+			.getByRole('group', { name: en.THEME.STYLE })
+			.getByRole('button', { name: en.THEME.MODERN })
+			.click();
+		await expect(page.locator('html')).toHaveAttribute('data-style', 'modern');
+
+		await page.reload();
+
+		await expect(page.locator('html')).toHaveAttribute('data-style', 'modern');
+	});
+
+	test('the desktop header has no style control (owner, plan 3.4)', async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto('/');
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+		await expect(page.getByRole('group', { name: en.THEME.STYLE })).toHaveCount(
+			0
+		);
+	});
+
+	test('the account page offers the style, applied at once', async ({
+		page,
+	}) => {
+		await stubSignedInVisitor(page);
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto('/account');
+
+		await page
+			.getByRole('main')
+			.getByRole('group', { name: en.THEME.STYLE })
+			.getByRole('button', { name: en.THEME.MODERN })
+			.click();
+
+		await expect(page.locator('html')).toHaveAttribute('data-style', 'modern');
 	});
 });

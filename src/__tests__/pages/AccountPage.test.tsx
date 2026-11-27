@@ -100,6 +100,14 @@ describe('AccountPage', () => {
 		expect(session.logout).toHaveBeenCalledTimes(2);
 	});
 
+	it('offers the choice of visual style (owner, plan 3.4)', () => {
+		renderPage();
+
+		expect(
+			screen.getByRole('group', { name: en.THEME.STYLE })
+		).toBeInTheDocument();
+	});
+
 	it('shows only its title without a user (the guard keeps them away)', () => {
 		session.set({ user: null });
 		renderPage();

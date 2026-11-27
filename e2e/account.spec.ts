@@ -122,12 +122,13 @@ test("the resend button's empty message line adds no space; with its text, the l
 	const address = main.locator('dl');
 	// its label becomes a countdown once an email has gone out
 	const resend = main.getByRole('button', { name: /^Resend/ });
-	const logout = main.getByRole('button', { name: en.AUTH.LOGOUT });
+	// the next item down the page (the style choice since plan 3.4)
+	const next = main.getByRole('group', { name: en.THEME.STYLE });
 	await expect(address).toContainText(en.AUTH.EMAIL_NOT_VERIFIED);
 
 	// evenly spaced: before, the empty line added 8 px above the button
-	const aboveLogout = await spaceBetween(resend, logout);
-	expect(await spaceBetween(address, resend)).toBe(aboveLogout);
+	const belowResend = await spaceBetween(resend, next);
+	expect(await spaceBetween(address, resend)).toBe(belowResend);
 
 	await resend.click();
 	const sent = main
@@ -135,6 +136,6 @@ test("the resend button's empty message line adds no space; with its text, the l
 		.filter({ hasText: en.AUTH.VERIFY_RESEND_SUCCESS });
 	await expect(sent).toBeVisible();
 
-	expect(await spaceBetween(address, sent)).toBe(aboveLogout);
+	expect(await spaceBetween(address, sent)).toBe(belowResend);
 	expect(await spaceBetween(sent, resend)).toBe(8);
 });
