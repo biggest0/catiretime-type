@@ -32,9 +32,10 @@ export function MobileNavLink({
 			className={({ isActive }) =>
 				cn(
 					'flex items-center rounded-md px-4 py-2 transition-colors hover:bg-muted',
-					// underlined as well: the two colours alone are too close to
-					// tell apart (1.5:1 in light, 1.1:1 in dark)
-					isActive ? 'text-brand underline' : 'text-foreground-secondary'
+					// underlined (Classic) or bold (Modern) as well: the two
+					// colours alone are too close to tell apart (1.5:1 in
+					// light, 1.1:1 in dark)
+					isActive ? 'text-brand current-item' : 'text-foreground-secondary'
 				)
 			}
 		>

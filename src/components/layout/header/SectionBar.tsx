@@ -17,18 +17,21 @@ export function SectionBar() {
 
 	return (
 		<nav className="border-t-2 border-b-2 border-border-subtle transition-colors duration-200">
-			<div className="flex justify-center gap-6">
+			{/* font-medium here, not on each link: the current one inherits it
+			    in Classic (current-item sets the weight only in Modern) */}
+			<div className="flex justify-center gap-6 font-medium">
 				{NAV_SECTIONS.map(({ path, labelKey }) => (
 					<NavLink
 						key={path}
 						to={path}
 						className={({ isActive }) =>
 							cn(
-								// uppercase: capitals from CSS, real text in the page (see
-								// SectionHeader)
-								'cursor-pointer py-1 text-base font-medium whitespace-nowrap uppercase transition-colors md:text-lg',
+								// label-case: capitals from CSS in the styles that want
+								// them, real text in the page (see SectionHeader)
+								'label-case cursor-pointer py-1 text-base whitespace-nowrap transition-colors md:text-lg',
+								// current-item: underlined, or bold (the style's choice)
 								isActive
-									? 'text-brand underline'
+									? 'text-brand current-item'
 									: 'text-foreground-secondary hover:text-foreground'
 							)
 						}

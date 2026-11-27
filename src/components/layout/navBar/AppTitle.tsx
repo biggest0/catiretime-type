@@ -28,8 +28,9 @@ export function AppTitle({ variant = 'desktop' }: AppTitleProps) {
 			to={PAGE_ROUTES.HOME}
 			aria-label={SITE_NAME}
 			className={cn(
-				// uppercase: capitals from CSS, like every heading; the page
-				// keeps the name as written
+				// uppercase: capitals from CSS, in every style (owner, plan 3.1:
+				// not label-case, which Modern turns off); the page keeps the
+				// name as written
 				'font-semibold tracking-wide text-foreground uppercase',
 				variant === 'desktop'
 					? 'absolute left-1/2 -translate-x-1/2 text-3xl lg:text-5xl'

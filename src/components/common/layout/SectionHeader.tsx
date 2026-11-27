@@ -21,9 +21,10 @@ export function SectionHeader({
 	return (
 		// text-section-label, not text-brand: brand means "interactive" in this
 		// palette, so a title in that colour would look clickable.
-		// uppercase: capitals are a look, so CSS applies them. The page keeps
-		// the real text (search engines read "Account", not "ACCOUNT"), and
-		// the browser follows the page language's casing rules.
-		<Heading className="pb-4 text-section-label uppercase">{title}</Heading>
+		// label-case: capitals are a look, so CSS applies them, in the styles
+		// that want them (Classic; Modern shows the title as written). The
+		// page keeps the real text (search engines read "Account", not
+		// "ACCOUNT"), and the browser follows the page language's casing rules.
+		<Heading className="label-case pb-4 text-section-label">{title}</Heading>
 	);
 }

@@ -40,6 +40,27 @@ describe('buttonVariants', () => {
 		}
 	);
 
+	it.each([
+		'default',
+		'outline',
+		'secondary',
+		'ghost',
+		'destructive',
+		'link',
+	] as const)(
+		'leaves capitals, letter spacing and text size to the style: %s (plan 3.2b)',
+		(variant) => {
+			// the style's utilities survive the class merge, which drops a
+			// class it takes for a rival of another (a text size for a colour)
+			const classes = classList(buttonVariants({ variant }));
+
+			expect(classes).toEqual(
+				expect.arrayContaining(['label-case', 'label-size', 'button-tracking'])
+			);
+			expect(classes).not.toContain('uppercase');
+		}
+	);
+
 	it("lets extra classes win over the recipe's", () => {
 		const classes = classList(
 			buttonVariants({ size: 'sm', className: 'h-12' })

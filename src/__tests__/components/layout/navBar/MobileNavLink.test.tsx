@@ -32,13 +32,17 @@ describe('MobileNavLink', () => {
 		);
 	});
 
-	it('underlines the link to the current page, not only colours it', () => {
+	it('marks the link to the current page by more than its colour', () => {
 		renderLinks();
 
-		// the two colours are too close to tell apart by colour alone
-		expect(screen.getByRole('link', { name: 'Home' })).toHaveClass('underline');
+		// the two colours are too close to tell apart by colour alone:
+		// current-item underlines it (Classic) or makes it bold (Modern);
+		// e2e/styles.spec.ts checks both in the browser
+		expect(screen.getByRole('link', { name: 'Home' })).toHaveClass(
+			'current-item'
+		);
 		expect(screen.getByRole('link', { name: 'Account' })).not.toHaveClass(
-			'underline'
+			'current-item'
 		);
 	});
 });

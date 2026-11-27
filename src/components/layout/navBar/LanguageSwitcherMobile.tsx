@@ -56,7 +56,8 @@ export function LanguageSwitcherMobile() {
 							onClick={() => changeLanguage(code)}
 							className={cn(
 								'px-4 py-2 whitespace-nowrap transition-colors',
-								isCurrent ? 'underline' : 'cursor-pointer hover:text-brand'
+								// underlined or bold (the style's choice)
+								isCurrent ? 'current-item' : 'cursor-pointer hover:text-brand'
 							)}
 						>
 							{name}

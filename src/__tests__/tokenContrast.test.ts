@@ -190,12 +190,12 @@ describe('colour tokens', () => {
 	});
 
 	it('gives Modern on a dark page every colour Modern sets on a light one', () => {
-		// otherwise the light block's value shows on the dark page (see THEMES)
+		// otherwise the light block's value shows on the dark page (see
+		// THEMES). Only colours: the font, corners and type are the same in
+		// both themes, so the light block alone sets them
+		const isColour = (value: string) => /^(#|rgba?\()/.test(value);
 		const lightOnly = Object.keys(MODERN).filter(
-			(name) =>
-				!name.startsWith('typeface') &&
-				name !== 'radius' &&
-				!(name in MODERN_DARK)
+			(name) => isColour(MODERN[name]) && !(name in MODERN_DARK)
 		);
 
 		expect(lightOnly).toEqual([]);
