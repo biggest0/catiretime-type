@@ -25,9 +25,9 @@
     "LOGIN": "Log In",
     "EMAIL": "Email",
     "PASSWORD": "Password",
-    "LOGGING_IN": "Logging in...",
+    "LOGGING_IN": "Logging In...",
     "LOGOUT": "Log Out",
-    "LOGGING_OUT": "Logging out...",
+    "LOGGING_OUT": "Logging Out...",
     "LOGOUT_FAILED": "Couldn't log out. Check your connection and try again.",
     "EMAIL_REQUIRED": "Enter your email.",
     "PASSWORD_REQUIRED": "Enter your password.",
@@ -69,8 +69,8 @@
     "VERIFY_RESEND_SUCCESS": "Verification email sent!",
     "VERIFY_VERIFYING": "Verifying...",
     "VERIFY_SUCCESS": "Your email has been verified successfully!",
-    "VERIFY_GO_HOME": "Go to home page",
-    "VERIFY_GO_TO_ACCOUNT": "Go to account",
+    "VERIFY_GO_HOME": "Go to Home Page",
+    "VERIFY_GO_TO_ACCOUNT": "Go to Account",
     "VERIFY_FAILED": "Verification failed. The link may be invalid or expired.",
     "VERIFY_LOGIN_FOR_LINK": "Log in to have a new link sent.",
     "RESET_PASSWORD_SUBTITLE": "Enter your email and we'll send you a link to reset your password.",
@@ -87,7 +87,7 @@
     "RESETTING_PASSWORD": "Resetting...",
     "RESET_SUCCESS": "Your password has been reset successfully.",
     "RESET_SIGNED_OUT": "Every device signed in to this account will be signed out. Log in with your new password.",
-    "RESET_GO_TO_LOGIN": "Go to login",
+    "RESET_GO_TO_LOGIN": "Go to Login",
     "RESET_TOKEN_INVALID": "This reset link is invalid or has expired. Please request a new one.",
     "REQUEST_NEW_LINK": "Request a new link"
   },
@@ -99,7 +99,7 @@
     "NOT_FOUND": {
       "TITLE": "This page wandered off",
       "MESSAGE": "Something knocked this page off the table. It may have been moved, or it may never have existed at all.",
-      "HOME": "Back to home"
+      "HOME": "Back to Home"
     },
     "ACCOUNT": {
       "TITLE": "Account"

@@ -162,7 +162,9 @@ test('the skip link is the first Tab stop and jumps to the content', async ({
 	await expect(page).toHaveURL('/no-such-page');
 	// and Tab goes on into the page, not back through the header
 	await page.keyboard.press(tabKey);
-	await expect(page.getByRole('link', { name: 'Back to home' })).toBeFocused();
+	await expect(
+		page.getByRole('link', { name: en.PAGES.NOT_FOUND.HOME })
+	).toBeFocused();
 });
 
 test('Tab reaches nothing under the loading cat, and the page once it goes (owner BI2)', async ({

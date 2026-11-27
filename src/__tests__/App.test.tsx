@@ -78,7 +78,9 @@ describe('App', () => {
 			})
 		).toBeInTheDocument();
 
-		await userEvent.click(screen.getByRole('link', { name: 'Back to home' }));
+		await userEvent.click(
+			screen.getByRole('link', { name: en.PAGES.NOT_FOUND.HOME })
+		);
 
 		expect(
 			screen.getByRole('heading', { level: 1, name: en.SEO.HOME.TITLE })

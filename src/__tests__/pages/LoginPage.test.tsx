@@ -185,7 +185,7 @@ describe('LoginPage', () => {
 
 		await userEvent.click(submitButton());
 
-		const busy = screen.getByRole('button', { name: 'Logging in...' });
+		const busy = screen.getByRole('button', { name: en.AUTH.LOGGING_IN });
 		// marked, not disabled: a disabled button would drop keyboard focus
 		expect(busy).toHaveAttribute('aria-disabled', 'true');
 		expect(busy).toBeEnabled();
@@ -264,7 +264,7 @@ describe('LoginPage', () => {
 		renderLogin();
 
 		await userEvent.click(
-			screen.getByRole('button', { name: 'Sign in with Google' })
+			screen.getByRole('button', { name: en.AUTH.SIGN_IN_GOOGLE })
 		);
 
 		expect(google.start).toHaveBeenCalledOnce();
@@ -275,7 +275,7 @@ describe('LoginPage', () => {
 		renderLogin({ from: '/somewhere' });
 
 		await userEvent.click(
-			screen.getByRole('button', { name: 'Sign in with Google' })
+			screen.getByRole('button', { name: en.AUTH.SIGN_IN_GOOGLE })
 		);
 
 		expect(google.start).toHaveBeenCalledExactlyOnceWith('/somewhere');
@@ -306,7 +306,7 @@ describe('LoginPage', () => {
 		renderLogin();
 
 		await userEvent.click(
-			screen.getByRole('button', { name: 'Sign in with Google' })
+			screen.getByRole('button', { name: en.AUTH.SIGN_IN_GOOGLE })
 		);
 
 		expect(screen.getByRole('alert')).toHaveTextContent(en.AUTH.GOOGLE_FAILED);
@@ -318,7 +318,7 @@ describe('LoginPage', () => {
 		renderLogin();
 
 		expect(
-			screen.queryByRole('button', { name: 'Sign in with Google' })
+			screen.queryByRole('button', { name: en.AUTH.SIGN_IN_GOOGLE })
 		).not.toBeInTheDocument();
 		expect(submitButton()).toBeInTheDocument();
 	});

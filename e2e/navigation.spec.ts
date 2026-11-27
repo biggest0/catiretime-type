@@ -129,7 +129,7 @@ for (const { name, viewport, hasMenu } of SIZES) {
 			await page.goto('/no-such-page');
 			await expectNotFoundPage(page);
 
-			await page.getByRole('link', { name: 'Back to home' }).click();
+			await page.getByRole('link', { name: en.PAGES.NOT_FOUND.HOME }).click();
 
 			await expect(page).toHaveURL('/');
 			await expectHomePage(page);
