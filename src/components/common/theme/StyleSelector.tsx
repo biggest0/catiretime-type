@@ -20,8 +20,9 @@ const STYLES = [
  * buttons, the current one pressed (`aria-pressed`) and marked the way the
  * style marks a current item (underlined in Classic, bold in Modern).
  * Choosing one saves it and shows it at once; the theme (light, dark) stays
- * as it is. Placed in the mobile menu and on the account page, not in the
- * desktop header: a visitor chooses once (owner, plan 3.4).
+ * as it is. Placed in the mobile menu, on the account page and in the
+ * footer, not in the desktop header: a visitor chooses once (owner, plan
+ * 3.4).
  *
  * @param props.className - Extra classes for the whole row, merged last.
  * @returns The label and the two buttons, as one named group.
@@ -29,7 +30,8 @@ const STYLES = [
 export function StyleSelector({ className }: StyleSelectorProps) {
 	const { t } = useTranslation();
 	const { appSetting, setVisualStyle } = useAppSettings();
-	// the menu and the account page can both be on screen: one id each
+	// several can be on screen at once (the footer and the account page, or
+	// the menu): one id each
 	const labelId = useId();
 
 	return (
