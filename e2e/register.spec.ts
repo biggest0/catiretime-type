@@ -38,7 +38,7 @@ test('registering says where the verification email went', async ({ page }) => {
 
 	await page.getByLabel('Email').fill(TEST_USER.email);
 	await page.getByLabel('Password', { exact: true }).fill(GOOD_PASSWORD);
-	await page.getByLabel('Confirm Password').fill(GOOD_PASSWORD);
+	await page.getByLabel(en.AUTH.CONFIRM_PASSWORD).fill(GOOD_PASSWORD);
 	await page.getByRole('button', { name: 'Register' }).click();
 
 	await expect(
@@ -64,7 +64,7 @@ test('a password that breaks a rule is caught before anything is sent', async ({
 	await page.getByLabel('Email').fill(TEST_USER.email);
 	const password = page.getByLabel('Password', { exact: true });
 	await password.fill('abcdefgh');
-	await page.getByLabel('Confirm Password').fill('abcdefgh');
+	await page.getByLabel(en.AUTH.CONFIRM_PASSWORD).fill('abcdefgh');
 	await page.getByRole('button', { name: 'Register' }).click();
 
 	await expect(password).toBeFocused();
@@ -91,7 +91,7 @@ test('an email that already has an account is announced', async ({ page }) => {
 
 	await page.getByLabel('Email').fill(TEST_USER.email);
 	await page.getByLabel('Password', { exact: true }).fill(GOOD_PASSWORD);
-	await page.getByLabel('Confirm Password').fill(GOOD_PASSWORD);
+	await page.getByLabel(en.AUTH.CONFIRM_PASSWORD).fill(GOOD_PASSWORD);
 	await page.getByRole('button', { name: 'Register' }).click();
 
 	await expect(page.getByRole('alert')).toHaveText(en.AUTH.EMAIL_IN_USE);
@@ -109,7 +109,7 @@ test('the verification email can be sent again after 30 seconds', async ({
 
 	await page.getByLabel('Email').fill(TEST_USER.email);
 	await page.getByLabel('Password', { exact: true }).fill(GOOD_PASSWORD);
-	await page.getByLabel('Confirm Password').fill(GOOD_PASSWORD);
+	await page.getByLabel(en.AUTH.CONFIRM_PASSWORD).fill(GOOD_PASSWORD);
 	await page.getByRole('button', { name: 'Register' }).click();
 
 	// an email has just gone out: the button counts down first

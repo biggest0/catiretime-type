@@ -38,7 +38,7 @@ function renderRegister(state?: unknown) {
 
 const emailField = () => screen.getByLabelText('Email');
 const passwordField = () => screen.getByLabelText('Password');
-const confirmationField = () => screen.getByLabelText('Confirm Password');
+const confirmationField = () => screen.getByLabelText(en.AUTH.CONFIRM_PASSWORD);
 const submitButton = () => screen.getByRole('button', { name: /^regist/i });
 
 /**
