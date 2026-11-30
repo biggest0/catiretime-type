@@ -20,17 +20,30 @@ test.beforeEach(async ({ page }) => {
 	await stubAnonymousVisitor(page);
 });
 
+/** The space the ring takes outside a control: 2px wide, 2px from it. */
+const RING_SPACE = 4;
+
 /**
- * Saves a theme the way the app does, before the page loads.
+ * Saves a theme and a visual style the way the app does, before the page
+ * loads.
  *
  * @param page - The test's page.
  * @param themeMode - The mode to save: 'light' or 'dark'.
+ * @param visualStyle - The style to save: 'classic' (the default) or
+ *   'modern'.
  */
-async function saveTheme(page: Page, themeMode: string) {
+async function saveTheme(
+	page: Page,
+	themeMode: string,
+	visualStyle = 'classic'
+) {
 	await page.addInitScript(
-		([key, mode]) =>
-			localStorage.setItem(key, JSON.stringify({ themeMode: mode })),
-		[APP_SETTING, themeMode]
+		([key, mode, style]) =>
+			localStorage.setItem(
+				key,
+				JSON.stringify({ themeMode: mode, visualStyle: style })
+			),
+		[APP_SETTING, themeMode, visualStyle]
 	);
 }
 
@@ -103,6 +116,81 @@ for (const themeMode of ['light', 'dark']) {
 				.toBeGreaterThanOrEqual(MIN_RING_CONTRAST);
 		}
 	});
+}
+
+test('Shift+Tab never leaves a control hidden under the header', async ({
+	page,
+}) => {
+	const tabKey = await findTabKey(page);
+	// short, so the form is out of view when the walk starts at the bottom
+	await page.setViewportSize({ width: 1280, height: 500 });
+	await page.goto(PAGE_ROUTES.LOGIN);
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	// a message under each field makes the page taller still
+	await page.getByRole('button', { name: en.AUTH.LOGIN, exact: true }).click();
+	// from the footer, back up the page to the header. Going backwards, a
+	// browser scrolls each control only just into the window: to the top
+	// edge, where the sticky header covers it unless the page keeps room for
+	// it (WCAG 2.4.11)
+	await page.evaluate(() =>
+		window.scrollTo(0, document.documentElement.scrollHeight)
+	);
+	await page
+		.getByRole('contentinfo')
+		.getByRole('link')
+		.first()
+		.evaluate((link) => link.focus({ preventScroll: true }));
+	const header = page.getByRole('banner');
+	const focused = page.locator(':focus');
+
+	let checked = 0;
+	for (let press = 0; press < 20; press += 1) {
+		await page.keyboard.press(`Shift+${tabKey}`);
+		if ((await header.locator(':focus').count()) > 0) break;
+		// how far the top of the ring is below the header's bottom edge
+		await expect
+			.poll(() =>
+				focused.evaluate(
+					(element, ringSpace) =>
+						element.getBoundingClientRect().top -
+						ringSpace -
+						document.querySelector('header')!.getBoundingClientRect().bottom,
+					RING_SPACE
+				)
+			)
+			.toBeGreaterThanOrEqual(0);
+		checked += 1;
+	}
+	// the page's controls: Register, "Forgot password?", Log In, then the
+	// password and email fields (Safari lines up a field's text, not its box,
+	// with the padding's edge)
+	expect(checked).toBeGreaterThanOrEqual(5);
+	await expect(header.locator(':focus')).toHaveCount(1);
+});
+
+for (const width of [360, 1280]) {
+	for (const visualStyle of ['classic', 'modern']) {
+		test(`the page keeps room for the header above a focused control (${width} px, ${visualStyle})`, async ({
+			page,
+		}) => {
+			await saveTheme(page, 'light', visualStyle);
+			await page.setViewportSize({ width, height: 800 });
+			await page.goto('/');
+			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+			const { headerHeight, scrollPadding } = await page.evaluate(() => ({
+				headerHeight: document.querySelector('header')!.getBoundingClientRect()
+					.height,
+				scrollPadding: parseFloat(
+					getComputedStyle(document.documentElement).scrollPaddingTop
+				),
+			}));
+
+			// if the header grows (more sections, a second row), the padding in
+			// index.css must grow with it
+			expect(scrollPadding).toBeGreaterThanOrEqual(headerHeight + RING_SPACE);
+		});
+	}
 }
 
 test('a mouse click shows no focus ring', async ({ page }) => {
