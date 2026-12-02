@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
-import { APP_SETTING } from '../src/constants/keys';
+import { APP_SETTING, ROUTE_RELOAD_ATTEMPTED } from '../src/constants/keys';
 import { PAGE_ROUTES } from '../src/constants/routes';
 import { SITE_NAME } from '../src/constants/site';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
@@ -322,6 +322,36 @@ test("a link in the mobile menu leaves focus on the new page's heading", async (
 	await expect(
 		page.getByRole('heading', { level: 1, name: 'Log in' })
 	).toBeFocused();
+});
+
+test("a page that fails to load leaves focus on the error's heading", async ({
+	page,
+}) => {
+	// The not-found page's file can't be fetched. The app reloads by itself
+	// once for a missing file (a tab left open across a deploy); this marks
+	// that reload as just done, so the error message shows instead.
+	await page.route('**/assets/NotFoundPage-*.js', (route) => route.abort());
+	await page.addInitScript(
+		(key) => sessionStorage.setItem(key, String(Date.now())),
+		ROUTE_RELOAD_ATTEMPTED
+	);
+	await page.goto('/');
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	// the privacy page has no page of its own yet: the not-found page shows
+	await page
+		.getByRole('contentinfo')
+		.getByRole('link', { name: 'Privacy' })
+		.focus();
+
+	await page.keyboard.press('Enter');
+
+	// before: focus on <main>, which has no name, so nothing was read out
+	const heading = page.getByRole('heading', {
+		level: 1,
+		name: en.COMMON.PAGE_ERROR,
+	});
+	await expect(heading).toBeFocused();
+	await expect(heading).toHaveCSS('outline-style', 'none');
 });
 
 test("a link to the page you're on scrolls back to the top", async ({

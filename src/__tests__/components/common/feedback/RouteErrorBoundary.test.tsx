@@ -76,6 +76,20 @@ describe('RouteErrorBoundary', () => {
 		expect(reload).not.toHaveBeenCalled();
 	});
 
+	it("makes the fallback's message the page's heading", () => {
+		renderWithProviders(
+			<RouteErrorBoundary resetKey="first">
+				<BrokenPage />
+			</RouteErrorBoundary>
+		);
+
+		// every page has one h1: after a navigation, focus goes to it and a
+		// screen reader reads it out (utils/a11y/pageFocus.ts)
+		expect(
+			screen.getByRole('heading', { level: 1, name: "This page didn't load." })
+		).toBeInTheDocument();
+	});
+
 	it('renders the next page after a navigation, not the fallback', () => {
 		const { rerender } = renderWithProviders(
 			<RouteErrorBoundary resetKey="first">
