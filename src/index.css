@@ -102,8 +102,8 @@
 
 	/* brand amber */
 	--brand: #b45309; /* amber-700 | interactive text and links (4.9:1 on white, WCAG AA) */
-	--primary: #f59e0b; /* amber-500 | button fills */
-	--primary-hover: #b45309; /* amber-700 | hover on button fills */
+	--primary: #b45309; /* amber-700 | button fills: white text on it is 5.0:1 (Çatire's amber-500 was 2.2:1, K16) */
+	--primary-hover: #92400e; /* amber-800 | hover on button fills: 7.1:1. Darker, not lighter: a lighter amber can't carry white text */
 	--primary-foreground: #ffffff; /* text on amber fills */
 	--accent: #fef3c7; /* amber-100 | hover tints, selected-state backgrounds */
 	--accent-foreground: #92400e; /* amber-800 | text on the tint */
@@ -162,8 +162,8 @@
 
 	/* brand amber */
 	--brand: #fbbf24; /* amber-400 */
-	--primary: #d97706; /* amber-600 */
-	--primary-hover: #f59e0b; /* amber-500 */
+	--primary: #b45309; /* amber-700, as light: white text needs it (Çatire's amber-600 was 3.2:1, K16); 3.6:1 on the page */
+	--primary-hover: #92400e; /* amber-800, as light: 7.1:1 */
 	--primary-foreground: #ffffff;
 	--accent: rgba(120, 53, 15, 0.4); /* amber-900 at 40% */
 	--accent-foreground: #fbbf24; /* amber-400 */
@@ -234,7 +234,7 @@
 
 	--brand: #b45309; /* amber-700 | links, 4.9:1 */
 	--primary: #f59e0b; /* amber-500 | button fill */
-	--primary-hover: #fbbf24; /* amber-400 */
+	--primary-hover: #fbbf24; /* amber-400 | 10.7:1 under the dark text */
 	--primary-foreground: #0f172a; /* slate-900 on amber: 8.3:1 (white was 2.2:1) */
 	--accent: #fef3c7; /* amber-100 */
 	--accent-foreground: #78350f; /* amber-900 */

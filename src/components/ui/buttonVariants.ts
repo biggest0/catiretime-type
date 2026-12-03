@@ -18,8 +18,11 @@ const buttonRecipe = cva(
 	{
 		variants: {
 			variant: {
-				// the amber fill: the main action
-				default: 'bg-primary text-primary-foreground hover:bg-primary/80',
+				// the amber fill: the main action. The hover is its own solid
+				// token, which tokenContrast.test.ts checks the text on; a
+				// translucent fill (upstream's bg-primary/80) lets the page show
+				// through and lightened Classic's to 1.9:1 (K16)
+				default: 'bg-primary text-primary-foreground hover:bg-primary-hover',
 				// a border, no fill: secondary actions
 				outline:
 					'border-border bg-transparent hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-input/30',
@@ -33,7 +36,7 @@ const buttonRecipe = cva(
 				destructive:
 					'bg-destructive/10 text-destructive hover:bg-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30',
 				// looks like a text link: the link colour (text-brand), not the
-				// button fill (text-primary is 2.15:1 on white)
+				// button fill (text-primary: Modern's is 2.15:1 on white)
 				link: 'text-brand underline underline-offset-4 hover:underline',
 			},
 			// heights from 28 px (xs) to 44 px (lg); icon-* sizes are square

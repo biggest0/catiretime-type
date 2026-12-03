@@ -3,13 +3,18 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
 import { APP_SETTING } from '../src/constants/keys';
 import { SITE_NAME } from '../src/constants/site';
+import { contrast } from './support/contrast';
 import { stubAnonymousVisitor, stubSignedInVisitor } from './support/stubApi';
 
 // The two visual styles' type, in the built app (plan 3.2b). Classic sets
 // labels (buttons, page titles, the section bar) in spaced
 // capitals and underlines the current page or choice; Modern shows labels
 // as written and makes the current one bold (owner). The wordmark is in
-// capitals in both.
+// capitals in both. And the main button's text, as drawn, in each style
+// and theme: readable on its fill at rest and hovered (K16).
+
+/** The contrast text needs on what's behind it (WCAG 1.4.3). */
+const MIN_TEXT_CONTRAST = 4.5;
 
 type Style = 'classic' | 'modern';
 
@@ -18,16 +23,69 @@ test.beforeEach(async ({ page }) => {
 });
 
 /**
- * Saves a visual style the way the app does, before the page loads.
+ * Saves a visual style and a theme the way the app does, before the page
+ * loads.
  *
  * @param page - The test's page, not yet on the app.
  * @param style - The style to show.
+ * @param themeMode - The theme: 'system' (the default; the browsers ask for
+ *   light), 'light' or 'dark'.
  */
-async function useStyle(page: Page, style: Style) {
+async function useStyle(page: Page, style: Style, themeMode = 'system') {
 	await page.addInitScript(
 		([key, value]) => localStorage.setItem(key, value),
-		[APP_SETTING, JSON.stringify({ themeMode: 'system', visualStyle: style })]
+		[APP_SETTING, JSON.stringify({ themeMode, visualStyle: style })]
 	);
+}
+
+/**
+ * The colours a button is drawn in: its text and its fill, as they show on
+ * the page. A translucent fill (a hover tint at 80%) is laid over the
+ * page's background first, as the browser paints it, so the ratio is the
+ * one a visitor sees.
+ *
+ * @param button - The button.
+ * @returns `text` and `fill`, each as `rgb(r, g, b)`.
+ */
+function drawnColours(button: Locator) {
+	return button.evaluate((node) => {
+		/**
+		 * Any CSS colour (`oklab(…)`, `color-mix(…)`…) as red, green, blue
+		 * and alpha, read back from a one-pixel canvas.
+		 *
+		 * @param colour - A computed colour.
+		 * @returns Its channels, 0–255, and its alpha, 0–1.
+		 */
+		const channels = (colour: string) => {
+			const canvas = document.createElement('canvas');
+			canvas.width = 1;
+			canvas.height = 1;
+			const context = canvas.getContext('2d')!;
+			context.fillStyle = colour;
+			context.fillRect(0, 0, 1, 1);
+			const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
+			return { rgb: [red, green, blue], alpha: alpha / 255 };
+		};
+		/**
+		 * One colour painted over another, as `rgb(r, g, b)`.
+		 *
+		 * @param top - The colour on top (may be translucent).
+		 * @param under - The opaque colour under it, as `[r, g, b]`.
+		 * @returns The colour that shows.
+		 */
+		const over = (top: string, under: number[]) => {
+			const { rgb, alpha } = channels(top);
+			const mixed = rgb.map((value, i) =>
+				Math.round(value * alpha + under[i] * (1 - alpha))
+			);
+			return `rgb(${mixed.join(', ')})`;
+		};
+
+		const style = getComputedStyle(node);
+		const page = channels(getComputedStyle(document.body).backgroundColor);
+		const fill = over(style.backgroundColor, page.rgb);
+		return { text: over(style.color, channels(fill).rgb), fill };
+	});
 }
 
 /**
@@ -83,6 +141,33 @@ for (const style of ['classic', 'modern'] as const) {
 				await typeOf(page.getByRole('link', { name: SITE_NAME }).first())
 			).toMatchObject(EXPECTED[style].wordmark);
 		});
+
+		for (const themeMode of ['light', 'dark']) {
+			test(`the main button's text is readable on its fill, at rest and hovered (${themeMode})`, async ({
+				page,
+			}) => {
+				await useStyle(page, style, themeMode);
+				await page.goto('/login');
+				const button = page
+					.getByRole('main')
+					.getByRole('button', { name: en.AUTH.LOGIN, exact: true });
+				await expect(button).toBeVisible();
+
+				for (const state of ['at rest', 'hovered']) {
+					if (state === 'hovered') await button.hover();
+					// buttons fade their colours over 150 ms: read once it's done
+					await expect
+						.poll(() => button.evaluate((node) => node.getAnimations().length))
+						.toBe(0);
+					const { text, fill } = await drawnColours(button);
+
+					expect(
+						contrast(text, fill),
+						`${state}: ${text} on ${fill}`
+					).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+				}
+			});
+		}
 
 		test('the current section', async ({ page }) => {
 			await page.setViewportSize({ width: 1280, height: 800 });

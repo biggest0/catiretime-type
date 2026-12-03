@@ -8,10 +8,6 @@ import stylesheet from '@/index.css?raw';
 // edited later can't quietly become too faint to read. It checks the pairs
 // listed here, not every combination a component could make: add a pair
 // when a token gets a new job.
-//
-// Not checked for Classic on purpose: white text on the amber button fill
-// (primary-foreground on primary). It's below 4.5:1, and the owner kept
-// Çatire's colours there (K16). The Modern style is checked for it.
 
 /** WCAG 1.4.3: text, including an input's placeholder. */
 const TEXT = 4.5;
@@ -46,6 +42,10 @@ const PAIRS = [
 	{ token: 'input', on: 'background', min: SHAPE },
 	{ token: 'input', on: 'card', min: SHAPE },
 	{ token: 'ring', on: 'background', min: SHAPE },
+	// the main button's text on its fill, and on its hover fill (K16: white
+	// on Classic's amber-500 was 2.15:1)
+	{ token: 'primary-foreground', on: 'primary', min: TEXT },
+	{ token: 'primary-foreground', on: 'primary-hover', min: TEXT },
 ];
 
 /**
@@ -90,12 +90,6 @@ const THEMES = {
 	},
 };
 
-/** Button text on the amber fill, and on its hover fill (Modern only). */
-const BUTTON_PAIRS = [
-	{ token: 'primary-foreground', on: 'primary', min: TEXT },
-	{ token: 'primary-foreground', on: 'primary-hover', min: TEXT },
-];
-
 /**
  * How bright a colour is, from 0 (black) to 1 (white): WCAG's "relative
  * luminance".
@@ -131,17 +125,16 @@ function contrast(first: string, second: string): number {
  * Checks every pair in one theme.
  *
  * @param tokens - The theme's tokens by name.
- * @param pairs - The pairs to check (the list above by default).
  * @returns `tooFaint`: the pairs under their minimum, as readable lines;
  *   `notPlain`: the pairs that can't be computed because a value isn't a
  *   plain `#rrggbb` colour (a translucent one depends on what's behind it).
  */
-function checkPairs(tokens: Record<string, string>, pairs = PAIRS) {
+function checkPairs(tokens: Record<string, string>) {
 	const isPlain = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
 	const tooFaint: string[] = [];
 	const notPlain: string[] = [];
 
-	for (const { token, on, min } of pairs) {
+	for (const { token, on, min } of PAIRS) {
 		const [colour, surface] = [tokens[token], tokens[on]];
 		if (!isPlain(colour) || !isPlain(surface)) {
 			notPlain.push(`${token} on ${on}`);
@@ -205,12 +198,9 @@ describe('colour tokens', () => {
 		['light', THEMES.modernLight],
 		['dark', THEMES.modernDark],
 	])(
-		'are readable on their surfaces in the Modern style, %s, button text included',
+		'are readable on their surfaces in the Modern style, %s',
 		(_theme, tokens) => {
-			const { tooFaint, notPlain } = checkPairs(tokens, [
-				...PAIRS,
-				...BUTTON_PAIRS,
-			]);
+			const { tooFaint, notPlain } = checkPairs(tokens);
 
 			expect(tooFaint).toEqual([]);
 			expect(notPlain).toEqual([]);

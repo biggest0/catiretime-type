@@ -17,6 +17,18 @@ describe('buttonVariants', () => {
 		expect(classes).not.toContain('border-transparent');
 	});
 
+	it("draws the main button's hover with the hover token (K16)", () => {
+		// the token tokenContrast.test.ts checks white text on; a translucent
+		// fill (bg-primary/80) shows the page through it, and on Classic's
+		// amber-700 that was 3.53:1
+		const classes = classList(buttonVariants());
+
+		expect(classes).toContain('hover:bg-primary-hover');
+		expect(classes.some((name) => name.startsWith('hover:bg-primary/'))).toBe(
+			false
+		);
+	});
+
 	it("keeps the filled buttons' border transparent", () => {
 		expect(classList(buttonVariants())).toContain('border-transparent');
 	});
