@@ -12,7 +12,7 @@ interface ResendLabels {
 	send: string;
 	/** The button while the request is out ("Sending..."). */
 	sending: string;
-	/** The button while it waits ("Resend in 30s"). */
+	/** The button while it waits ("Resend in 30 Seconds"). */
 	wait: (seconds: number) => string;
 	/** The status line, once an email went out ("Verification email sent!"). */
 	sent: string;

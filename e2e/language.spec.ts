@@ -3,7 +3,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { APP_SETTING, UI_LANGUAGE } from '../src/constants/keys';
 import { SITE_NAME } from '../src/constants/site';
 import fr from '../src/i18n/fr/common.json' with { type: 'json' };
-import { stubAnonymousVisitor, stubSignedInVisitor } from './support/stubApi';
+import {
+	stubAnonymousVisitor,
+	stubResendVerification,
+	stubSignedInVisitor,
+} from './support/stubApi';
 
 // index.html starts as <html lang="en">. The French test proves that main.tsx
 // loads i18n and that i18n catches the language it picks at startup; the
@@ -115,18 +119,23 @@ const NARROWEST = 320;
 // Buttons never wrap their label, and Classic sets it in capitals with wide
 // letter spacing: French, longer than English, is the tightest case (BZ:
 // "Renvoyer le courriel de vérification" was cut off at both ends).
-for (const [path, signedIn] of [
-	['/login', false],
-	['/register', false],
-	['/reset-password', false],
-	['/reset-password/token123', false],
+for (const [path, signedIn, countingDown] of [
+	['/login', false, false],
+	['/register', false, false],
+	['/reset-password', false, false],
+	['/reset-password/token123', false, false],
 	// not verified yet: the page shows the resend button
-	['/account', true],
+	['/account', true, false],
+	// the same button counting down, in words ("Renvoyer dans 30 secondes":
+	// CD), the longest label it shows
+	['/account', true, true],
 ] as const) {
-	test(`French button labels fit at ${NARROWEST} px in Classic: ${path} (BZ)`, async ({
+	const when = countingDown ? ', counting down (CD)' : ' (BZ)';
+	test(`French button labels fit at ${NARROWEST} px in Classic: ${path}${when}`, async ({
 		page,
 	}) => {
 		if (signedIn) await stubSignedInVisitor(page, false);
+		if (countingDown) await stubResendVerification(page);
 		await page.addInitScript(
 			([languageKey, settingKey]) => {
 				localStorage.setItem(languageKey, 'fr');
@@ -142,6 +151,14 @@ for (const [path, signedIn] of [
 		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 		// measured in the page's own fonts: the fallbacks have other widths
 		await page.evaluate(() => document.fonts.ready);
+		if (countingDown) {
+			await page.getByRole('button', { name: fr.AUTH.VERIFY_RESEND }).click();
+			await expect(
+				page.getByRole('button', {
+					name: fr.AUTH.VERIFY_RESEND_IN_other.split('{{')[0],
+				})
+			).toBeVisible();
+		}
 
 		// each button or link whose text runs past its own box
 		const cutOff = await page.getByRole('main').evaluate((main) =>

@@ -15,7 +15,7 @@ const buttonRecipe = cva(
 	// disabled, and looks unavailable with no class of its own (owner BO).
 	// Clicks still arrive: its handler ignores them. The look is a grey
 	// fill with body text (a pair tokenContrast.test.ts checks), not half
-	// opacity, which faded the text people read ("Resend in 30s") and the
+	// opacity, which faded the text people read ("Resend in 30 Seconds") and the
 	// focus ring with it, to 2.1:1 (BX). Forced colours (Windows contrast
 	// themes) replace the grey with the visitor's button colours, so there
 	// the text takes GrayText, the system's colour for "unavailable"

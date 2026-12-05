@@ -115,7 +115,7 @@ test('the verification email can be sent again after 30 seconds', async ({
 	// an email has just gone out: the button counts down first
 	const resend = page.getByRole('button', { name: /^Resend/ });
 	await expect(resend).toHaveText(
-		en.AUTH.VERIFY_RESEND_IN.replace('{{seconds}}', '30')
+		en.AUTH.VERIFY_RESEND_IN_other.replace('{{count}}', '30')
 	);
 	// 30 seconds later, all at once: as when a phone paused the tab's timers
 	await page.clock.fastForward(30_000);
@@ -127,7 +127,7 @@ test('the verification email can be sent again after 30 seconds', async ({
 		en.AUTH.VERIFY_RESEND_SUCCESS
 	);
 	await expect(resend).toHaveText(
-		en.AUTH.VERIFY_RESEND_IN.replace('{{seconds}}', '30')
+		en.AUTH.VERIFY_RESEND_IN_other.replace('{{count}}', '30')
 	);
 	expect(resendCalls()).toBe(1);
 });

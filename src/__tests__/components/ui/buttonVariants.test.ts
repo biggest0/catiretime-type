@@ -44,7 +44,7 @@ describe('buttonVariants', () => {
 		'looks unavailable while marked aria-disabled, its text still readable: %s (owner BO, BX)',
 		(variant) => {
 			// a button kept focusable while it waits or sends ("Resend in
-			// 30s"): the recipe gives the look, so no page has to remember
+			// 30 Seconds"): the recipe gives the look, so no page has to remember
 			// it. A grey fill with body text, a pair tokenContrast.test.ts
 			// checks; never a lowered opacity, which fades the text and the
 			// focus ring with the fill (2.1:1 at half opacity). In forced

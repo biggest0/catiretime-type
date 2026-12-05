@@ -169,7 +169,8 @@ function ResetLinkSent({ email }: ResetLinkSentProps) {
 					labels={{
 						send: t('AUTH.RESEND_RESET_LINK'),
 						sending: t('AUTH.SENDING_RESET_LINK'),
-						wait: (seconds) => t('AUTH.RESEND_IN', { seconds }),
+						// `count` picks the singular or the plural (_one, _other)
+						wait: (seconds) => t('AUTH.RESEND_IN', { count: seconds }),
 						sent: t('AUTH.RESET_LINK_RESENT'),
 					}}
 					errorFlow="other"

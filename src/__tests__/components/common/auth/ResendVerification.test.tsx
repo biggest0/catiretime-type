@@ -14,13 +14,16 @@ const session = fakeSession();
 const RESEND = '/auth/user/resend-verification';
 
 /**
- * The button's label while it waits.
+ * The button's label while it waits, in words (plan 4.4 CD).
  *
  * @param seconds - The seconds left.
- * @returns E.g. "Resend in 30s".
+ * @returns E.g. "Resend in 30 Seconds", or "Resend in 1 Second".
  */
 const waitLabel = (seconds: number) =>
-	en.AUTH.VERIFY_RESEND_IN.replace('{{seconds}}', String(seconds));
+	(seconds === 1
+		? en.AUTH.VERIFY_RESEND_IN_one
+		: en.AUTH.VERIFY_RESEND_IN_other
+	).replace('{{count}}', String(seconds));
 
 const resendButton = () => screen.getByRole('button');
 
@@ -91,7 +94,11 @@ describe('ResendVerification', () => {
 		await passSeconds(1);
 		expect(resendButton()).toHaveAccessibleName(waitLabel(29));
 
-		await passSeconds(29);
+		// the last second, in the singular
+		await passSeconds(28);
+		expect(resendButton()).toHaveAccessibleName(waitLabel(1));
+
+		await passSeconds(1);
 		expect(resendButton()).toHaveAccessibleName(en.AUTH.VERIFY_RESEND);
 		expect(resendButton()).toHaveAttribute('aria-disabled', 'false');
 	});

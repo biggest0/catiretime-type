@@ -28,13 +28,16 @@ const sentSentence = (email: string) =>
 	en.AUTH.RESET_EMAIL_SENT.replace('{{email}}', email);
 
 /**
- * The resend button's label while it waits.
+ * The resend button's label while it waits, in words (plan 4.4 CD).
  *
  * @param seconds - The seconds left.
- * @returns E.g. "Resend in 30s".
+ * @returns E.g. "Resend in 30 Seconds", or "Resend in 1 Second".
  */
 const waitLabel = (seconds: number) =>
-	en.AUTH.RESEND_IN.replace('{{seconds}}', String(seconds));
+	(seconds === 1 ? en.AUTH.RESEND_IN_one : en.AUTH.RESEND_IN_other).replace(
+		'{{count}}',
+		String(seconds)
+	);
 
 /**
  * Lets time pass on the fake clock, running the timers that fall due.
@@ -171,7 +174,11 @@ describe('ResetPasswordPage', () => {
 		await user.click(resend);
 		expect(postForgotPassword).toHaveBeenCalledOnce();
 
-		await passSeconds(30);
+		// the last second, in the singular
+		await passSeconds(29);
+		expect(resend).toHaveTextContent(waitLabel(1));
+
+		await passSeconds(1);
 		expect(resend).toHaveTextContent(en.AUTH.RESEND_RESET_LINK);
 		expect(resend).toHaveAttribute('aria-disabled', 'false');
 		await user.click(resend);

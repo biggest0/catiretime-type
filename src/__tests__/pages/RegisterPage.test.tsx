@@ -202,7 +202,7 @@ describe('RegisterPage', () => {
 		// an email has just gone out, so sending another waits a while
 		expect(
 			screen.getByRole('button', {
-				name: en.AUTH.VERIFY_RESEND_IN.replace('{{seconds}}', '30'),
+				name: en.AUTH.VERIFY_RESEND_IN_other.replace('{{count}}', '30'),
 			})
 		).toHaveAttribute('aria-disabled', 'true');
 	});

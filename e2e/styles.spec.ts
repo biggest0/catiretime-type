@@ -18,7 +18,7 @@ import {
 // as written and makes the current one bold (owner). The wordmark is in
 // capitals in both. And buttons as drawn, in each style and theme: the main
 // button's text readable on its fill at rest and hovered (K16), and a
-// button that waits ("Resend in 30s") still readable, ring included (BX).
+// button that waits ("Resend in 30 Seconds") still readable, ring included (BX).
 
 /** The contrast text needs on what's behind it (WCAG 1.4.3). */
 const MIN_TEXT_CONTRAST = 4.5;
@@ -217,7 +217,7 @@ for (const style of ['classic', 'modern'] as const) {
 					.getByRole('button', { name: en.AUTH.SEND_RESET_LINK })
 					.click();
 				// the sent view: focus on its heading, then the resend button,
-				// waiting 30 seconds ("Resend in 30s") and marked unavailable
+				// waiting 30 seconds ("Resend in 30 Seconds") and marked unavailable
 				await expect(
 					page.getByRole('heading', {
 						level: 1,
@@ -225,7 +225,7 @@ for (const style of ['classic', 'modern'] as const) {
 					})
 				).toBeFocused();
 				const resend = page.getByRole('button', {
-					name: en.AUTH.RESEND_IN.split('{{')[0],
+					name: en.AUTH.RESEND_IN_other.split('{{')[0],
 				});
 				await expect(resend).toHaveAttribute('aria-disabled', 'true');
 				await page.keyboard.press(tabKey);

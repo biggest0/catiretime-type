@@ -52,7 +52,8 @@ export function ResendVerification({
 			labels={{
 				send: t('AUTH.VERIFY_RESEND'),
 				sending: t('AUTH.VERIFY_RESENDING'),
-				wait: (seconds) => t('AUTH.VERIFY_RESEND_IN', { seconds }),
+				// `count` picks the singular or the plural (_one, _other)
+				wait: (seconds) => t('AUTH.VERIFY_RESEND_IN', { count: seconds }),
 				sent: t('AUTH.VERIFY_RESEND_SUCCESS'),
 			}}
 			errorFlow="signedIn"

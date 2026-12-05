@@ -54,7 +54,7 @@ test('a waiting button looks different from a working one in forced colours (BX)
 	await send.click();
 	// the sent view's resend button, waiting 30 seconds
 	const resend = page.getByRole('button', {
-		name: en.AUTH.RESEND_IN.split('{{')[0],
+		name: en.AUTH.RESEND_IN_other.split('{{')[0],
 	});
 	await expect(resend).toHaveAttribute('aria-disabled', 'true');
 	await expect

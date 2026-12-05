@@ -52,7 +52,7 @@ test('the login page hands its email over, and the link can be asked for again a
 
 	const resend = page.getByRole('button', { name: /^Resend/ });
 	await expect(resend).toHaveText(
-		en.AUTH.RESEND_IN.replace('{{seconds}}', '30')
+		en.AUTH.RESEND_IN_other.replace('{{count}}', '30')
 	);
 	await page.clock.fastForward(30_000);
 	await resend.click();
