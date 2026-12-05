@@ -1,14 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { APP_SETTING, UI_LANGUAGE } from '../src/constants/keys';
 import { SITE_NAME } from '../src/constants/site';
 import fr from '../src/i18n/fr/common.json' with { type: 'json' };
-import { stubAnonymousVisitor } from './support/stubApi';
+import { stubAnonymousVisitor, stubSignedInVisitor } from './support/stubApi';
 
 // index.html starts as <html lang="en">. The French test proves that main.tsx
 // loads i18n and that i18n catches the language it picks at startup; the
 // German one, that a language the app doesn't support never reaches the page.
-// The rest pick a language in the app, from the header and from the phone's
-// menu.
+// The next pick a language in the app, from the header and from the phone's
+// menu. The last check that French labels fit their buttons on the
+// narrowest screen.
 
 test.beforeEach(async ({ page }) => {
 	await stubAnonymousVisitor(page);
@@ -106,3 +108,56 @@ test("the phone menu's language row translates the page, menu included", async (
 		menu.getByRole('button', { name: fr.COMMON.LANGUAGE })
 	).toBeVisible();
 });
+
+/** The narrowest screen a page must work on (WCAG 1.4.10, reflow). */
+const NARROWEST = 320;
+
+// Buttons never wrap their label, and Classic sets it in capitals with wide
+// letter spacing: French, longer than English, is the tightest case (BZ:
+// "Renvoyer le courriel de vérification" was cut off at both ends).
+for (const [path, signedIn] of [
+	['/login', false],
+	['/register', false],
+	['/reset-password', false],
+	['/reset-password/token123', false],
+	// not verified yet: the page shows the resend button
+	['/account', true],
+] as const) {
+	test(`French button labels fit at ${NARROWEST} px in Classic: ${path} (BZ)`, async ({
+		page,
+	}) => {
+		if (signedIn) await stubSignedInVisitor(page, false);
+		await page.addInitScript(
+			([languageKey, settingKey]) => {
+				localStorage.setItem(languageKey, 'fr');
+				localStorage.setItem(
+					settingKey,
+					JSON.stringify({ themeMode: 'light', visualStyle: 'classic' })
+				);
+			},
+			[UI_LANGUAGE, APP_SETTING]
+		);
+		await page.setViewportSize({ width: NARROWEST, height: 760 });
+		await page.goto(path);
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		// measured in the page's own fonts: the fallbacks have other widths
+		await page.evaluate(() => document.fonts.ready);
+
+		// each button or link whose text runs past its own box
+		const cutOff = await page.getByRole('main').evaluate((main) =>
+			[...main.querySelectorAll('button, a')].flatMap((control) => {
+				const text = document.createRange();
+				text.selectNodeContents(control);
+				const drawn = text.getBoundingClientRect();
+				const box = control.getBoundingClientRect();
+				return drawn.left < box.left - 1 || drawn.right > box.right + 1
+					? [
+							`"${control.textContent}": ${Math.round(drawn.width)} px in ${Math.round(box.width)}`,
+						]
+					: [];
+			})
+		);
+
+		expect(cutOff).toEqual([]);
+	});
+}
