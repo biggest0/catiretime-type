@@ -118,24 +118,36 @@ const NARROWEST = 320;
 
 // Buttons never wrap their label, and Classic sets it in capitals with wide
 // letter spacing: French, longer than English, is the tightest case (BZ:
-// "Renvoyer le courriel de vérification" was cut off at both ends).
-for (const [path, signedIn, countingDown] of [
-	['/login', false, false],
-	['/register', false, false],
-	['/reset-password', false, false],
-	['/reset-password/token123', false, false],
+// "Renvoyer le courriel de vérification" was cut off at both ends). Each page
+// is measured as it opens, and again in a state that shows a longer label.
+for (const [path, signedIn, state] of [
+	['/login', false, 'open'],
+	['/register', false, 'open'],
+	['/reset-password', false, 'open'],
+	['/reset-password/token123', false, 'open'],
 	// not verified yet: the page shows the resend button
-	['/account', true, false],
+	['/account', true, 'open'],
 	// the same button counting down, in words ("Renvoyer dans 30 secondes":
 	// CD), the longest label it shows
-	['/account', true, true],
+	['/account', true, 'countingDown'],
+	// the new password on its way ("Réinitialisation en cours...": CF), the
+	// longest busy label
+	['/reset-password/token123', false, 'busy'],
 ] as const) {
-	const when = countingDown ? ', counting down (CD)' : ' (BZ)';
+	const when = {
+		open: ' (BZ)',
+		countingDown: ', counting down (CD)',
+		busy: ', busy (CF)',
+	}[state];
 	test(`French button labels fit at ${NARROWEST} px in Classic: ${path}${when}`, async ({
 		page,
 	}) => {
 		if (signedIn) await stubSignedInVisitor(page, false);
-		if (countingDown) await stubResendVerification(page);
+		if (state === 'countingDown') await stubResendVerification(page);
+		// never answered, so the button stays busy
+		if (state === 'busy') {
+			await page.route('**/auth/user/reset-password', () => {});
+		}
 		await page.addInitScript(
 			([languageKey, settingKey]) => {
 				localStorage.setItem(languageKey, 'fr');
@@ -151,12 +163,22 @@ for (const [path, signedIn, countingDown] of [
 		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 		// measured in the page's own fonts: the fallbacks have other widths
 		await page.evaluate(() => document.fonts.ready);
-		if (countingDown) {
+		if (state === 'countingDown') {
 			await page.getByRole('button', { name: fr.AUTH.VERIFY_RESEND }).click();
 			await expect(
 				page.getByRole('button', {
 					name: fr.AUTH.VERIFY_RESEND_IN_other.split('{{')[0],
 				})
+			).toBeVisible();
+		}
+		if (state === 'busy') {
+			await page
+				.getByLabel(fr.AUTH.NEW_PASSWORD, { exact: true })
+				.fill('Abcdefg1');
+			await page.getByLabel(fr.AUTH.CONFIRM_NEW_PASSWORD).fill('Abcdefg1');
+			await page.getByRole('button', { name: fr.AUTH.RESET_PASSWORD }).click();
+			await expect(
+				page.getByRole('button', { name: fr.AUTH.RESETTING_PASSWORD })
 			).toBeVisible();
 		}
 
