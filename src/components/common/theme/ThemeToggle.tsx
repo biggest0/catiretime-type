@@ -21,9 +21,11 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
 	const { t } = useTranslation();
 	const { isDarkMode, toggleDarkMode } = useAppSettings();
 
-	const switchLabel = t('THEME.SWITCH_TO', {
-		mode: isDarkMode ? t('THEME.LIGHT') : t('THEME.DARK'),
-	});
+	// one whole sentence per theme: built from the standalone word, it kept
+	// that word's capital ("Passer en mode Sombre", plan 4.4 CC)
+	const switchLabel = isDarkMode
+		? t('THEME.SWITCH_TO_LIGHT')
+		: t('THEME.SWITCH_TO_DARK');
 
 	return (
 		<button

@@ -16,7 +16,9 @@
     "LIGHT": "Clair",
     "DARK": "Sombre",
     "SYSTEM": "Système",
-    "SWITCH_TO": "Passer en mode {{mode}}",
+    "SWITCH_TO_LIGHT": "Passer en mode clair",
+    "SWITCH_TO_DARK": "Passer en mode sombre",
+    "SWITCH_TO_SYSTEM": "Passer en mode système",
     "STYLE": "Style",
     "CLASSIC": "Classique",
     "MODERN": "Moderne"

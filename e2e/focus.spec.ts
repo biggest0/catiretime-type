@@ -165,7 +165,7 @@ for (const width of [360, 1280]) {
 
 test('a mouse click shows no focus ring', async ({ page }) => {
 	await page.goto('/');
-	// its label changes when clicked ("Switch to Dark mode" ↔ "… Light mode")
+	// its label changes when clicked ("Switch to dark mode" ↔ "… light mode")
 	const themeButton = page
 		.getByRole('banner')
 		.getByRole('button', { name: /mode$/i });

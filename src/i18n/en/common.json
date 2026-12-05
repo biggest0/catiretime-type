@@ -16,7 +16,9 @@
     "LIGHT": "Light",
     "DARK": "Dark",
     "SYSTEM": "System",
-    "SWITCH_TO": "Switch to {{mode}} mode",
+    "SWITCH_TO_LIGHT": "Switch to light mode",
+    "SWITCH_TO_DARK": "Switch to dark mode",
+    "SWITCH_TO_SYSTEM": "Switch to system mode",
     "STYLE": "Style",
     "CLASSIC": "Classic",
     "MODERN": "Modern"

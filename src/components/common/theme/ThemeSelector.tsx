@@ -9,15 +9,33 @@ interface ThemeSelectorProps {
 	className?: string;
 }
 
-// `as const` keeps the label keys as literals, which the typed t() requires
+// `as const` keeps the keys as literals, which the typed t() requires.
+// labelKey is the word shown; nameKey the whole sentence a screen reader
+// hears (a sentence built from the word kept its capital: plan 4.4 CC).
 const THEMES = [
-	{ mode: 'light', icon: HiSun, labelKey: 'THEME.LIGHT' },
-	{ mode: 'dark', icon: HiMoon, labelKey: 'THEME.DARK' },
-	{ mode: 'system', icon: HiDesktopComputer, labelKey: 'THEME.SYSTEM' },
+	{
+		mode: 'light',
+		icon: HiSun,
+		labelKey: 'THEME.LIGHT',
+		nameKey: 'THEME.SWITCH_TO_LIGHT',
+	},
+	{
+		mode: 'dark',
+		icon: HiMoon,
+		labelKey: 'THEME.DARK',
+		nameKey: 'THEME.SWITCH_TO_DARK',
+	},
+	{
+		mode: 'system',
+		icon: HiDesktopComputer,
+		labelKey: 'THEME.SYSTEM',
+		nameKey: 'THEME.SWITCH_TO_SYSTEM',
+	},
 ] as const satisfies readonly {
 	mode: ThemeMode;
 	icon: typeof HiSun;
 	labelKey: string;
+	nameKey: string;
 }[];
 
 /**
@@ -40,7 +58,7 @@ export function ThemeSelector({ className }: ThemeSelectorProps) {
 				className
 			)}
 		>
-			{THEMES.map(({ mode, icon: Icon, labelKey }) => {
+			{THEMES.map(({ mode, icon: Icon, labelKey, nameKey }) => {
 				const selected = appSetting.themeMode === mode;
 				return (
 					<button
@@ -54,7 +72,7 @@ export function ThemeSelector({ className }: ThemeSelectorProps) {
 								: // not muted-foreground: on bg-muted it is under 4.5:1
 									'text-foreground-secondary hover:text-foreground'
 						)}
-						aria-label={t('THEME.SWITCH_TO', { mode: t(labelKey) })}
+						aria-label={t(nameKey)}
 						aria-pressed={selected}
 					>
 						<Icon className="h-4 w-4" />
