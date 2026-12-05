@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { getDefaultNormalizer, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
@@ -76,7 +76,13 @@ describe('PasswordRules', () => {
 		try {
 			renderWithProviders(<PasswordRules password="" />);
 
-			expect(screen.getByText(fr.AUTH.PASSWORD_RULES)).toBeInTheDocument();
+			// matched as written: by default Testing Library turns the
+			// no-break space before ":" (Quebec French) into a plain one
+			expect(
+				screen.getByText(fr.AUTH.PASSWORD_RULES, {
+					normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
+				})
+			).toBeInTheDocument();
 			expect(ruleLines()[0]).toBe(
 				`Au moins 8 caractères, ${fr.AUTH.PASSWORD_RULE_NOT_MET}`
 			);
