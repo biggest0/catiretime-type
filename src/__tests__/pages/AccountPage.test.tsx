@@ -1,6 +1,6 @@
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeSession, FAKE_USER } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
@@ -28,6 +28,8 @@ beforeEach(() => {
 	// a user the backend said nothing about (no verified flag)
 	session.signIn();
 });
+// put back fetch, which a test replaces
+afterEach(() => vi.restoreAllMocks());
 
 describe('AccountPage', () => {
 	it("shows the signed-in visitor's email, under its label", () => {
@@ -49,6 +51,35 @@ describe('AccountPage', () => {
 		expect(address).toHaveTextContent(FAKE_USER.email);
 		expect(status).toHaveTextContent(en.AUTH.EMAIL_NOT_VERIFIED);
 		expect(resendButton()).toBeInTheDocument();
+	});
+
+	it("stops saying 'not verified' when a resend finds the email already verified (CA)", async () => {
+		// verified on another device since this page loaded
+		session.signIn({ ...FAKE_USER, emailVerified: false });
+		session.refreshUser.mockImplementation(async () =>
+			session.signIn({ ...FAKE_USER, emailVerified: true })
+		);
+		vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+			new Response(
+				JSON.stringify({
+					error: 'Email is already verified',
+					code: 'EMAIL_ALREADY_VERIFIED',
+				}),
+				{ status: 400, headers: { 'Content-Type': 'application/json' } }
+			)
+		);
+		const user = userEvent.setup();
+		renderPage();
+
+		await user.click(resendButton()!);
+
+		// the page now shows the account as it is: verified, nothing to send
+		await vi.waitFor(() => expect(resendButton()).not.toBeInTheDocument());
+		expect(screen.getAllByRole('definition')).toHaveLength(1);
+		expect(
+			screen.queryByText(en.AUTH.EMAIL_NOT_VERIFIED)
+		).not.toBeInTheDocument();
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 	});
 
 	it.each([

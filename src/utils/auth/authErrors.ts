@@ -112,6 +112,20 @@ function fromQueryError(error: unknown): unknown {
 }
 
 /**
+ * The code the server sent with a refusal, from whatever an auth call threw
+ * (what `authApi` throws, or an RTK Query call's `.unwrap()`). For a page
+ * that must act on one answer, not only show its message.
+ *
+ * @param thrown - What was caught.
+ * @returns The code, e.g. `'EMAIL_ALREADY_VERIFIED'`, or `null` when there
+ *   is none: the server couldn't be reached, or its answer had no code.
+ */
+export function authErrorCode(thrown: unknown): string | null {
+	const error = fromQueryError(thrown);
+	return error instanceof ApiError ? error.code : null;
+}
+
+/**
  * What kind of call failed, which decides what a 401 without a known code
  * means (see `authErrorMessage`).
  */

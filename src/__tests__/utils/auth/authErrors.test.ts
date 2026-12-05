@@ -4,7 +4,7 @@ import { ApiError } from '@/api/authApi';
 import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
-import { authErrorMessage } from '@/utils/auth/authErrors';
+import { authErrorCode, authErrorMessage } from '@/utils/auth/authErrors';
 import { PASSWORD_RULES } from '@/utils/auth/passwordRules';
 
 /** `t` fixed to one language, whatever the test before left selected. */
@@ -208,5 +208,35 @@ describe('authErrorMessage', () => {
 				expect(authErrorMessage(t, notJson)).toBe(message);
 			}
 		);
+	});
+});
+
+describe('authErrorCode', () => {
+	it.each([
+		[
+			'an error from an auth call',
+			new ApiError(400, 'Email is already verified', 'EMAIL_ALREADY_VERIFIED'),
+		],
+		[
+			'an error from an RTK Query call',
+			{
+				status: 400,
+				data: {
+					error: 'Email is already verified',
+					code: 'EMAIL_ALREADY_VERIFIED',
+				},
+			},
+		],
+	])("reads the server's code from %s", (_label, thrown) => {
+		expect(authErrorCode(thrown)).toBe('EMAIL_ALREADY_VERIFIED');
+	});
+
+	it.each([
+		['fetch failing', new TypeError('Failed to fetch')],
+		["RTK Query's fetch failing", { status: 'FETCH_ERROR', error: 'x' }],
+		['an answer without a code', new ApiError(400, 'Bad request')],
+		['anything else', undefined],
+	])('gives null for %s', (_label, thrown) => {
+		expect(authErrorCode(thrown)).toBeNull();
 	});
 });

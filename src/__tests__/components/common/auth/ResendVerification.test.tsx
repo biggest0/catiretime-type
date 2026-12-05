@@ -2,9 +2,14 @@ import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { fakeSession, FAKE_USER } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { ResendVerification } from '@/components/common/auth/ResendVerification';
 import en from '@/i18n/en/common.json';
+
+// the session comes from a fake useAuth: `refreshUser` is a spy
+vi.mock('@/hooks/useAuth');
+const session = fakeSession();
 
 const RESEND = '/auth/user/resend-verification';
 
@@ -47,7 +52,11 @@ const passSeconds = (seconds: number) =>
 
 // shouldAdvanceTime: the fake clock also moves with real time, so Testing
 // Library's own waiting (findBy…) still works
-beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }));
+beforeEach(() => {
+	vi.useFakeTimers({ shouldAdvanceTime: true });
+	session.reset();
+	session.signIn({ ...FAKE_USER, emailVerified: false });
+});
 afterEach(() => {
 	vi.useRealTimers();
 	vi.restoreAllMocks();
@@ -179,8 +188,37 @@ describe('ResendVerification', () => {
 			expect(screen.getByRole('status')).toBeEmptyDOMElement();
 			// nothing was sent, so there's nothing to wait for
 			expect(resendButton()).toHaveAccessibleName(en.AUTH.VERIFY_RESEND);
+			// only "already verified" says the page's account is out of date
+			expect(session.refreshUser).toHaveBeenCalledTimes(
+				body.code === 'EMAIL_ALREADY_VERIFIED' ? 1 : 0
+			);
 		}
 	);
+
+	it("asks for the account again on 'already verified', before saying so (CA)", async () => {
+		// verified on another device: the page still has the old account
+		answerWith(400, {
+			error: 'Email is already verified',
+			code: 'EMAIL_ALREADY_VERIFIED',
+		});
+		let refreshed: () => void = () => {};
+		session.refreshUser.mockImplementation(
+			() => new Promise((resolve) => (refreshed = resolve))
+		);
+		const user = setupUser();
+		renderWithProviders(<ResendVerification />);
+
+		await user.click(resendButton());
+
+		// the account page shows this only while the account says "not
+		// verified": with the new one it takes the button away instead
+		await vi.waitFor(() => expect(session.refreshUser).toHaveBeenCalledOnce());
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		await act(async () => refreshed());
+		expect(await screen.findByRole('alert')).toHaveTextContent(
+			en.AUTH.EMAIL_ALREADY_VERIFIED
+		);
+	});
 
 	it("says the server couldn't be reached when fetch fails", async () => {
 		vi.spyOn(globalThis, 'fetch').mockRejectedValue(
