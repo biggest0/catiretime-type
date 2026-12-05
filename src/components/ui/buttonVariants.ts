@@ -13,8 +13,13 @@ const buttonRecipe = cva(
 	// aria-disabled: look is the app's own (not upstream's): a button kept
 	// focusable while it waits or sends is marked aria-disabled, not
 	// disabled, and looks unavailable with no class of its own (owner BO).
-	// Clicks still arrive: its handler ignores them
-	"group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding label-size font-semibold button-tracking whitespace-nowrap label-case transition-all select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+	// Clicks still arrive: its handler ignores them. The look is a grey
+	// fill with body text (a pair tokenContrast.test.ts checks), not half
+	// opacity, which faded the text people read ("Resend in 30s") and the
+	// focus ring with it, to 2.1:1 (BX). Forced colours (Windows contrast
+	// themes) replace the grey with the visitor's button colours, so there
+	// the text takes GrayText, the system's colour for "unavailable"
+	"group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding label-size font-semibold button-tracking whitespace-nowrap label-case transition-all select-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:bg-muted aria-disabled:text-foreground-secondary forced-colors:aria-disabled:text-[color:GrayText] aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
 	{
 		variants: {
 			variant: {

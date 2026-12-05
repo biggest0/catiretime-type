@@ -4,17 +4,27 @@ import en from '../src/i18n/en/common.json' with { type: 'json' };
 import { APP_SETTING } from '../src/constants/keys';
 import { SITE_NAME } from '../src/constants/site';
 import { contrast } from './support/contrast';
-import { stubAnonymousVisitor, stubSignedInVisitor } from './support/stubApi';
+import { findTabKey } from './support/keyboard';
+import {
+	stubAnonymousVisitor,
+	stubForgotPassword,
+	stubSignedInVisitor,
+	TEST_USER,
+} from './support/stubApi';
 
 // The two visual styles' type, in the built app (plan 3.2b). Classic sets
 // labels (buttons, page titles, the section bar) in spaced
 // capitals and underlines the current page or choice; Modern shows labels
 // as written and makes the current one bold (owner). The wordmark is in
-// capitals in both. And the main button's text, as drawn, in each style
-// and theme: readable on its fill at rest and hovered (K16).
+// capitals in both. And buttons as drawn, in each style and theme: the main
+// button's text readable on its fill at rest and hovered (K16), and a
+// button that waits ("Resend in 30s") still readable, ring included (BX).
 
 /** The contrast text needs on what's behind it (WCAG 1.4.3). */
 const MIN_TEXT_CONTRAST = 4.5;
+
+/** The contrast the focus ring needs against the page (WCAG 1.4.11). */
+const MIN_RING_CONTRAST = 3;
 
 type Style = 'classic' | 'modern';
 
@@ -39,13 +49,15 @@ async function useStyle(page: Page, style: Style, themeMode = 'system') {
 }
 
 /**
- * The colours a button is drawn in: its text and its fill, as they show on
- * the page. A translucent fill (a hover tint at 80%) is laid over the
- * page's background first, as the browser paints it, so the ratio is the
- * one a visitor sees.
+ * The colours a button is drawn in: its text, its fill and its focus ring,
+ * as they show on the page. A translucent fill (a hover tint at 80%) is
+ * laid over the page's background first, as the browser paints it, and a
+ * button below full opacity is mixed with the page, text and ring included
+ * (at 50%, half and half), so each ratio is the one a visitor sees.
  *
  * @param button - The button.
- * @returns `text` and `fill`, each as `rgb(r, g, b)`.
+ * @returns `text`, `fill`, `ring` (its outline colour, whether or not one
+ *   is drawn) and `page` (the page's background), each as `rgb(r, g, b)`.
  */
 function drawnColours(button: Locator) {
 	return button.evaluate((node) => {
@@ -67,24 +79,49 @@ function drawnColours(button: Locator) {
 			return { rgb: [red, green, blue], alpha: alpha / 255 };
 		};
 		/**
-		 * One colour painted over another, as `rgb(r, g, b)`.
+		 * Two colours mixed, as a translucent one shows over another.
 		 *
-		 * @param top - The colour on top (may be translucent).
+		 * @param top - The colour on top, as `[r, g, b]`.
+		 * @param under - The colour under it, as `[r, g, b]`.
+		 * @param alpha - How much of `top` shows, 0–1.
+		 * @returns The colour that shows, as `[r, g, b]`.
+		 */
+		const mix = (top: number[], under: number[], alpha: number) =>
+			top.map((value, i) => Math.round(value * alpha + under[i] * (1 - alpha)));
+		/**
+		 * One colour painted over another.
+		 *
+		 * @param top - The colour on top, as CSS (may be translucent).
 		 * @param under - The opaque colour under it, as `[r, g, b]`.
-		 * @returns The colour that shows.
+		 * @returns The colour that shows, as `[r, g, b]`.
 		 */
 		const over = (top: string, under: number[]) => {
 			const { rgb, alpha } = channels(top);
-			const mixed = rgb.map((value, i) =>
-				Math.round(value * alpha + under[i] * (1 - alpha))
-			);
-			return `rgb(${mixed.join(', ')})`;
+			return mix(rgb, under, alpha);
 		};
 
 		const style = getComputedStyle(node);
-		const page = channels(getComputedStyle(document.body).backgroundColor);
-		const fill = over(style.backgroundColor, page.rgb);
-		return { text: over(style.color, channels(fill).rgb), fill };
+		const page = channels(getComputedStyle(document.body).backgroundColor).rgb;
+		const fill = over(style.backgroundColor, page);
+		const text = over(style.color, fill);
+		const ring = over(style.outlineColor, page);
+
+		// the button's opacity times its parents': the whole button, text
+		// and ring included, is mixed with the page by that much
+		let opacity = 1;
+		for (let element: Element | null = node; element;) {
+			opacity *= Number(getComputedStyle(element).opacity);
+			element = element.parentElement;
+		}
+		const shown = (colour: number[]) =>
+			`rgb(${mix(colour, page, opacity).join(', ')})`;
+
+		return {
+			text: shown(text),
+			fill: shown(fill),
+			ring: shown(ring),
+			page: `rgb(${page.join(', ')})`,
+		};
 	});
 }
 
@@ -165,6 +202,52 @@ for (const style of ['classic', 'modern'] as const) {
 						contrast(text, fill),
 						`${state}: ${text} on ${fill}`
 					).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+				}
+			});
+
+			test(`a waiting button's text and focus ring are readable, at rest and hovered (BX, ${themeMode})`, async ({
+				page,
+			}) => {
+				const tabKey = await findTabKey(page);
+				await stubForgotPassword(page);
+				await useStyle(page, style, themeMode);
+				await page.goto('/reset-password');
+				await page.getByLabel(en.AUTH.EMAIL).fill(TEST_USER.email);
+				await page
+					.getByRole('button', { name: en.AUTH.SEND_RESET_LINK })
+					.click();
+				// the sent view: focus on its heading, then the resend button,
+				// waiting 30 seconds ("Resend in 30s") and marked unavailable
+				await expect(
+					page.getByRole('heading', {
+						level: 1,
+						name: en.PAGES.RESET_PASSWORD.SENT_TITLE,
+					})
+				).toBeFocused();
+				const resend = page.getByRole('button', {
+					name: en.AUTH.RESEND_IN.split('{{')[0],
+				});
+				await expect(resend).toHaveAttribute('aria-disabled', 'true');
+				await page.keyboard.press(tabKey);
+				await expect(resend).toBeFocused();
+
+				for (const state of ['at rest', 'hovered']) {
+					if (state === 'hovered') await resend.hover();
+					await expect
+						.poll(() => resend.evaluate((node) => node.getAnimations().length))
+						.toBe(0);
+					const { text, fill, ring, page: behind } = await drawnColours(resend);
+
+					// a visitor reads the countdown: text 4.5:1, like any text
+					expect(
+						contrast(text, fill),
+						`${state}: ${text} on ${fill}`
+					).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+					// and the keyboard's ring 3:1, like every other (focus.spec.ts)
+					expect(
+						contrast(ring, behind),
+						`${state}: ring ${ring} on ${behind}`
+					).toBeGreaterThanOrEqual(MIN_RING_CONTRAST);
 				}
 			});
 		}
