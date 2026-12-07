@@ -1,4 +1,6 @@
 import { SITE_URL } from '@/config/config';
+import { languageFromAddress, localePath } from '@/i18n/languageAddress';
+import { DEFAULT_LANGUAGE, LANGUAGES } from '@/i18n/languages';
 
 /**
  * Normalises a router pathname to the canonical form every Çatire app uses:
@@ -25,4 +27,28 @@ export function canonicalPath(pathname: string): string {
  */
 export function absoluteUrl(pathname: string): string {
 	return `${SITE_URL}${canonicalPath(pathname)}`;
+}
+
+/**
+ * The addresses of a page's versions in every language, for its `hreflang`
+ * links (plan 4.6, CK). Google ignores them unless every version lists all
+ * of them, itself included; `x-default` is the one for a visitor whose
+ * language isn't in the list: the default language's. Read by `PageMeta`
+ * and by the build (`languagePages.ts`).
+ *
+ * @param address - The page's path, e.g. `/fr/`.
+ * @returns `[hreflang, absolute URL]` pairs, e.g. `['fr', 'https://…/fr/']`,
+ *   one per language in `LANGUAGES`, then `x-default`; none for a page with
+ *   one address.
+ */
+export function languageVersions(address: string): [string, string][] {
+	if (!languageFromAddress(address)) return [];
+
+	return [
+		...LANGUAGES.map(({ code }): [string, string] => [
+			code,
+			absoluteUrl(localePath(address, code)),
+		]),
+		['x-default', absoluteUrl(localePath(address, DEFAULT_LANGUAGE))],
+	];
 }

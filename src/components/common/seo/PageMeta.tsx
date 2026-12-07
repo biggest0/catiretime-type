@@ -3,9 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 
 import { SITE_NAME } from '@/constants/site';
-import { languageFromAddress, localePath } from '@/i18n/languageAddress';
-import { DEFAULT_LANGUAGE, LANGUAGES } from '@/i18n/languages';
-import { absoluteUrl } from '@/utils/seo/urlUtils';
+import { LANGUAGES } from '@/i18n/languages';
+import { absoluteUrl, languageVersions } from '@/utils/seo/urlUtils';
 
 interface PageMetaProps {
 	title: string;
@@ -78,29 +77,6 @@ function setLinkTag(rel: string, href: string) {
 		document.head.appendChild(tag);
 	}
 	tag.setAttribute('href', href);
-}
-
-/**
- * The addresses of a page's versions in every language, for its `hreflang`
- * links (plan 4.6, CK). Google ignores them unless every version lists all
- * of them, itself included; `x-default` is the one for a visitor whose
- * language isn't in the list: the default language's.
- *
- * @param address - The page's path, e.g. `/fr/`.
- * @returns `[hreflang, absolute URL]` pairs, e.g. `['fr', 'https://…/fr/']`,
- *   one per language in `LANGUAGES`, then `x-default`; none for a page with
- *   one address.
- */
-function languageVersions(address: string): [string, string][] {
-	if (!languageFromAddress(address)) return [];
-
-	return [
-		...LANGUAGES.map(({ code }): [string, string] => [
-			code,
-			absoluteUrl(localePath(address, code)),
-		]),
-		['x-default', absoluteUrl(localePath(address, DEFAULT_LANGUAGE))],
-	];
 }
 
 /**

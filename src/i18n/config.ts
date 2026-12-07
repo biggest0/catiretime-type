@@ -3,19 +3,9 @@ import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
 
 import { UI_LANGUAGE } from '@/constants/keys';
-import enCommon from '@/i18n/en/common.json';
-import frCommon from '@/i18n/fr/common.json';
 import { languageFromAddress } from '@/i18n/languageAddress';
 import { DEFAULT_LANGUAGE, LANGUAGES } from '@/i18n/languages';
-
-/**
- * Every translation, by language, then namespace. The app has one: `common`.
- * One entry per language in `LANGUAGES`.
- */
-const resources = {
-	en: { common: enCommon },
-	fr: { common: frCommon },
-} as const;
+import { resources } from '@/i18n/resources';
 
 // Keep <html lang> in step with the UI language: screen readers pick their
 // pronunciation from it. Listening before init() also catches the first

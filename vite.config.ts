@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite';
+import { defineConfig, runnerImport, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
@@ -23,16 +23,68 @@ export const vendorChunks: Record<string, string[]> = {
 	baseui: ['@base-ui/react'],
 };
 
+// package.json is the single source of truth for the app version and public
+// origin; both are injected at build time and read back in
+// src/config/config.ts.
+const define = {
+	__APP_VERSION__: JSON.stringify(pkg.version),
+	__SITE_URL__: JSON.stringify(pkg.homepage.replace(/\/$/, '')),
+};
+
+// `@/` is `src/`, for the app, the tests and the language pages below
+const alias = { '@': fileURLToPath(new URL('./src', import.meta.url)) };
+
+/**
+ * Writes the HTML of every page with an address per language, in every
+ * language: `dist/index.html` and `dist/fr/index.html`, each with its own
+ * `lang`, title, description, canonical address, `og:` tags and `hreflang`
+ * links (plan 4.6, CK). The host then answers `/fr/` with the French page
+ * before any JavaScript runs, which is what search engines index; without
+ * it, `/fr/` would be the not-found copy of the English page.
+ *
+ * The pages come from `src/utils/seo/languagePages.ts`, the app's own code,
+ * so they follow its languages, addresses and texts. This config can't
+ * import it (Node doesn't know the `@/` alias the app's files use), so
+ * Vite's module runner loads it with the alias (`runnerImport`, about 40 ms).
+ * Runs once Vite has written index.html (`enforce: 'post'`), in builds only.
+ *
+ * @returns The plugin.
+ */
+function languagePages(): Plugin {
+	return {
+		name: 'catire:language-pages',
+		apply: 'build',
+		enforce: 'post',
+		async generateBundle(_options, bundle) {
+			const index = bundle['index.html'];
+			if (index?.type !== 'asset' || typeof index.source !== 'string') {
+				this.error('index.html is missing from the build');
+			}
+
+			const { module } = await runnerImport<{
+				languagePages: (
+					template: string
+				) => { fileName: string; html: string }[];
+			}>('/src/utils/seo/languagePages.ts', {
+				configFile: false,
+				logLevel: 'error',
+				define,
+				resolve: { alias },
+			});
+
+			for (const { fileName, html } of module.languagePages(index.source)) {
+				// the default language's home page is index.html itself
+				if (fileName === index.fileName) index.source = html;
+				else this.emitFile({ type: 'asset', fileName, source: html });
+			}
+		},
+	};
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-	// package.json is the single source of truth for the app version and
-	// public origin; both are injected at build time and read back in
-	// src/config/config.ts.
-	define: {
-		__APP_VERSION__: JSON.stringify(pkg.version),
-		__SITE_URL__: JSON.stringify(pkg.homepage.replace(/\/$/, '')),
-	},
-	plugins: [react(), tailwindcss()],
+	define,
+	plugins: [react(), tailwindcss(), languagePages()],
 	server: {
 		host: 'localhost',
 		port: 5173,
@@ -47,11 +99,7 @@ export default defineConfig({
 		port: 4174,
 		strictPort: true,
 	},
-	resolve: {
-		alias: {
-			'@': fileURLToPath(new URL('./src', import.meta.url)),
-		},
-	},
+	resolve: { alias },
 	base: '/',
 	build: {
 		// Font files always stay files. By default Vite embeds any file under

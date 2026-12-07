@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 
+import { SITE_NAME } from '../src/constants/site';
+import en from '../src/i18n/en/common.json' with { type: 'json' };
+import fr from '../src/i18n/fr/common.json' with { type: 'json' };
 import { stubAnonymousVisitor } from './support/stubApi';
 
 // Checks on the files the build ships, read from the running preview.
@@ -22,4 +25,48 @@ test('the stylesheet embeds no font files', async ({ page }) => {
 
 	expect(stylesheet).toContain('@font-face');
 	expect(stylesheet).not.toContain('data:font');
+});
+
+// What a search engine gets before any JavaScript runs: the build writes one
+// HTML file per page with an address per language (plan 4.6, CK), and the
+// server answers each address with its own (`/fr/` → dist/fr/index.html).
+test.describe('without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+
+	for (const [path, lang, texts] of [
+		['/', 'en', en],
+		['/fr/', 'fr', fr],
+	] as const) {
+		test(`${path} is served in its language, linked to the other versions`, async ({
+			page,
+		}) => {
+			const response = await page.goto(path);
+
+			expect(response?.status()).toBe(200);
+			await expect(page.locator('html')).toHaveAttribute('lang', lang);
+			await expect(page).toHaveTitle(`${texts.SEO.HOME.TITLE} | ${SITE_NAME}`);
+			await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+				'content',
+				texts.SEO.HOME.DESCRIPTION
+			);
+			const canonical = await page
+				.locator('link[rel="canonical"]')
+				.getAttribute('href');
+			expect(new URL(canonical!).pathname).toBe(path);
+			// every version, this one included, and the default
+			const versions = await page
+				.locator('link[rel="alternate"][hreflang]')
+				.evaluateAll((links) =>
+					links.map((link) => [
+						link.getAttribute('hreflang'),
+						new URL(link.getAttribute('href')!).pathname,
+					])
+				);
+			expect(versions).toEqual([
+				['en', '/'],
+				['fr', '/fr/'],
+				['x-default', '/'],
+			]);
+		});
+	}
 });
