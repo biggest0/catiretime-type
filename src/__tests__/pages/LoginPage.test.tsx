@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeSession } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { ApiError } from '@/api/authApi';
+import googleG from '@/assets/google-g.svg';
 import { PAGE_ROUTES } from '@/constants/routes';
 import en from '@/i18n/en/common.json';
 import LoginPage from '@/pages/LoginPage';
@@ -269,6 +270,21 @@ describe('LoginPage', () => {
 
 		expect(google.start).toHaveBeenCalledOnce();
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+	});
+
+	// Google's branding guidelines: their own G (CG, plan 4.5). Its size is
+	// CSS, sized from the text: measured in the browser, not here
+	it("draws Google's own G in its button, unnamed", () => {
+		renderLogin();
+
+		// the name is the text alone: a logo with a name would read "Google
+		// Sign in with Google"
+		const button = screen.getByRole('button', {
+			name: en.AUTH.SIGN_IN_GOOGLE,
+		});
+		const logo = button.querySelector('img');
+		expect(logo).toHaveAttribute('src', googleG);
+		expect(logo).toHaveAttribute('alt', '');
 	});
 
 	it('gives Google sign-in the page to come back to', async () => {

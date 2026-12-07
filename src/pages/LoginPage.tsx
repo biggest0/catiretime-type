@@ -1,8 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FcGoogle } from 'react-icons/fc';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 
+import googleG from '@/assets/google-g.svg';
 import { FormError } from '@/components/common/form/FormError';
 import { TextField } from '@/components/common/form/TextField';
 import { SectionHeader } from '@/components/common/layout/SectionHeader';
@@ -191,8 +191,13 @@ export default function LoginPage() {
 							onClick={handleGoogleLogin}
 							className={cn(buttonVariants({ variant: 'outline' }), 'w-full')}
 						>
-							{/* decorative: the button's text names it */}
-							<FcGoogle aria-hidden className="mr-2 size-4" />
+							{/* Google's own G, 10 px before the text, as Google's
+							    branding guidelines draw it (plan 4.5, CG; 4 px here plus
+							    the button's 6 px gap). Sized from the text, an 18 px G
+							    beside 14 px text (owner: Google's 20 px looked too big):
+							    18 px in Modern, about 15.4 px beside Classic's 12 px
+							    capitals. Decorative: the text names it */}
+							<img src={googleG} alt="" className="mr-1 size-[calc(18em/14)]" />
 							{t('AUTH.SIGN_IN_GOOGLE')}
 						</button>
 					</>
