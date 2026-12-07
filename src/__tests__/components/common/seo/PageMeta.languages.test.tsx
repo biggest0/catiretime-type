@@ -15,6 +15,8 @@ vi.mock('@/i18n/languages', () => ({
 		{ code: 'fr', name: 'Français', ogLocale: 'fr_CA' },
 		{ code: 'de', name: 'Deutsch', ogLocale: 'de_DE' },
 	],
+	// the first in the list, as in the real module
+	DEFAULT_LANGUAGE: 'en',
 }));
 
 const shippedHead = new DOMParser().parseFromString(indexHtml, 'text/html').head

@@ -1,3 +1,5 @@
+import type { Language } from '@/i18n/types';
+
 /**
  * The languages the UI supports, in the order the language menus list them.
  * Each name is written in its own language, so it reads the same whatever
@@ -15,3 +17,10 @@ export const LANGUAGES = [
 	{ code: 'en', name: 'English', ogLocale: 'en_CA' },
 	{ code: 'fr', name: 'Français', ogLocale: 'fr_CA' },
 ] as const;
+
+/**
+ * The first language in the list: the one shown when nothing else decides,
+ * and the one whose pages have no language folder in their address (`/`,
+ * where every other language's is `/fr/`; see `languageAddress.ts`).
+ */
+export const DEFAULT_LANGUAGE: Language = LANGUAGES[0].code;

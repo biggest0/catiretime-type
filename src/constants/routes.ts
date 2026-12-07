@@ -12,7 +12,10 @@
  *   parameters in, so the pattern and its links can't disagree.
  *
  * Adding a route means adding it here first, then wiring it in `App.tsx`. If
- * search engines shouldn't index it, add it to `public/robots.txt` as well.
+ * search engines shouldn't index it, its page passes `noindex` to `PageMeta`;
+ * never `public/robots.txt`, which would stop crawlers reading that tag
+ * (plan 4.6, CJ). If it should be found in every language, add it to
+ * `LOCALIZED_PAGES` as well.
  */
 
 /** Paths with no parameters. Usable as-is in `<Route path>` and `<Link to>`. */
@@ -30,6 +33,15 @@ export const PAGE_ROUTES = {
 	// path shows the not-found page.
 	PRIVACY: '/privacy',
 } as const;
+
+/**
+ * The pages with an address in every language: the default language's is
+ * the page's own path (`/`), every other language's puts its code in front
+ * (`/fr/`). These are the pages meant for search: Google finds a language
+ * only by its own address (plan 4.6, CK). Every other page has one address
+ * and shows the visitor's language. `src/i18n/languageAddress.ts` reads it.
+ */
+export const LOCALIZED_PAGES = [PAGE_ROUTES.HOME] as const;
 
 /** Paths with parameters, for `<Route path>` only. */
 export const ROUTE_PATTERNS = {

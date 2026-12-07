@@ -5,7 +5,7 @@ import { initReactI18next } from 'react-i18next';
 import { UI_LANGUAGE } from '@/constants/keys';
 import enCommon from '@/i18n/en/common.json';
 import frCommon from '@/i18n/fr/common.json';
-import { LANGUAGES } from '@/i18n/languages';
+import { DEFAULT_LANGUAGE, LANGUAGES } from '@/i18n/languages';
 
 /**
  * Every translation, by language, then namespace. The app has one: `common`.
@@ -48,8 +48,8 @@ i18n
 		resources,
 		supportedLngs: LANGUAGES.map(({ code }) => code),
 		// a key missing in French, or a language the app doesn't support,
-		// shows the English text
-		fallbackLng: 'en',
+		// shows the default language's text (English)
+		fallbackLng: DEFAULT_LANGUAGE,
 		defaultNS: 'common',
 		ns: ['common'],
 		// React already escapes the text it renders; escaping here as well would
