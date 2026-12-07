@@ -2,6 +2,7 @@
   "COMMON": {
     "LOADING": "Chargement...",
     "LANGUAGE": "Langue",
+    "ALSO_IN_LANGUAGE": "Aussi en français",
     "CLOSE": "Fermer",
     "PAGE_ERROR": "Cette page ne s'est pas chargée.",
     "RELOAD": "Recharger"

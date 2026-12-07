@@ -6,11 +6,13 @@ import { LoadingOverlay } from '@/components/common/feedback/LoadingOverlay';
 import { RouteErrorBoundary } from '@/components/common/feedback/RouteErrorBoundary';
 import { Footer } from '@/components/layout/footer/Footer';
 import { Header } from '@/components/layout/header/Header';
+import { LanguageSuggestion } from '@/components/layout/navigation/LanguageSuggestion';
 import { RouteFocus } from '@/components/layout/navigation/RouteFocus';
 import { ScrollToTop } from '@/components/layout/navigation/ScrollToTop';
 import { SkipLink } from '@/components/layout/navigation/SkipLink';
 import { PAGE_ROUTES, ROUTE_PATTERNS } from '@/constants/routes';
 import { useAddressLanguage } from '@/hooks/useAddressLanguage';
+import { VISITOR_LANGUAGE } from '@/i18n/config';
 import { localePath } from '@/i18n/languageAddress';
 import { LANGUAGES } from '@/i18n/languages';
 import HomePage from '@/pages/HomePage';
@@ -77,6 +79,9 @@ function AppLayout() {
 				    page's heading */}
 				<ScrollToTop />
 				<RouteFocus />
+				{/* "Aussi en français": the page in the visitor's own language,
+				    when its address has another (plan 4.6, CK) */}
+				<LanguageSuggestion visitorLanguage={VISITOR_LANGUAGE} />
 				{/* Outside Suspense, so it also catches a page file that fails to
 				    load: a tab left open across a deploy asks for files that are
 				    gone. */}

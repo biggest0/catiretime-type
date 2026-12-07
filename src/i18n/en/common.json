@@ -2,6 +2,7 @@
   "COMMON": {
     "LOADING": "Loading...",
     "LANGUAGE": "Language",
+    "ALSO_IN_LANGUAGE": "Also in English",
     "CLOSE": "Close",
     "PAGE_ERROR": "This page didn't load.",
     "RELOAD": "Reload"

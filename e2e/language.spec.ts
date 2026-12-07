@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { APP_SETTING, UI_LANGUAGE } from '../src/constants/keys';
 import { SITE_NAME } from '../src/constants/site';
+import en from '../src/i18n/en/common.json' with { type: 'json' };
 import fr from '../src/i18n/fr/common.json' with { type: 'json' };
 import {
 	stubAnonymousVisitor,
@@ -75,6 +76,56 @@ test.describe('with a French (Canada) browser', () => {
 		// never sent to the French address by the browser's language
 		expect(new URL(page.url()).pathname).toBe('/');
 	});
+});
+
+// A visitor whose language isn't the page's is offered theirs in one line,
+// never redirected (owner, plan 4.6 CK (a)). Their language is the one saved
+// last, else the browser's: a page they stay on becomes theirs.
+test.describe('the line offering the visitor their language', () => {
+	test.use({ locale: 'fr-CA' });
+
+	test('a French browser on the English home page is offered the French one, once', async ({
+		page,
+	}) => {
+		await page.goto('/');
+		const offer = page.getByRole('link', { name: fr.COMMON.ALSO_IN_LANGUAGE });
+		await expect(offer).toBeVisible();
+		await expect(offer).toHaveAttribute('href', '/fr/');
+
+		// they stayed in English: it's theirs now, and the next visit has no line
+		await page.goto('/');
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		await expect(offer).toHaveCount(0);
+	});
+
+	test('following it opens the French home page, and / offers it again later', async ({
+		page,
+	}) => {
+		await page.goto('/');
+
+		await page.getByRole('link', { name: fr.COMMON.ALSO_IN_LANGUAGE }).click();
+
+		await expectFrenchHomePage(page);
+		expect(new URL(page.url()).pathname).toBe('/fr/');
+		await expect(
+			page.getByRole('link', { name: fr.COMMON.ALSO_IN_LANGUAGE })
+		).toHaveCount(0);
+
+		await page.goto('/');
+		await expect(
+			page.getByRole('link', { name: fr.COMMON.ALSO_IN_LANGUAGE })
+		).toBeVisible();
+	});
+});
+
+test('an English browser on the French home page is offered the English one', async ({
+	page,
+}) => {
+	await page.goto('/fr/');
+
+	await expect(
+		page.getByRole('link', { name: en.COMMON.ALSO_IN_LANGUAGE })
+	).toHaveAttribute('href', '/');
 });
 
 test.describe('with a browser language the app does not support', () => {

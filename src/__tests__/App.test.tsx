@@ -52,13 +52,20 @@ afterEach(async () => {
 
 /**
  * The language of every link on the page that leads to a page with an
- * address per language (plan 4.6, CK).
+ * address per language (plan 4.6, CK). A link marked as being in another
+ * language than the page's (the line offering the visitor's own) is left
+ * out: going to another language is its job.
  *
  * @returns One language per such link, in page order. Example: `['fr',
  *   'fr', 'fr']` for the wordmark, the house icon and the section bar.
  */
 function languagesOfLinks() {
+	const pageLanguage = document.documentElement.lang;
 	return [...document.querySelectorAll('a[href^="/"]')]
+		.filter((link) => {
+			const language = link.closest('[lang]')?.getAttribute('lang');
+			return language === pageLanguage;
+		})
 		.map((link) => link.getAttribute('href') ?? '')
 		.map((href) =>
 			languageFromAddress(new URL(href, window.location.origin).pathname)

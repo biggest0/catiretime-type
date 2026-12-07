@@ -6,6 +6,33 @@ import { UI_LANGUAGE } from '@/constants/keys';
 import { languageFromAddress } from '@/i18n/languageAddress';
 import { DEFAULT_LANGUAGE, LANGUAGES } from '@/i18n/languages';
 import { resources } from '@/i18n/resources';
+import type { Language } from '@/i18n/types';
+import { visitorLanguage } from '@/i18n/visitorLanguage';
+
+/**
+ * The visitor's own language as they arrived: the one they read in last,
+ * else the browser's. Read here, before `init()` saves the address's
+ * language over the saved one (on `/`, English). The line offering visitors
+ * their language compares it with the page's (`LanguageSuggestion`; plan
+ * 4.6, CK).
+ */
+export const VISITOR_LANGUAGE: Language = visitorLanguage(
+	readSavedLanguage(),
+	navigator.languages
+);
+
+/**
+ * The language saved last, without throwing when storage is blocked.
+ *
+ * @returns The saved value, or `null`.
+ */
+function readSavedLanguage(): string | null {
+	try {
+		return localStorage.getItem(UI_LANGUAGE);
+	} catch {
+		return null;
+	}
+}
 
 // Keep <html lang> in step with the UI language: screen readers pick their
 // pronunciation from it. Listening before init() also catches the first
