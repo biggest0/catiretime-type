@@ -1,8 +1,5 @@
 User-agent: *
 Allow: /
-# Account and sign-in pages hold nothing to index.
-Disallow: /account
-Disallow: /login
-Disallow: /register
-Disallow: /reset-password
-Disallow: /auth/
+# No Disallow lines. Pages that must stay out of search results (account,
+# sign-in) say so themselves with a noindex tag, which a crawler only reads if
+# it may fetch the page. A blocked page's address can still be listed.
