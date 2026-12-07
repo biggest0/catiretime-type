@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigationType } from 'react-router-dom';
 
 import { DesktopNavigation } from '@/components/layout/navBar/DesktopNavigation';
 import { MobileMenu } from '@/components/layout/navBar/MobileMenu';
 import { MobileNavigation } from '@/components/layout/navBar/MobileNavigation';
+import { isLanguageSwitch } from '@/hooks/useLanguageSwitch';
 
 /** Tailwind's `md` breakpoint (48rem, 768px), where the mobile row hides. */
 const MD_UP = '(min-width: 48rem)';
@@ -18,18 +19,21 @@ const MD_UP = '(min-width: 48rem)';
  */
 export function NavBar() {
 	const location = useLocation();
+	const navigationType = useNavigationType();
 	const [menuOpen, setMenuOpen] = useState(false);
 	// the menu gives focus back to its button when it closes
 	const menuButtonRef = useRef<HTMLButtonElement>(null);
 
 	// Any navigation closes the menu: a link in it (even to the current page,
-	// which still gets a new location key), Back or Forward. Adjusted while
-	// rendering, as React's docs recommend over an effect ("You Might Not
-	// Need an Effect": adjusting state when a prop changes).
+	// which still gets a new location key), Back or Forward. Not the language
+	// row's switch: the same page at another language's address, so the menu
+	// stays, now in that language (plan 4.6, CK). Adjusted while rendering,
+	// as React's docs recommend over an effect ("You Might Not Need an
+	// Effect": adjusting state when a prop changes).
 	const [menuLocationKey, setMenuLocationKey] = useState(location.key);
 	if (location.key !== menuLocationKey) {
 		setMenuLocationKey(location.key);
-		setMenuOpen(false);
+		if (!isLanguageSwitch(location.state, navigationType)) setMenuOpen(false);
 	}
 
 	// The menu is for small screens. If the window grows to md with it open

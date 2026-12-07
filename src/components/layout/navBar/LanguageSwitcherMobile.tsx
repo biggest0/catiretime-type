@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useLanguageSwitch } from '@/hooks/useLanguageSwitch';
 import { LANGUAGES } from '@/i18n/languages';
 import type { Language } from '@/i18n/types';
 import { cn } from '@/lib/utils';
@@ -9,18 +10,21 @@ import { cn } from '@/lib/utils';
  * The mobile menu's language row: "Language" unfolds the languages beside
  * it, each named in its own language; the current one is underlined and
  * pressed (`aria-pressed`). Choosing one switches the UI language, which
- * i18next saves, and folds the list away. An inline disclosure rather than
+ * i18next saves (`useLanguageSwitch`: on a page with an address per
+ * language, it moves to that language's address too), and folds the list
+ * away. An inline disclosure rather than
  * a popup menu, so it stays in the menu's flow.
  *
  * @returns The language row.
  */
 export function LanguageSwitcherMobile() {
 	const { i18n, t } = useTranslation();
+	const switchLanguage = useLanguageSwitch();
 	const [isExpanded, setIsExpanded] = useState(false);
 
 	/** @param code - The language to switch to. */
 	const changeLanguage = (code: Language) => {
-		i18n.changeLanguage(code);
+		switchLanguage(code);
 		setIsExpanded(false);
 	};
 

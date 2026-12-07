@@ -1,15 +1,24 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { UI_LANGUAGE } from '@/constants/keys';
+import { PAGE_ROUTES } from '@/constants/routes';
 import i18n from '@/i18n/config';
+import { localePath } from '@/i18n/languageAddress';
 import { LANGUAGES } from '@/i18n/languages';
 
 describe('i18n config', () => {
+	beforeEach(() => {
+		// most rules here are a page with one address's, where the visitor's
+		// language shows; the home page's address decides its own (plan 4.6, CK)
+		window.history.replaceState({}, '', PAGE_ROUTES.LOGIN);
+	});
+
 	afterEach(async () => {
 		vi.restoreAllMocks();
 		await i18n.changeLanguage('en');
 		// after the language reset, which saves 'en' again
 		localStorage.clear();
+		window.history.replaceState({}, '', PAGE_ROUTES.HOME);
 	});
 
 	it('starts in English for an English browser with nothing saved', () => {
@@ -69,6 +78,31 @@ describe('i18n config', () => {
 			expect(i18n.resolvedLanguage).toBe('en');
 		}
 	);
+
+	it('takes the language from the address first, on a page with one per language', async () => {
+		window.history.replaceState({}, '', localePath(PAGE_ROUTES.HOME, 'fr'));
+		await i18n.changeLanguage();
+		expect(i18n.resolvedLanguage).toBe('fr');
+
+		// the default language's address, with French saved and a French browser
+		window.history.replaceState({}, '', PAGE_ROUTES.HOME);
+		localStorage.setItem(UI_LANGUAGE, 'fr');
+		vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-CA']);
+		await i18n.changeLanguage();
+		expect(i18n.resolvedLanguage).toBe('en');
+	});
+
+	it("keeps the address's language when another tab picks one", async () => {
+		window.history.replaceState({}, '', PAGE_ROUTES.HOME);
+
+		window.dispatchEvent(
+			new StorageEvent('storage', { key: UI_LANGUAGE, newValue: 'fr' })
+		);
+
+		// give a wrong language change the time to happen
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(i18n.resolvedLanguage).toBe('en');
+	});
 
 	it('falls back to English for a language the app does not support', async () => {
 		await i18n.changeLanguage('de');

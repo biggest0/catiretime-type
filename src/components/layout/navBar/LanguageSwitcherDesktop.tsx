@@ -8,18 +8,22 @@ import {
 	DropdownMenuRadioItem,
 	DropdownMenuTrigger,
 } from '@/components/ui/DropdownMenu';
+import { useLanguageSwitch } from '@/hooks/useLanguageSwitch';
 import { LANGUAGES } from '@/i18n/languages';
 
 /**
  * The language menu in the desktop header: the translate icon opens a list of
  * the languages in `LANGUAGES`, each named in its own language. The current
  * one is ticked, and screen readers hear it as "checked" (radio items).
- * Choosing one switches the UI language; i18next saves it for the next visit.
+ * Choosing one switches the UI language (`useLanguageSwitch`: on a page with
+ * an address per language, it moves to that language's address too);
+ * i18next saves it for the next visit.
  *
  * @returns The language menu.
  */
 export function LanguageSwitcherDesktop() {
 	const { i18n, t } = useTranslation();
+	const switchLanguage = useLanguageSwitch();
 
 	return (
 		<DropdownMenu>
@@ -32,7 +36,11 @@ export function LanguageSwitcherDesktop() {
 			<DropdownMenuContent align="end">
 				<DropdownMenuRadioGroup
 					value={i18n.resolvedLanguage}
-					onValueChange={(code: string) => i18n.changeLanguage(code)}
+					onValueChange={(value: string) => {
+						// the items' values are the list's codes
+						const language = LANGUAGES.find(({ code }) => code === value);
+						if (language) switchLanguage(language.code);
+					}}
 				>
 					{/* closeOnClick: radio items stay open by default */}
 					{LANGUAGES.map(({ code, name }) => (

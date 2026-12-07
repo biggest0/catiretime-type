@@ -5,9 +5,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { NavBar } from '@/components/layout/navBar/NavBar';
 import { APP_VERSION } from '@/config/config';
+import i18n from '@/i18n/config';
+import fr from '@/i18n/fr/common.json';
 
-afterEach(() => {
+afterEach(async () => {
 	vi.restoreAllMocks();
+	await i18n.changeLanguage('en');
+	// after the language reset, which saves 'en' again
+	localStorage.clear();
 });
 
 /** The media query `NavBar` listens to: Tailwind's `md` breakpoint. */
@@ -99,6 +104,24 @@ describe('NavBar mobile menu', () => {
 		await waitFor(() =>
 			expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 		);
+	});
+
+	it('stays open when a language is picked in it, now in that language', async () => {
+		mockNarrowScreen();
+		const menu = await openMenu();
+
+		// on the home page, this also moves to its French address (plan 4.6,
+		// CK): the same page, so the menu stays
+		await userEvent.click(
+			within(menu).getByRole('button', { name: 'Language' })
+		);
+		await userEvent.click(
+			within(menu).getByRole('button', { name: 'Français' })
+		);
+
+		expect(
+			screen.getByRole('dialog', { name: fr.NAVIGATION.MENU_LABEL })
+		).toBeInTheDocument();
 	});
 
 	it('closes from its close button and gives focus back to the menu button', async () => {

@@ -6,7 +6,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderApp } from '@/__tests__/helpers/renderApp';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { RouteFocus } from '@/components/layout/navigation/RouteFocus';
+import { PAGE_ROUTES } from '@/constants/routes';
+import { useLanguageSwitch } from '@/hooks/useLanguageSwitch';
+import i18n from '@/i18n/config';
+import { localePath } from '@/i18n/languageAddress';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
+
+/** The language menu's switch to French, as a plain button. */
+function SwitchToFrench() {
+	const switchLanguage = useLanguageSwitch();
+	return (
+		<button type="button" onClick={() => switchLanguage('fr')}>
+			Français
+		</button>
+	);
+}
 
 /**
  * Renders a small app shaped like the real one: a link outside the content
@@ -17,10 +31,15 @@ function renderPages() {
 		<>
 			<Link to="/account">To the account page</Link>
 			<Link to="/loading">To a page still loading</Link>
+			<SwitchToFrench />
 			<main id={MAIN_CONTENT_ID}>
 				<RouteFocus />
 				<Routes>
 					<Route path="/" element={<h1>Home</h1>} />
+					<Route
+						path={localePath(PAGE_ROUTES.HOME, 'fr')}
+						element={<h1>Accueil</h1>}
+					/>
 					<Route path="/account" element={<h1>Account</h1>} />
 					{/* a page that has no heading on screen yet */}
 					<Route path="/loading" element={<p>Loading…</p>} />
@@ -31,6 +50,12 @@ function renderPages() {
 }
 
 describe('RouteFocus', () => {
+	afterEach(async () => {
+		await i18n.changeLanguage('en');
+		// after the language reset, which saves 'en' again
+		localStorage.clear();
+	});
+
 	it('leaves focus alone on the first load', () => {
 		renderPages();
 
@@ -45,6 +70,18 @@ describe('RouteFocus', () => {
 		);
 
 		expect(screen.getByRole('heading', { name: 'Account' })).toHaveFocus();
+	});
+
+	it("leaves focus on the language menu when it moves the page to another language's address", async () => {
+		renderPages();
+		const button = screen.getByRole('button', { name: 'Français' });
+		button.focus();
+
+		await userEvent.click(button);
+
+		// the same page in French: the visitor stays where they were
+		expect(screen.getByRole('heading', { name: 'Accueil' })).not.toHaveFocus();
+		expect(button).toHaveFocus();
 	});
 
 	it('moves focus to the content area when the new page has no heading yet', async () => {

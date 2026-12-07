@@ -4,7 +4,11 @@ import type { ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderApp } from '@/__tests__/helpers/renderApp';
+import { PAGE_ROUTES } from '@/constants/routes';
+import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
+import { localePath } from '@/i18n/languageAddress';
+import { LANGUAGES } from '@/i18n/languages';
 
 // Lets one test make the home page crash, as a bug would. The flag is
 // created with vi.hoisted because vi.mock runs before the file's other code.
@@ -36,11 +40,14 @@ beforeEach(() => {
 	vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 });
 
-afterEach(() => {
+afterEach(async () => {
 	homePage.crashes = false;
 	footer.crashes = false;
 	window.history.pushState({}, '', '/');
 	vi.restoreAllMocks();
+	await i18n.changeLanguage('en');
+	// after the language reset, which saves 'en' again
+	localStorage.clear();
 });
 
 describe('App', () => {
@@ -53,6 +60,53 @@ describe('App', () => {
 		expect(screen.getByRole('banner')).toBeInTheDocument();
 		expect(screen.getByRole('main')).toBeInTheDocument();
 		expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+	});
+
+	it.each(LANGUAGES.map(({ code }) => code))(
+		'shows the home page in %s at its own address',
+		(code) => {
+			renderApp(localePath(PAGE_ROUTES.HOME, code));
+
+			expect(document.documentElement.lang).toBe(code);
+			expect(
+				screen.getByRole('heading', {
+					level: 1,
+					name: i18n.getFixedT(code)('SEO.HOME.TITLE'),
+				})
+			).toBeInTheDocument();
+		}
+	);
+
+	it.each([
+		['the default language as a folder', '/en/'],
+		['a language folder in capitals', '/FR/'],
+		['a page with one address, in a folder', '/fr/login'],
+	])('shows the not-found page for %s', async (_label, path) => {
+		renderApp(path);
+
+		expect(
+			await screen.findByRole('heading', {
+				level: 1,
+				name: en.PAGES.NOT_FOUND.TITLE,
+			})
+		).toBeInTheDocument();
+	});
+
+	it("translates the home page in place from the header's language menu", async () => {
+		renderApp('/');
+
+		await userEvent.click(screen.getByRole('button', { name: 'Language' }));
+		await userEvent.click(
+			await screen.findByRole('menuitemradio', { name: /Français/ })
+		);
+
+		// the French address, the French page, and focus not moved to it
+		expect(window.location.pathname).toBe(localePath(PAGE_ROUTES.HOME, 'fr'));
+		const heading = screen.getByRole('heading', {
+			level: 1,
+			name: i18n.getFixedT('fr')('SEO.HOME.TITLE'),
+		});
+		expect(heading).not.toHaveFocus();
 	});
 
 	it('loads a page on demand', async () => {

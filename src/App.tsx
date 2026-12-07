@@ -10,6 +10,9 @@ import { RouteFocus } from '@/components/layout/navigation/RouteFocus';
 import { ScrollToTop } from '@/components/layout/navigation/ScrollToTop';
 import { SkipLink } from '@/components/layout/navigation/SkipLink';
 import { PAGE_ROUTES, ROUTE_PATTERNS } from '@/constants/routes';
+import { useAddressLanguage } from '@/hooks/useAddressLanguage';
+import { localePath } from '@/i18n/languageAddress';
+import { LANGUAGES } from '@/i18n/languages';
 import HomePage from '@/pages/HomePage';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
 
@@ -58,6 +61,9 @@ export default function App() {
 function AppLayout() {
 	// a new key on every navigation, which clears both error boundaries
 	const location = useLocation();
+	// Back, Forward or a link to another language's address translates the
+	// page (plan 4.6, CK)
+	useAddressLanguage();
 
 	return (
 		<RouteErrorBoundary resetKey={location.key}>
@@ -77,7 +83,18 @@ function AppLayout() {
 				<RouteErrorBoundary resetKey={location.key}>
 					<Suspense fallback={<LoadingOverlay loading />}>
 						<Routes>
-							<Route path={PAGE_ROUTES.HOME} element={<HomePage />} />
+							{/* The home page in every language: `/` in English, `/fr/`
+							    in French (plan 4.6, CK). caseSensitive: `/FR/` is
+							    not found, like any other address that isn't one of
+							    them */}
+							{LANGUAGES.map(({ code }) => (
+								<Route
+									key={code}
+									path={localePath(PAGE_ROUTES.HOME, code)}
+									caseSensitive
+									element={<HomePage />}
+								/>
+							))}
 							{/* signed-in visitors only */}
 							<Route
 								path={PAGE_ROUTES.ACCOUNT}

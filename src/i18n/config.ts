@@ -5,6 +5,7 @@ import { initReactI18next } from 'react-i18next';
 import { UI_LANGUAGE } from '@/constants/keys';
 import enCommon from '@/i18n/en/common.json';
 import frCommon from '@/i18n/fr/common.json';
+import { languageFromAddress } from '@/i18n/languageAddress';
 import { DEFAULT_LANGUAGE, LANGUAGES } from '@/i18n/languages';
 
 /**
@@ -26,14 +27,26 @@ i18n.on('languageChanged', (language) => {
 // Follow the language picked in another tab, as the theme does. The browser
 // sends `storage` to every other tab of the site when one saves a value.
 // Only a language from the list counts: anything else (the key removed, a
-// value the app never wrote) leaves this tab as it is.
+// value the app never wrote) leaves this tab as it is. A page whose address
+// has a language keeps it: `/` stays English (plan 4.6, CK).
 window.addEventListener('storage', (event) => {
 	if (event.key !== UI_LANGUAGE) return;
+	if (languageFromAddress(window.location.pathname)) return;
 
 	const language = LANGUAGES.find(({ code }) => code === event.newValue);
 	if (language && language.code !== i18n.resolvedLanguage) {
 		void i18n.changeLanguage(language.code);
 	}
+});
+
+// On a page with an address per language, the address decides: `/fr/` is
+// French and `/` English, whatever was saved or the browser asks for (plan
+// 4.6, CK). i18next's own `path` detector can't say so: it reads a folder,
+// and the default language has none.
+const languageDetector = new LanguageDetector();
+languageDetector.addDetector({
+	name: 'address',
+	lookup: () => languageFromAddress(window.location.pathname) ?? undefined,
 });
 
 /**
@@ -42,7 +55,7 @@ window.addEventListener('storage', (event) => {
  * react-i18next's `useTranslation()`, not through this object.
  */
 i18n
-	.use(LanguageDetector)
+	.use(languageDetector)
 	.use(initReactI18next)
 	.init({
 		resources,
@@ -56,10 +69,13 @@ i18n
 		// show entities such as &amp; on screen
 		interpolation: { escapeValue: false },
 		detection: {
-			// a language the visitor picked earlier wins over the browser's
-			order: ['localStorage', 'navigator'],
+			// the address's language first, where it has one; then the language
+			// the visitor read in last, then the browser's
+			order: ['address', 'localStorage', 'navigator'],
 			lookupLocalStorage: UI_LANGUAGE,
-			// remember the language each time it changes
+			// remember the language each time it changes, the address's too: the
+			// language a visitor last read in is theirs on the pages with one
+			// address
 			caches: ['localStorage'],
 		},
 	});

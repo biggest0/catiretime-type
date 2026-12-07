@@ -9,11 +9,14 @@ import {
 	stubSignedInVisitor,
 } from './support/stubApi';
 
-// index.html starts as <html lang="en">. The French test proves that main.tsx
-// loads i18n and that i18n catches the language it picks at startup; the
-// German one, that a language the app doesn't support never reaches the page.
-// The next pick a language in the app, from the header and from the phone's
-// menu. The last check that French labels fit their buttons on the
+// index.html starts as <html lang="en">. A page with an address per
+// language (the home page: `/` in English, `/fr/` in French) takes its
+// language from the address; every other page shows the visitor's: the one
+// they picked, else the browser's (plan 4.6, CK). The first tests prove that
+// main.tsx loads i18n and that i18n catches the language it picks at
+// startup, and that a language the app doesn't support never reaches the
+// page. The next pick a language in the app, from the header and from the
+// phone's menu. The last check that French labels fit their buttons on the
 // narrowest screen.
 
 test.beforeEach(async ({ page }) => {
@@ -37,58 +40,112 @@ async function expectFrenchHomePage(page: Page) {
 	await expect(page).toHaveTitle(`${fr.SEO.HOME.TITLE} | ${SITE_NAME}`);
 }
 
+/**
+ * Marks the page's window, so a later check can tell whether it was
+ * reloaded: a reload starts a new window without the mark.
+ *
+ * @param page - The test's page.
+ * @returns Whether the window is still the one marked.
+ */
+async function markWindow(page: Page): Promise<() => Promise<boolean>> {
+	await page.evaluate(() => {
+		(window as unknown as { marked: boolean }).marked = true;
+	});
+	return () =>
+		page.evaluate(
+			() => (window as unknown as { marked?: boolean }).marked === true
+		);
+}
+
 test.describe('with a French (Canada) browser', () => {
 	test.use({ locale: 'fr-CA' });
 
-	test('the page language becomes French', async ({ page }) => {
-		await page.goto('/');
+	test('a page with one address is in French', async ({ page }) => {
+		await page.goto('/login');
 
 		await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+	});
+
+	test('the home page stays at its English address, in English', async ({
+		page,
+	}) => {
+		await page.goto('/');
+
+		await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+		// never sent to the French address by the browser's language
+		expect(new URL(page.url()).pathname).toBe('/');
 	});
 });
 
 test.describe('with a browser language the app does not support', () => {
 	test.use({ locale: 'de-DE' });
 
-	test('the page language falls back to English', async ({ page }) => {
-		await page.goto('/');
+	test('a page with one address falls back to English', async ({ page }) => {
+		await page.goto('/login');
 
 		await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 	});
 });
 
-test('a language picked in one tab reaches the other tabs', async ({
+test('the French address opens the home page in French, whatever was saved', async ({
+	page,
+}) => {
+	// an English browser, with English saved
+	await page.addInitScript(
+		(key) => localStorage.setItem(key, 'en'),
+		UI_LANGUAGE
+	);
+
+	await page.goto('/fr/');
+
+	await expectFrenchHomePage(page);
+});
+
+test('a language picked in one tab reaches the other tabs, except an address that has its own', async ({
 	context,
 	page,
 }) => {
-	const otherTab = await context.newPage();
-	await stubAnonymousVisitor(otherTab);
-	await page.goto('/');
-	await otherTab.goto('/');
-	await expect(otherTab.locator('html')).toHaveAttribute('lang', 'en');
+	const loginTab = await context.newPage();
+	const homeTab = await context.newPage();
+	await stubAnonymousVisitor(loginTab);
+	await stubAnonymousVisitor(homeTab);
+	await page.goto('/login');
+	await loginTab.goto('/login');
+	await homeTab.goto('/');
+	await expect(loginTab.locator('html')).toHaveAttribute('lang', 'en');
 
 	await page.getByRole('button', { name: 'Language' }).click();
 	await page.getByRole('menuitemradio', { name: /Français/ }).click();
 
 	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
-	// the browser tells the other tab that the saved language changed
-	await expect(otherTab.locator('html')).toHaveAttribute('lang', 'fr');
+	// the browser tells the other tabs that the saved language changed
+	await expect(loginTab.locator('html')).toHaveAttribute('lang', 'fr');
+	// told at the same moment, the English address keeps its language
+	await expect(homeTab.locator('html')).toHaveAttribute('lang', 'en');
 });
 
-test('a language picked in the header translates the page and is kept', async ({
+test("a language picked in the header moves the home page to that language's address, in place", async ({
 	page,
 }) => {
 	await page.goto('/');
+	const isSameWindow = await markWindow(page);
+	const historyLength = await page.evaluate(() => history.length);
 
 	await page.getByRole('button', { name: 'Language' }).click();
 	await page.getByRole('menuitemradio', { name: /Français/ }).click();
 
-	// in place: no reload, the same address
 	await expectFrenchHomePage(page);
+	expect(new URL(page.url()).pathname).toBe('/fr/');
+	// in place: no reload, and no new history entry
+	expect(await isSameWindow()).toBe(true);
+	expect(await page.evaluate(() => history.length)).toBe(historyLength);
 
-	// the choice is saved: the next visit starts in French
+	// the address keeps the page in French when it's reloaded, and the choice
+	// is saved for the pages with one address
 	await page.reload();
 	await expectFrenchHomePage(page);
+	await page.goto('/login');
+	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
 });
 
 test("the phone menu's language row translates the page, menu included", async ({
@@ -104,7 +161,8 @@ test("the phone menu's language row translates the page, menu included", async (
 	await menu.getByRole('button', { name: 'Français' }).click();
 
 	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
-	// the menu stays open, now in French
+	await expect(page).toHaveURL(/\/fr\/$/);
+	// the menu stays open, now in French: the same page, at its French address
 	await expect(
 		menu.getByRole('link', { name: fr.NAVIGATION.HOME })
 	).toBeVisible();
