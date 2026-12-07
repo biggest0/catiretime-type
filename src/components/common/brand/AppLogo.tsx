@@ -3,6 +3,8 @@ import { LuHouse } from 'react-icons/lu';
 import { Link } from 'react-router-dom';
 
 import { PAGE_ROUTES } from '@/constants/routes';
+import { useLanguage } from '@/hooks/useLanguage';
+import { localePath } from '@/i18n/languageAddress';
 import { cn } from '@/lib/utils';
 
 const ICON_SIZES = {
@@ -23,6 +25,8 @@ interface AppLogoProps {
  */
 export function AppLogo({ size = 'md' }: AppLogoProps) {
 	const { t } = useTranslation();
+	// the home page in the visitor's language (plan 4.6, CK)
+	const language = useLanguage();
 
 	// Fixed 24px box whatever the icon size: it matches the menu button
 	// opposite in the mobile header, and `justify-between` there shifts the
@@ -30,7 +34,7 @@ export function AppLogo({ size = 'md' }: AppLogoProps) {
 	// also keeps the tap target at 24px when the icon inside is smaller.
 	return (
 		<Link
-			to={PAGE_ROUTES.HOME}
+			to={localePath(PAGE_ROUTES.HOME, language)}
 			aria-label={t('NAVIGATION.HOME')}
 			className="flex h-6 w-6 items-center justify-center"
 		>

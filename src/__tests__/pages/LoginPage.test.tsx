@@ -1,14 +1,16 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeSession } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { ApiError } from '@/api/authApi';
 import googleG from '@/assets/google-g.svg';
 import { PAGE_ROUTES } from '@/constants/routes';
+import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
+import { localePath } from '@/i18n/languageAddress';
 import LoginPage from '@/pages/LoginPage';
 
 // the session comes from a fake useAuth; `login` is a spy. Like the real
@@ -45,6 +47,10 @@ function renderLogin(state?: unknown) {
 		<Routes>
 			<Route path={PAGE_ROUTES.LOGIN} element={<LoginPage />} />
 			<Route path={PAGE_ROUTES.HOME} element={<p>The home page</p>} />
+			<Route
+				path={localePath(PAGE_ROUTES.HOME, 'fr')}
+				element={<p>The French home page</p>}
+			/>
 			<Route path={PAGE_ROUTES.ACCOUNT} element={<p>The account page</p>} />
 			<Route path="/somewhere" element={<p>Where they were going</p>} />
 			<Route
@@ -65,6 +71,12 @@ async function fillIn(email: string, password: string) {
 }
 
 const submitButton = () => screen.getByRole('button', { name: /^log/i });
+
+afterEach(async () => {
+	await i18n.changeLanguage('en');
+	// after the language reset, which saves 'en' again
+	localStorage.clear();
+});
 
 beforeEach(() => {
 	google.available = true;
@@ -245,6 +257,15 @@ describe('LoginPage', () => {
 
 		expect(screen.getByText('The account page')).toBeInTheDocument();
 		expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+	});
+
+	it("goes to the home page in the visitor's language (plan 4.6, CK)", async () => {
+		await i18n.changeLanguage('fr');
+		session.signIn();
+
+		renderLogin();
+
+		expect(screen.getByText('The French home page')).toBeInTheDocument();
 	});
 
 	it.each([

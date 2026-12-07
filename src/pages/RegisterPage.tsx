@@ -12,6 +12,7 @@ import { buttonVariants } from '@/components/ui/buttonVariants';
 import { TEXT_LINK } from '@/components/ui/textLink';
 import { PAGE_ROUTES } from '@/constants/routes';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
 import { focusPageStart } from '@/utils/a11y/pageFocus';
 import { authErrorMessage } from '@/utils/auth/authErrors';
 import {
@@ -73,6 +74,7 @@ function findProblems(
  */
 export default function RegisterPage() {
 	const { t } = useTranslation();
+	const language = useLanguage();
 	const location = useLocation();
 	const { isAuthenticated, register } = useAuth();
 	// the page to send a signed-in visitor on to
@@ -107,7 +109,7 @@ export default function RegisterPage() {
 	// that signs the visitor in before it returns, and the page must stay to
 	// show where the verification email went.
 	if (isAuthenticated && !isSubmitting) {
-		return <Navigate to={destinationAfterLogin(from)} replace />;
+		return <Navigate to={destinationAfterLogin(from, language)} replace />;
 	}
 
 	/** @param event - The form's submit. */

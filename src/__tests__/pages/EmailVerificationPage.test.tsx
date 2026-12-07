@@ -8,7 +8,10 @@ import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { ApiError, postVerifyEmail } from '@/api/authApi';
 import { VERIFIED_EMAIL_TOKEN } from '@/constants/keys';
 import { PAGE_ROUTES } from '@/constants/routes';
+import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
+import fr from '@/i18n/fr/common.json';
+import { localePath } from '@/i18n/languageAddress';
 import EmailVerificationPage from '@/pages/EmailVerificationPage';
 
 // the verification request is a spy; the rest of the module is real
@@ -69,9 +72,12 @@ beforeEach(() => {
 	session.reset();
 });
 
-afterEach(() => {
+afterEach(async () => {
 	// the storage spies
 	vi.restoreAllMocks();
+	await i18n.changeLanguage('en');
+	// after the language reset, which saves 'en' again
+	localStorage.clear();
 });
 
 describe('EmailVerificationPage', () => {
@@ -131,6 +137,16 @@ describe('EmailVerificationPage', () => {
 		expect(
 			screen.getByRole('link', { name: en.AUTH.VERIFY_GO_TO_ACCOUNT })
 		).toHaveAttribute('href', PAGE_ROUTES.ACCOUNT);
+	});
+
+	it("offers the home page in the visitor's language (plan 4.6, CK)", async () => {
+		await i18n.changeLanguage('fr');
+
+		renderPage();
+
+		expect(
+			await screen.findByRole('link', { name: fr.AUTH.VERIFY_GO_HOME })
+		).toHaveAttribute('href', localePath(PAGE_ROUTES.HOME, 'fr'));
 	});
 
 	it('says verified again on a reload, without sending the spent token', async () => {

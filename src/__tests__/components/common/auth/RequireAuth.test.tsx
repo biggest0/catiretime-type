@@ -5,13 +5,15 @@ import {
 	useLocation,
 	useNavigationType,
 } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeSession, FAKE_USER } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { RequireAuth } from '@/components/common/auth/RequireAuth';
 import { PAGE_ROUTES } from '@/constants/routes';
+import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
+import { localePath } from '@/i18n/languageAddress';
 import { readLoginPageState } from '@/utils/auth/loginReturn';
 
 // the session comes from a fake useAuth: a stand-in store that, like the
@@ -63,10 +65,20 @@ function renderGuarded(route: string = PAGE_ROUTES.ACCOUNT) {
 			/>
 			<Route path={PAGE_ROUTES.LOGIN} element={<LoginStandIn />} />
 			<Route path={PAGE_ROUTES.HOME} element={<HomeStandIn />} />
+			<Route
+				path={localePath(PAGE_ROUTES.HOME, 'fr')}
+				element={<p>The French home page</p>}
+			/>
 		</Routes>,
 		{ route }
 	);
 }
+
+afterEach(async () => {
+	await i18n.changeLanguage('en');
+	// after the language reset, which saves 'en' again
+	localStorage.clear();
+});
 
 beforeEach(() => {
 	session.reset();
@@ -142,5 +154,15 @@ describe('RequireAuth', () => {
 		act(() => session.set({ user: null }));
 
 		expect(screen.getByText('home, REPLACE')).toBeInTheDocument();
+	});
+
+	it("sends them to the home page in the visitor's language (plan 4.6, CK)", async () => {
+		await i18n.changeLanguage('fr');
+		session.signIn();
+		renderGuarded();
+
+		act(() => session.set({ user: null }));
+
+		expect(screen.getByText('The French home page')).toBeInTheDocument();
 	});
 });

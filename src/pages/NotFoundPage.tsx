@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import { PageMeta } from '@/components/common/seo/PageMeta';
 import { buttonVariants } from '@/components/ui/buttonVariants';
 import { PAGE_ROUTES } from '@/constants/routes';
+import { useLanguage } from '@/hooks/useLanguage';
+import { localePath } from '@/i18n/languageAddress';
 import { cn } from '@/lib/utils';
 
 /**
@@ -14,6 +16,8 @@ import { cn } from '@/lib/utils';
  */
 export default function NotFoundPage() {
 	const { t } = useTranslation();
+	// the home page in the visitor's language (plan 4.6, CK)
+	const language = useLanguage();
 
 	return (
 		<section className="flex flex-col items-center gap-4 py-16 text-center">
@@ -29,7 +33,7 @@ export default function NotFoundPage() {
 				{t('PAGES.NOT_FOUND.MESSAGE')}
 			</p>
 			<Link
-				to={PAGE_ROUTES.HOME}
+				to={localePath(PAGE_ROUTES.HOME, language)}
 				className={cn(buttonVariants({ size: 'sm' }), 'mt-2')}
 			>
 				{t('PAGES.NOT_FOUND.HOME')}

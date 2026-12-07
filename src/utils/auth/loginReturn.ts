@@ -1,4 +1,6 @@
 import { PAGE_ROUTES } from '@/constants/routes';
+import { localePath } from '@/i18n/languageAddress';
+import type { Language } from '@/i18n/types';
 import {
 	isGoogleLoginProblem,
 	type GoogleLoginProblem,
@@ -58,23 +60,30 @@ export function readLoginPageState(state: unknown): {
  * simple "starts with one slash" test misses `/\host` and `/<tab>/host`,
  * which browsers read as another site.
  *
+ * A page with an address per language (the home page) is given at the
+ * visitor's language's address, the one they read in now (plan 4.6, CK).
+ *
  * @param from - The page to go back to, as saved: `state.from`, or the
  *   value saved for a Google sign-in.
- * @returns A path of this app, e.g. `/search?q=cats`; or `/`.
+ * @param language - The visitor's language (`useLanguage()`).
+ * @returns A path of this app, e.g. `/search?q=cats`; or the home page in
+ *   that language, e.g. `/` or `/fr/`.
  */
-export function destinationAfterLogin(from: unknown): string {
-	if (typeof from !== 'string' || from === '') return PAGE_ROUTES.HOME;
+export function destinationAfterLogin(
+	from: unknown,
+	language: Language
+): string {
+	const home = localePath(PAGE_ROUTES.HOME, language);
+	if (typeof from !== 'string' || from === '') return home;
 
 	let url: URL;
 	try {
 		url = new URL(from, window.location.origin);
 	} catch {
-		return PAGE_ROUTES.HOME;
+		return home;
 	}
-	if (url.origin !== window.location.origin) return PAGE_ROUTES.HOME;
-	if (NO_RETURN_PAGES.includes(canonicalPath(url.pathname))) {
-		return PAGE_ROUTES.HOME;
-	}
+	if (url.origin !== window.location.origin) return home;
+	if (NO_RETURN_PAGES.includes(canonicalPath(url.pathname))) return home;
 
-	return `${url.pathname}${url.search}${url.hash}`;
+	return `${localePath(url.pathname, language)}${url.search}${url.hash}`;
 }

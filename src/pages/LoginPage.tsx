@@ -11,6 +11,7 @@ import { buttonVariants } from '@/components/ui/buttonVariants';
 import { TEXT_LINK } from '@/components/ui/textLink';
 import { PAGE_ROUTES } from '@/constants/routes';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
 import { cn } from '@/lib/utils';
 import { authErrorMessage } from '@/utils/auth/authErrors';
 import {
@@ -40,6 +41,7 @@ import type { ResetPasswordPageState } from '@/utils/auth/passwordReset';
  */
 export default function LoginPage() {
 	const { t } = useTranslation();
+	const language = useLanguage();
 	const location = useLocation();
 	const { isAuthenticated, login } = useAuth();
 	// the page to go back to, and why a Google sign-in came back (if it did)
@@ -66,7 +68,7 @@ export default function LoginPage() {
 	// signed in already, or just now: on to where they were going. `replace`
 	// keeps the login form out of the Back button's way.
 	if (isAuthenticated) {
-		return <Navigate to={destinationAfterLogin(from)} replace />;
+		return <Navigate to={destinationAfterLogin(from, language)} replace />;
 	}
 
 	/** @param event - The form's submit. */

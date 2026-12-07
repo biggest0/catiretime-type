@@ -148,6 +148,22 @@ test("a language picked in the header moves the home page to that language's add
 	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
 });
 
+test('links on the French home page stay in French', async ({ page }) => {
+	await page.goto('/fr/');
+	await expectFrenchHomePage(page);
+
+	// the wordmark, then the section bar's link: the same page, same language
+	await page.getByRole('link', { name: SITE_NAME }).click();
+	await expectFrenchHomePage(page);
+	expect(new URL(page.url()).pathname).toBe('/fr/');
+	await page
+		.getByRole('navigation')
+		.getByRole('link', { name: fr.NAVIGATION.HOME })
+		.click();
+	await expectFrenchHomePage(page);
+	expect(new URL(page.url()).pathname).toBe('/fr/');
+});
+
 test("the phone menu's language row translates the page, menu included", async ({
 	page,
 }) => {

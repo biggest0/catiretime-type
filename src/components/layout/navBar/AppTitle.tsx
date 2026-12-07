@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import CatBackground from '@/assets/app_title_background_cat.svg';
 import { PAGE_ROUTES } from '@/constants/routes';
 import { SITE_NAME } from '@/constants/site';
+import { useLanguage } from '@/hooks/useLanguage';
+import { localePath } from '@/i18n/languageAddress';
 import { cn } from '@/lib/utils';
 
 interface AppTitleProps {
@@ -20,12 +22,15 @@ interface AppTitleProps {
  * @returns The wordmark link.
  */
 export function AppTitle({ variant = 'desktop' }: AppTitleProps) {
+	// the home page in the visitor's language (plan 4.6, CK)
+	const language = useLanguage();
+
 	return (
 		// aria-label: the first letter's inline-block box makes Chrome read
 		// the name as "Ç ATIRE TYPE", split in two. The label gives screen
 		// readers the name in one piece, in normal case.
 		<Link
-			to={PAGE_ROUTES.HOME}
+			to={localePath(PAGE_ROUTES.HOME, language)}
 			aria-label={SITE_NAME}
 			className={cn(
 				// uppercase: capitals from CSS, in every style (owner, plan 3.1:

@@ -7,7 +7,7 @@ import { renderApp } from '@/__tests__/helpers/renderApp';
 import { PAGE_ROUTES } from '@/constants/routes';
 import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
-import { localePath } from '@/i18n/languageAddress';
+import { languageFromAddress, localePath } from '@/i18n/languageAddress';
 import { LANGUAGES } from '@/i18n/languages';
 
 // Lets one test make the home page crash, as a bug would. The flag is
@@ -50,6 +50,22 @@ afterEach(async () => {
 	localStorage.clear();
 });
 
+/**
+ * The language of every link on the page that leads to a page with an
+ * address per language (plan 4.6, CK).
+ *
+ * @returns One language per such link, in page order. Example: `['fr',
+ *   'fr', 'fr']` for the wordmark, the house icon and the section bar.
+ */
+function languagesOfLinks() {
+	return [...document.querySelectorAll('a[href^="/"]')]
+		.map((link) => link.getAttribute('href') ?? '')
+		.map((href) =>
+			languageFromAddress(new URL(href, window.location.origin).pathname)
+		)
+		.filter((language) => language !== null);
+}
+
 describe('App', () => {
 	it('shows the home page, between the header and the footer', () => {
 		renderApp('/');
@@ -91,6 +107,26 @@ describe('App', () => {
 			})
 		).toBeInTheDocument();
 	});
+
+	it.each([
+		['the French home page', localePath(PAGE_ROUTES.HOME, 'fr')],
+		['a page with one address', PAGE_ROUTES.LOGIN],
+		['the not-found page', '/no-such-page'],
+	])(
+		'keeps every link to a page with an address per language in French on %s',
+		async (_label, path) => {
+			await i18n.changeLanguage('fr');
+
+			renderApp(path);
+			// the page's own heading: a lazy page arrives a moment later
+			await screen.findByRole('heading', { level: 1 });
+
+			const languages = languagesOfLinks();
+			// the wordmark, the house icon and the section bar at least
+			expect(languages.length).toBeGreaterThanOrEqual(3);
+			expect(new Set(languages)).toEqual(new Set(['fr']));
+		}
+	);
 
 	it("translates the home page in place from the header's language menu", async () => {
 		renderApp('/');

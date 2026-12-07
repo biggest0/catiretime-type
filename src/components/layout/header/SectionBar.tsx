@@ -2,6 +2,9 @@ import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 
 import { NAV_SECTIONS } from '@/constants/navigation';
+import { PAGE_ROUTES } from '@/constants/routes';
+import { useLanguage } from '@/hooks/useLanguage';
+import { localePath } from '@/i18n/languageAddress';
 import { cn } from '@/lib/utils';
 
 /**
@@ -14,6 +17,8 @@ import { cn } from '@/lib/utils';
  */
 export function SectionBar() {
 	const { t } = useTranslation();
+	// each section in the visitor's language (plan 4.6, CK)
+	const language = useLanguage();
 
 	return (
 		<nav className="border-t-2 border-b-2 border-border-subtle transition-colors duration-200">
@@ -23,7 +28,11 @@ export function SectionBar() {
 				{NAV_SECTIONS.map(({ path, labelKey }) => (
 					<NavLink
 						key={path}
-						to={path}
+						to={localePath(path, language)}
+						// the home page is current only at its own address, never
+						// on the pages under it: React Router knows that for `/`
+						// alone, `/fr/` has to say it
+						end={path === PAGE_ROUTES.HOME}
 						className={({ isActive }) =>
 							cn(
 								// label-case: capitals from CSS in the styles that want

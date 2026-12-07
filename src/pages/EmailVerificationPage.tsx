@@ -11,6 +11,8 @@ import { buttonVariants } from '@/components/ui/buttonVariants';
 import { VERIFIED_EMAIL_TOKEN } from '@/constants/keys';
 import { PAGE_ROUTES } from '@/constants/routes';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
+import { localePath } from '@/i18n/languageAddress';
 import { authErrorMessage } from '@/utils/auth/authErrors';
 import type { LoginPageState } from '@/utils/auth/loginReturn';
 
@@ -71,6 +73,7 @@ function rememberVerified(token: string): void {
  */
 export default function EmailVerificationPage() {
 	const { t } = useTranslation();
+	const language = useLanguage();
 	const { refreshUser } = useAuth();
 	const [searchParams] = useSearchParams();
 	const token = searchParams.get('token');
@@ -110,7 +113,11 @@ export default function EmailVerificationPage() {
 		status = t('AUTH.VERIFY_SUCCESS');
 		next = (
 			<div className="flex flex-wrap gap-2">
-				<Link to={PAGE_ROUTES.HOME} className={buttonVariants()}>
+				{/* the home page in the visitor's language (plan 4.6, CK) */}
+				<Link
+					to={localePath(PAGE_ROUTES.HOME, language)}
+					className={buttonVariants()}
+				>
 					{t('AUTH.VERIFY_GO_HOME')}
 				</Link>
 				<Link

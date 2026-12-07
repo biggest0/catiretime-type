@@ -1,13 +1,15 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeSession } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { ApiError } from '@/api/authApi';
 import { PAGE_ROUTES } from '@/constants/routes';
+import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
+import { localePath } from '@/i18n/languageAddress';
 import RegisterPage from '@/pages/RegisterPage';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
 
@@ -29,6 +31,10 @@ function renderRegister(state?: unknown) {
 			<Routes>
 				<Route path={PAGE_ROUTES.REGISTER} element={<RegisterPage />} />
 				<Route path={PAGE_ROUTES.HOME} element={<p>The home page</p>} />
+				<Route
+					path={localePath(PAGE_ROUTES.HOME, 'fr')}
+					element={<p>The French home page</p>}
+				/>
 				<Route path="/somewhere" element={<p>Where they were going</p>} />
 			</Routes>
 		</main>,
@@ -69,6 +75,12 @@ const literally = (text: string) =>
 
 /** A password that meets every rule. */
 const GOOD_PASSWORD = 'Abcdefg1';
+
+afterEach(async () => {
+	await i18n.changeLanguage('en');
+	// after the language reset, which saves 'en' again
+	localStorage.clear();
+});
 
 beforeEach(() => {
 	session.reset();
@@ -274,5 +286,14 @@ describe('RegisterPage', () => {
 		renderRegister();
 
 		expect(screen.getByText('The home page')).toBeInTheDocument();
+	});
+
+	it("sends them to the home page in the visitor's language (plan 4.6, CK)", async () => {
+		await i18n.changeLanguage('fr');
+		session.signIn();
+
+		renderRegister();
+
+		expect(screen.getByText('The French home page')).toBeInTheDocument();
 	});
 });

@@ -7,6 +7,7 @@ import { SectionHeader } from '@/components/common/layout/SectionHeader';
 import { PageMeta } from '@/components/common/seo/PageMeta';
 import { PAGE_ROUTES } from '@/constants/routes';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
 import {
 	googleProblemFromError,
 	readGoogleReturn,
@@ -31,6 +32,7 @@ import {
  */
 export default function GoogleCallbackPage() {
 	const { t } = useTranslation();
+	const language = useLanguage();
 	const navigate = useNavigate();
 	const [searchParams] = useSearchParams();
 	const { loginWithGoogle } = useAuth();
@@ -69,10 +71,13 @@ export default function GoogleCallbackPage() {
 		}
 
 		loginWithGoogle(result.loginCode).then(
-			() => navigate(destinationAfterLogin(result.returnTo), { replace: true }),
+			() =>
+				navigate(destinationAfterLogin(result.returnTo, language), {
+					replace: true,
+				}),
 			(error: unknown) => backToLogin(googleProblemFromError(error))
 		);
-	}, [loginWithGoogle, navigate, searchParams]);
+	}, [language, loginWithGoogle, navigate, searchParams]);
 
 	return (
 		<section className="py-6">

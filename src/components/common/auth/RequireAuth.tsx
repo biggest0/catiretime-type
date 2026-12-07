@@ -4,6 +4,8 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { LoadingOverlay } from '@/components/common/feedback/LoadingOverlay';
 import { PAGE_ROUTES } from '@/constants/routes';
 import { useAuth } from '@/hooks/useAuth';
+import { useLanguage } from '@/hooks/useLanguage';
+import { localePath } from '@/i18n/languageAddress';
 import type { LoginPageState } from '@/utils/auth/loginReturn';
 
 interface RequireAuthProps {
@@ -33,6 +35,7 @@ interface RequireAuthProps {
 export function RequireAuth({ children }: RequireAuthProps) {
 	const { isAuthenticated, isLoading } = useAuth();
 	const location = useLocation();
+	const language = useLanguage();
 	const canShowPage = !isLoading && isAuthenticated;
 
 	// Whether the page has been shown: a sign-out after that happened on the
@@ -45,7 +48,8 @@ export function RequireAuth({ children }: RequireAuthProps) {
 	if (canShowPage) {
 		content = children;
 	} else if (!isLoading && hasShownPage) {
-		content = <Navigate to={PAGE_ROUTES.HOME} replace />;
+		// the home page in the visitor's language (plan 4.6, CK)
+		content = <Navigate to={localePath(PAGE_ROUTES.HOME, language)} replace />;
 	} else if (!isLoading) {
 		// the page to come back to, as the header's login link gives it
 		const loginState: LoginPageState = {

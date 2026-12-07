@@ -6,6 +6,8 @@ interface MobileNavLinkProps {
 	linkTo: string;
 	linkLabel: string;
 	state?: unknown;
+	/** Current only at `linkTo` itself, not on the pages under it. */
+	end?: boolean;
 }
 
 /**
@@ -24,11 +26,13 @@ export function MobileNavLink({
 	linkTo,
 	linkLabel,
 	state,
+	end,
 }: MobileNavLinkProps) {
 	return (
 		<NavLink
 			to={linkTo}
 			state={state}
+			end={end}
 			className={({ isActive }) =>
 				cn(
 					'flex items-center rounded-md px-4 py-2 transition-colors hover:bg-muted',

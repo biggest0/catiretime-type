@@ -1,13 +1,15 @@
 import { screen } from '@testing-library/react';
 import { Route, Routes, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeSession } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { ApiError } from '@/api/authApi';
 import { GOOGLE_OAUTH_RETURN_TO, GOOGLE_OAUTH_STATE } from '@/constants/keys';
 import { PAGE_ROUTES } from '@/constants/routes';
+import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
+import { localePath } from '@/i18n/languageAddress';
 import GoogleCallbackPage from '@/pages/GoogleCallbackPage';
 
 // the session comes from a fake useAuth; `loginWithGoogle` is a spy
@@ -42,6 +44,10 @@ function renderReturn(query: string) {
 			/>
 			<Route path={PAGE_ROUTES.LOGIN} element={<LoginStand />} />
 			<Route path={PAGE_ROUTES.HOME} element={<p>The home page</p>} />
+			<Route
+				path={localePath(PAGE_ROUTES.HOME, 'fr')}
+				element={<p>The French home page</p>}
+			/>
 			<Route path="/somewhere" element={<p>Where they were</p>} />
 		</Routes>,
 		{
@@ -71,6 +77,12 @@ function startedHere(returnTo?: string) {
 async function loginPageState() {
 	return JSON.parse((await screen.findByTestId('login')).textContent ?? '');
 }
+
+afterEach(async () => {
+	await i18n.changeLanguage('en');
+	// after the language reset, which saves 'en' again
+	localStorage.clear();
+});
 
 beforeEach(() => {
 	loginShown = false;
@@ -113,6 +125,15 @@ describe('GoogleCallbackPage', () => {
 		renderReturn(`loginCode=c1&state=${STATE}`);
 
 		expect(await screen.findByText('The home page')).toBeInTheDocument();
+	});
+
+	it("goes to the home page in the visitor's language (plan 4.6, CK)", async () => {
+		await i18n.changeLanguage('fr');
+		startedHere('/login');
+
+		renderReturn(`loginCode=c1&state=${STATE}`);
+
+		expect(await screen.findByText('The French home page')).toBeInTheDocument();
 	});
 
 	it('goes back to the login page quietly when the visitor cancelled', async () => {

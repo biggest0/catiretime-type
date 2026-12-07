@@ -5,8 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { NavBar } from '@/components/layout/navBar/NavBar';
 import { APP_VERSION } from '@/config/config';
+import { PAGE_ROUTES } from '@/constants/routes';
 import i18n from '@/i18n/config';
 import fr from '@/i18n/fr/common.json';
+import { localePath } from '@/i18n/languageAddress';
 
 afterEach(async () => {
 	vi.restoreAllMocks();
@@ -76,6 +78,25 @@ describe('NavBar mobile menu', () => {
 		);
 		expect(within(menu).getByRole('link', { name: 'Log In' })).toBeVisible();
 		expect(within(menu).getByText(APP_VERSION)).toBeInTheDocument();
+	});
+
+	it("links to the home page in the visitor's language (plan 4.6, CK)", async () => {
+		mockNarrowScreen();
+		await i18n.changeLanguage('fr');
+		renderWithProviders(<NavBar />, {
+			route: localePath(PAGE_ROUTES.HOME, 'fr'),
+		});
+
+		await userEvent.click(
+			screen.getByRole('button', { name: fr.NAVIGATION.TOGGLE_MENU })
+		);
+		const menu = await screen.findByRole('dialog', {
+			name: fr.NAVIGATION.MENU_LABEL,
+		});
+
+		const home = within(menu).getByRole('link', { name: fr.NAVIGATION.HOME });
+		expect(home).toHaveAttribute('href', localePath(PAGE_ROUTES.HOME, 'fr'));
+		expect(home).toHaveAttribute('aria-current', 'page');
 	});
 
 	it('tells screen readers that its button opens a dialog, and when', async () => {
