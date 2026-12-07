@@ -1,9 +1,9 @@
 import { useLayoutEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
-// the instance itself, not useTranslation()'s copy: that copy is new after
-// each language change, and as a dependency it would run this effect in the
-// middle of the language menu's switch, before the address has moved
+// the instance itself, not useTranslation()'s i18n: that one is a new object
+// after each language change, and as a dependency it would run this effect
+// in the middle of the language menu's switch, before the address has moved
 import i18n from '@/i18n/config';
 import { languageFromAddress } from '@/i18n/languageAddress';
 
