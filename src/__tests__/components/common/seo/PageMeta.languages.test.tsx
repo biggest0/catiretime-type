@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { PageMeta } from '@/components/common/seo/PageMeta';
+import { SITE_URL } from '@/config/config';
 import i18n from '@/i18n/config';
 // the real index.html, so the tests edit the tags the app actually ships
 import indexHtml from '@/../index.html?raw';
@@ -55,6 +56,25 @@ describe('PageMeta with three languages', () => {
 		expect(localeTags()).toEqual({
 			locale: ['fr_CA'],
 			alternates: ['en_CA', 'de_DE'],
+		});
+	});
+
+	it('links the home page to its version in every language (plan 4.6, CK)', () => {
+		renderWithProviders(<PageMeta title="Home" />);
+
+		const versions = Object.fromEntries(
+			[
+				...document.head.querySelectorAll('link[rel="alternate"][hreflang]'),
+			].map((link) => [
+				link.getAttribute('hreflang'),
+				link.getAttribute('href'),
+			])
+		);
+		expect(versions).toEqual({
+			en: `${SITE_URL}/`,
+			fr: `${SITE_URL}/fr/`,
+			de: `${SITE_URL}/de/`,
+			'x-default': `${SITE_URL}/`,
 		});
 	});
 

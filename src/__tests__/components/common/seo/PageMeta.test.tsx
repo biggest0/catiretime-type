@@ -1,4 +1,7 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
+import { Link, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
@@ -48,6 +51,29 @@ function headValues(selector: string) {
 function renderAt(ui: ReactElement, url = '/') {
 	return renderWithProviders(ui, { route: url });
 }
+
+/**
+ * Reads the links to the page's versions in each language from the current
+ * `<head>` (plan 4.6, CK).
+ *
+ * @returns Each link's address by its `hreflang`, e.g. `{ en: '…/', fr:
+ *   '…/fr/', 'x-default': '…/' }`; `{}` when there are none.
+ */
+function languageVersions() {
+	return Object.fromEntries(
+		[...document.head.querySelectorAll('link[rel="alternate"][hreflang]')].map(
+			(link) => [link.getAttribute('hreflang'), link.getAttribute('href')]
+		)
+	);
+}
+
+/** The home page's versions: every version lists them all, itself included. */
+const HOME_VERSIONS = {
+	en: `${SITE_URL}/`,
+	fr: `${SITE_URL}/fr/`,
+	// for a visitor whose language isn't in the list
+	'x-default': `${SITE_URL}/`,
+};
 
 beforeEach(() => {
 	document.head.innerHTML = shippedHead;
@@ -119,6 +145,64 @@ describe('PageMeta', () => {
 			'en_CA',
 		]);
 		expect(headValue('meta[name="description"]')).toBe(fr.SEO.HOME.DESCRIPTION);
+	});
+
+	it('links the home page to its version in every language (hreflang)', () => {
+		renderAt(<PageMeta title="Home" />, '/');
+
+		expect(languageVersions()).toEqual(HOME_VERSIONS);
+	});
+
+	it('lists the same versions on the French home page, itself included', async () => {
+		await i18n.changeLanguage('fr');
+
+		renderAt(<PageMeta title="Accueil" />, '/fr/');
+
+		expect(languageVersions()).toEqual(HOME_VERSIONS);
+		// its own version is the address it gives as canonical
+		expect(headValue('link[rel="canonical"]', 'href')).toBe(HOME_VERSIONS.fr);
+	});
+
+	it('keeps one link per language when the page renders again', async () => {
+		const { rerender } = renderAt(<PageMeta title="Home" />, '/');
+
+		await i18n.changeLanguage('fr');
+		rerender(<PageMeta title="Accueil" />);
+
+		expect(
+			document.head.querySelectorAll('link[rel="alternate"]')
+		).toHaveLength(Object.keys(HOME_VERSIONS).length);
+	});
+
+	it.each([
+		['a page with one address', '/account', false],
+		['a noindex page, even at an address per language', '/fr/', true],
+	])('lists no versions for %s', (_label, url, noindex) => {
+		renderAt(<PageMeta title="Page" noindex={noindex} />, url);
+
+		expect(languageVersions()).toEqual({});
+	});
+
+	it('removes the versions when the visitor moves to a page with one address', async () => {
+		renderAt(
+			<Routes>
+				<Route
+					path="/"
+					element={
+						<>
+							<PageMeta title="Home" />
+							<Link to="/login">Log in</Link>
+						</>
+					}
+				/>
+				<Route path="/login" element={<PageMeta title="Login" noindex />} />
+			</Routes>
+		);
+		expect(languageVersions()).toEqual(HOME_VERSIONS);
+
+		await userEvent.click(screen.getByRole('link', { name: 'Log in' }));
+
+		expect(languageVersions()).toEqual({});
 	});
 
 	it('ships a link-preview language tag for every language in index.html', () => {

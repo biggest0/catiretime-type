@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 
 import { SITE_NAME } from '@/constants/site';
-import { LANGUAGES } from '@/i18n/languages';
+import { languageFromAddress, localePath } from '@/i18n/languageAddress';
+import { DEFAULT_LANGUAGE, LANGUAGES } from '@/i18n/languages';
 import { absoluteUrl } from '@/utils/seo/urlUtils';
 
 interface PageMetaProps {
@@ -80,9 +81,68 @@ function setLinkTag(rel: string, href: string) {
 }
 
 /**
+ * The addresses of a page's versions in every language, for its `hreflang`
+ * links (plan 4.6, CK). Google ignores them unless every version lists all
+ * of them, itself included; `x-default` is the one for a visitor whose
+ * language isn't in the list: the default language's.
+ *
+ * @param address - The page's path, e.g. `/fr/`.
+ * @returns `[hreflang, absolute URL]` pairs, e.g. `['fr', 'https://…/fr/']`,
+ *   one per language in `LANGUAGES`, then `x-default`; none for a page with
+ *   one address.
+ */
+function languageVersions(address: string): [string, string][] {
+	if (!languageFromAddress(address)) return [];
+
+	return [
+		...LANGUAGES.map(({ code }): [string, string] => [
+			code,
+			absoluteUrl(localePath(address, code)),
+		]),
+		['x-default', absoluteUrl(localePath(address, DEFAULT_LANGUAGE))],
+	];
+}
+
+/**
+ * Sets the page's `hreflang` links, one `<link rel="alternate">` per
+ * version: edits the ones that exist, adds the missing ones and removes any
+ * left over (a page with one address has none).
+ *
+ * @param versions - `[hreflang, href]` pairs (`languageVersions`).
+ */
+function setLanguageVersionLinks(versions: readonly [string, string][]) {
+	const tags = [
+		...document.head.querySelectorAll<HTMLLinkElement>(
+			'link[rel="alternate"][hreflang]'
+		),
+	];
+
+	for (const [hreflang, href] of versions) {
+		let tag = tags.find((link) => link.getAttribute('hreflang') === hreflang);
+		if (!tag) {
+			tag = document.createElement('link');
+			tag.setAttribute('rel', 'alternate');
+			tag.setAttribute('hreflang', hreflang);
+			document.head.appendChild(tag);
+		}
+		tag.setAttribute('href', href);
+	}
+	tags
+		.filter(
+			(link) =>
+				!versions.some(
+					([hreflang]) => hreflang === link.getAttribute('hreflang')
+				)
+		)
+		.forEach((link) => link.remove());
+}
+
+/**
  * Sets the page's title, description, robots directive, canonical URL and
- * share tags (Open Graph, X). Every page renders one: the site is a single
- * HTML file, so without it every page would keep the home page's tags.
+ * share tags (Open Graph, X), and, on a page with an address per language,
+ * the links to its other versions (`hreflang`). Every page renders one: the
+ * site is a single HTML file, so without it every page would keep the home
+ * page's tags.
  *
  * It edits the tags `index.html` ships instead of rendering `<title>` and
  * `<meta>`: React 19 would add second copies (a second title, and a second
@@ -110,7 +170,8 @@ export function PageMeta({
 
 	const fullTitle = `${title} | ${SITE_NAME}`;
 	const metaDescription = description ?? t('SEO.HOME.DESCRIPTION');
-	const canonical = absoluteUrl(path ?? location.pathname);
+	const address = path ?? location.pathname;
+	const canonical = absoluteUrl(address);
 	// the UI language's entry in the list (the first, if i18n hasn't settled
 	// on one of them)
 	const { ogLocale } =
@@ -123,6 +184,8 @@ export function PageMeta({
 		setMetaTag('name', 'description', metaDescription);
 		setMetaTag('name', 'robots', noindex ? ROBOTS_NOINDEX : ROBOTS_INDEX);
 		setLinkTag('canonical', canonical);
+		// the page in every language; none for a page kept out of search
+		setLanguageVersionLinks(noindex ? [] : languageVersions(address));
 
 		// Open Graph
 		setMetaTag('property', 'og:title', fullTitle);
@@ -141,7 +204,7 @@ export function PageMeta({
 		// X cards (the card type is static in index.html)
 		setMetaTag('name', 'twitter:title', fullTitle);
 		setMetaTag('name', 'twitter:description', metaDescription);
-	}, [fullTitle, metaDescription, canonical, ogLocale, noindex]);
+	}, [fullTitle, metaDescription, address, canonical, ogLocale, noindex]);
 
 	return null;
 }
