@@ -1,0 +1,170 @@
+{
+  "COMMON": {
+    "LOADING": "Loading...",
+    "LANGUAGE": "Language",
+    "ALSO_IN_LANGUAGE": "Also in English",
+    "CLOSE": "Close",
+    "PAGE_ERROR": "This page didn't load.",
+    "RELOAD": "Reload"
+  },
+  "NAVIGATION": {
+    "HOME": "Home",
+    "SKIP_TO_CONTENT": "Skip to main content",
+    "TOGGLE_MENU": "Toggle menu",
+    "MENU_LABEL": "Navigation menu"
+  },
+  "THEME": {
+    "LIGHT": "Light",
+    "DARK": "Dark",
+    "SYSTEM": "System",
+    "SWITCH_TO_LIGHT": "Switch to light mode",
+    "SWITCH_TO_DARK": "Switch to dark mode",
+    "SWITCH_TO_SYSTEM": "Switch to system mode",
+    "STYLE": "Style",
+    "CLASSIC": "Classic",
+    "MODERN": "Modern"
+  },
+  "ACCOUNT": {
+    "ACCOUNT_LABEL": "Account"
+  },
+  "AUTH": {
+    "LOGIN": "Log In",
+    "EMAIL": "Email",
+    "PASSWORD": "Password",
+    "LOGGING_IN": "Logging In...",
+    "LOGOUT": "Log Out",
+    "LOGGING_OUT": "Logging Out...",
+    "LOGOUT_FAILED": "Couldn't log out. Check your connection and try again.",
+    "EMAIL_REQUIRED": "Enter your email.",
+    "PASSWORD_REQUIRED": "Enter your password.",
+    "OR": "or",
+    "SIGN_IN_GOOGLE": "Sign in with Google",
+    "GOOGLE_FAILED": "Google sign-in failed. Please try again.",
+    "GOOGLE_STATE_INVALID": "Sign-in request was invalid. Please try again.",
+    "FORGOT_PASSWORD": "Forgot password?",
+    "NO_ACCOUNT": "Don't have an account?",
+    "REGISTER": "Register",
+    "CONFIRM_PASSWORD": "Confirm password",
+    "REGISTERING": "Registering...",
+    "HAS_ACCOUNT": "Already have an account?",
+    "NETWORK_ERROR": "Couldn't reach the server. Check your connection and try again.",
+    "INVALID_CREDENTIALS": "Wrong email or password.",
+    "EMAIL_IN_USE": "An account with this email already exists.",
+    "RATE_LIMITED": "Too many attempts. Please wait a few minutes.",
+    "SERVER_ERROR": "Something went wrong on our side. Please try again.",
+    "EMAIL_INVALID": "Enter a valid email address.",
+    "EMAIL_ALREADY_VERIFIED": "Your email is already verified.",
+    "EMAIL_NOT_VERIFIED": "Not verified yet",
+    "LOGIN_REQUIRED": "Log in, then try again.",
+    "NEW_PASSWORD_REQUIRED": "Choose a password.",
+    "CONFIRM_PASSWORD_REQUIRED": "Enter the same password again.",
+    "PASSWORDS_MISMATCH": "Passwords do not match.",
+    "PASSWORD_RULES": "Your password needs:",
+    "PASSWORD_RULE_LENGTH": "At least {{min}} characters",
+    "PASSWORD_RULE_MAX_LENGTH": "At most {{max}} characters (accented letters and emoji count as 2 or more)",
+    "PASSWORD_RULE_UPPERCASE": "An uppercase letter (A–Z)",
+    "PASSWORD_RULE_LOWERCASE": "A lowercase letter (a–z)",
+    "PASSWORD_RULE_NUMBER": "A number (0–9)",
+    "PASSWORD_RULE_MET": "met",
+    "PASSWORD_RULE_NOT_MET": "not met yet",
+    "PASSWORD_RULES_UNMET": "Your password doesn't meet every rule.",
+    "VERIFY_EMAIL_SENT": "We've sent a verification email to:",
+    "VERIFY_EMAIL_NEXT": "Click the link inside to verify your account.",
+    "VERIFY_RESEND": "Resend Verification Email",
+    "VERIFY_RESEND_IN_one": "Resend in {{count}} Second",
+    "VERIFY_RESEND_IN_other": "Resend in {{count}} Seconds",
+    "VERIFY_RESENDING": "Sending...",
+    "VERIFY_RESEND_SUCCESS": "Verification email sent!",
+    "VERIFY_VERIFYING": "Verifying...",
+    "VERIFY_SUCCESS": "Your email has been verified successfully!",
+    "VERIFY_GO_HOME": "Go to Home Page",
+    "VERIFY_GO_TO_ACCOUNT": "Go to Account",
+    "VERIFY_FAILED": "Verification failed. The link may be invalid or expired.",
+    "VERIFY_LOGIN_FOR_LINK": "Log in to have a new link sent.",
+    "RESET_PASSWORD_SUBTITLE": "Enter your email and we'll send you a link to reset your password.",
+    "SEND_RESET_LINK": "Send Reset Link",
+    "SENDING_RESET_LINK": "Sending...",
+    "RESET_EMAIL_SENT": "If {{email}} has an account, a link to reset its password is on its way.",
+    "RESEND_RESET_LINK": "Resend Reset Link",
+    "RESEND_IN_one": "Resend in {{count}} Second",
+    "RESEND_IN_other": "Resend in {{count}} Seconds",
+    "RESET_LINK_RESENT": "Link sent again.",
+    "BACK_TO_LOGIN": "Back to login",
+    "NEW_PASSWORD": "New password",
+    "CONFIRM_NEW_PASSWORD": "Confirm new password",
+    "RESET_PASSWORD": "Reset Password",
+    "RESETTING_PASSWORD": "Resetting...",
+    "RESET_SUCCESS": "Your password has been reset successfully.",
+    "RESET_SIGNED_OUT": "Every device signed in to this account will be signed out. Log in with your new password.",
+    "RESET_GO_TO_LOGIN": "Go to Login",
+    "RESET_TOKEN_INVALID": "This reset link is invalid or has expired. Please request a new one.",
+    "REQUEST_NEW_LINK": "Request a new link"
+  },
+  "FOOTER": {
+    "BRAND_TAGLINE": "Typing practice by {{parentSite}}",
+    "PRIVACY": "Privacy"
+  },
+  "PAGES": {
+    "NOT_FOUND": {
+      "TITLE": "This page wandered off",
+      "MESSAGE": "Something knocked this page off the table. It may have been moved, or it may never have existed at all.",
+      "HOME": "Back to Home"
+    },
+    "ACCOUNT": {
+      "TITLE": "Account"
+    },
+    "LOGIN": {
+      "TITLE": "Log in"
+    },
+    "REGISTER": {
+      "TITLE": "Register",
+      "VERIFY_TITLE": "Verify your email"
+    },
+    "GOOGLE_CALLBACK": {
+      "TITLE": "Signing in with Google"
+    },
+    "VERIFY_EMAIL": {
+      "TITLE": "Verify your email",
+      "SUCCESS_TITLE": "Email verified"
+    },
+    "RESET_PASSWORD": {
+      "TITLE": "Reset password",
+      "SENT_TITLE": "Check your inbox"
+    },
+    "NEW_PASSWORD": {
+      "TITLE": "Set new password",
+      "SUCCESS_TITLE": "Password changed"
+    }
+  },
+  "SEO": {
+    "HOME": {
+      "TITLE": "Typing practice",
+      "DESCRIPTION": "Typing practice with satirical news, classic literature, poems and quotes, in English and French."
+    },
+    "NOT_FOUND": {
+      "TITLE": "Page not found",
+      "DESCRIPTION": "That page does not exist. Head back to the home page."
+    },
+    "ACCOUNT": {
+      "TITLE": "Account"
+    },
+    "LOGIN": {
+      "TITLE": "Log in"
+    },
+    "REGISTER": {
+      "TITLE": "Register"
+    },
+    "GOOGLE_CALLBACK": {
+      "TITLE": "Signing in"
+    },
+    "VERIFY_EMAIL": {
+      "TITLE": "Verify your email"
+    },
+    "RESET_PASSWORD": {
+      "TITLE": "Reset password"
+    },
+    "NEW_PASSWORD": {
+      "TITLE": "Set new password"
+    }
+  }
+}

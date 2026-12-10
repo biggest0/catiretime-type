@@ -1,0 +1,170 @@
+{
+  "COMMON": {
+    "LOADING": "Chargement...",
+    "LANGUAGE": "Langue",
+    "ALSO_IN_LANGUAGE": "Aussi en français",
+    "CLOSE": "Fermer",
+    "PAGE_ERROR": "Cette page ne s'est pas chargée.",
+    "RELOAD": "Recharger"
+  },
+  "NAVIGATION": {
+    "HOME": "Accueil",
+    "SKIP_TO_CONTENT": "Passer au contenu principal",
+    "TOGGLE_MENU": "Ouvrir le menu",
+    "MENU_LABEL": "Menu de navigation"
+  },
+  "THEME": {
+    "LIGHT": "Clair",
+    "DARK": "Sombre",
+    "SYSTEM": "Système",
+    "SWITCH_TO_LIGHT": "Passer en mode clair",
+    "SWITCH_TO_DARK": "Passer en mode sombre",
+    "SWITCH_TO_SYSTEM": "Passer en mode système",
+    "STYLE": "Style",
+    "CLASSIC": "Classique",
+    "MODERN": "Moderne"
+  },
+  "ACCOUNT": {
+    "ACCOUNT_LABEL": "Compte"
+  },
+  "AUTH": {
+    "LOGIN": "Se connecter",
+    "EMAIL": "Courriel",
+    "PASSWORD": "Mot de passe",
+    "LOGGING_IN": "Connexion en cours...",
+    "LOGOUT": "Se déconnecter",
+    "LOGGING_OUT": "Déconnexion en cours...",
+    "LOGOUT_FAILED": "Impossible de vous déconnecter. Vérifiez votre connexion et réessayez.",
+    "EMAIL_REQUIRED": "Entrez votre courriel.",
+    "PASSWORD_REQUIRED": "Entrez votre mot de passe.",
+    "OR": "ou",
+    "SIGN_IN_GOOGLE": "Se connecter avec Google",
+    "GOOGLE_FAILED": "La connexion avec Google a échoué. Veuillez réessayer.",
+    "GOOGLE_STATE_INVALID": "La demande de connexion était invalide. Veuillez réessayer.",
+    "FORGOT_PASSWORD": "Mot de passe oublié?",
+    "NO_ACCOUNT": "Vous n'avez pas de compte?",
+    "REGISTER": "S'inscrire",
+    "CONFIRM_PASSWORD": "Confirmer le mot de passe",
+    "REGISTERING": "Inscription en cours...",
+    "HAS_ACCOUNT": "Vous avez déjà un compte?",
+    "NETWORK_ERROR": "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
+    "INVALID_CREDENTIALS": "Courriel ou mot de passe incorrect.",
+    "EMAIL_IN_USE": "Un compte existe déjà avec ce courriel.",
+    "RATE_LIMITED": "Trop de tentatives. Veuillez patienter quelques minutes.",
+    "SERVER_ERROR": "Une erreur s'est produite de notre côté. Veuillez réessayer.",
+    "EMAIL_INVALID": "Entrez une adresse courriel valide.",
+    "EMAIL_ALREADY_VERIFIED": "Votre courriel est déjà vérifié.",
+    "EMAIL_NOT_VERIFIED": "Pas encore vérifié",
+    "LOGIN_REQUIRED": "Connectez-vous, puis réessayez.",
+    "NEW_PASSWORD_REQUIRED": "Choisissez un mot de passe.",
+    "CONFIRM_PASSWORD_REQUIRED": "Entrez de nouveau le même mot de passe.",
+    "PASSWORDS_MISMATCH": "Les mots de passe ne correspondent pas.",
+    "PASSWORD_RULES": "Votre mot de passe doit contenir\u00a0:",
+    "PASSWORD_RULE_LENGTH": "Au moins {{min}} caractères",
+    "PASSWORD_RULE_MAX_LENGTH": "Au plus {{max}} caractères (les lettres accentuées et les émojis comptent pour 2 ou plus)",
+    "PASSWORD_RULE_UPPERCASE": "Une lettre majuscule (A–Z)",
+    "PASSWORD_RULE_LOWERCASE": "Une lettre minuscule (a–z)",
+    "PASSWORD_RULE_NUMBER": "Un chiffre (0–9)",
+    "PASSWORD_RULE_MET": "règle respectée",
+    "PASSWORD_RULE_NOT_MET": "règle pas encore respectée",
+    "PASSWORD_RULES_UNMET": "Votre mot de passe ne respecte pas toutes les règles.",
+    "VERIFY_EMAIL_SENT": "Nous avons envoyé un courriel de vérification à\u00a0:",
+    "VERIFY_EMAIL_NEXT": "Cliquez sur le lien pour vérifier votre compte.",
+    "VERIFY_RESEND": "Renvoyer le courriel",
+    "VERIFY_RESEND_IN_one": "Renvoyer dans {{count}} seconde",
+    "VERIFY_RESEND_IN_other": "Renvoyer dans {{count}} secondes",
+    "VERIFY_RESENDING": "Envoi en cours...",
+    "VERIFY_RESEND_SUCCESS": "Courriel de vérification envoyé!",
+    "VERIFY_VERIFYING": "Vérification en cours...",
+    "VERIFY_SUCCESS": "Votre adresse courriel a été vérifiée avec succès!",
+    "VERIFY_GO_HOME": "Aller à l'accueil",
+    "VERIFY_GO_TO_ACCOUNT": "Aller au compte",
+    "VERIFY_FAILED": "La vérification a échoué. Le lien est peut-être invalide ou expiré.",
+    "VERIFY_LOGIN_FOR_LINK": "Connectez-vous pour recevoir un nouveau lien.",
+    "RESET_PASSWORD_SUBTITLE": "Entrez votre courriel et nous vous enverrons un lien pour réinitialiser votre mot de passe.",
+    "SEND_RESET_LINK": "Envoyer le lien",
+    "SENDING_RESET_LINK": "Envoi en cours...",
+    "RESET_EMAIL_SENT": "Si un compte est associé à {{email}}, un lien pour réinitialiser le mot de passe est en route.",
+    "RESEND_RESET_LINK": "Renvoyer le lien",
+    "RESEND_IN_one": "Renvoyer dans {{count}} seconde",
+    "RESEND_IN_other": "Renvoyer dans {{count}} secondes",
+    "RESET_LINK_RESENT": "Lien renvoyé.",
+    "BACK_TO_LOGIN": "Retour à la connexion",
+    "NEW_PASSWORD": "Nouveau mot de passe",
+    "CONFIRM_NEW_PASSWORD": "Confirmer le nouveau mot de passe",
+    "RESET_PASSWORD": "Réinitialiser le mot de passe",
+    "RESETTING_PASSWORD": "Réinitialisation en cours...",
+    "RESET_SUCCESS": "Votre mot de passe a été réinitialisé avec succès.",
+    "RESET_SIGNED_OUT": "Tous les appareils connectés à ce compte seront déconnectés. Connectez-vous avec votre nouveau mot de passe.",
+    "RESET_GO_TO_LOGIN": "Aller à la connexion",
+    "RESET_TOKEN_INVALID": "Ce lien est invalide ou a expiré. Veuillez en demander un nouveau.",
+    "REQUEST_NEW_LINK": "Demander un nouveau lien"
+  },
+  "FOOTER": {
+    "BRAND_TAGLINE": "Exercices de dactylo par {{parentSite}}",
+    "PRIVACY": "Confidentialité"
+  },
+  "PAGES": {
+    "NOT_FOUND": {
+      "TITLE": "Cette page s'est égarée",
+      "MESSAGE": "Quelque chose a fait tomber cette page de la table. Elle a peut-être été déplacée, ou n'a peut-être jamais existé.",
+      "HOME": "Retour à l'accueil"
+    },
+    "ACCOUNT": {
+      "TITLE": "Compte"
+    },
+    "LOGIN": {
+      "TITLE": "Connexion"
+    },
+    "REGISTER": {
+      "TITLE": "Inscription",
+      "VERIFY_TITLE": "Vérifiez votre courriel"
+    },
+    "GOOGLE_CALLBACK": {
+      "TITLE": "Connexion avec Google"
+    },
+    "VERIFY_EMAIL": {
+      "TITLE": "Vérifiez votre courriel",
+      "SUCCESS_TITLE": "Courriel vérifié"
+    },
+    "RESET_PASSWORD": {
+      "TITLE": "Réinitialiser le mot de passe",
+      "SENT_TITLE": "Vérifiez votre boîte de réception"
+    },
+    "NEW_PASSWORD": {
+      "TITLE": "Nouveau mot de passe",
+      "SUCCESS_TITLE": "Mot de passe modifié"
+    }
+  },
+  "SEO": {
+    "HOME": {
+      "TITLE": "Exercices de dactylo",
+      "DESCRIPTION": "Entraînez-vous à taper au clavier avec de l'actualité satirique, de la littérature classique, des poèmes et des citations, en anglais et en français."
+    },
+    "NOT_FOUND": {
+      "TITLE": "Page introuvable",
+      "DESCRIPTION": "Cette page n'existe pas. Retournez à l'accueil."
+    },
+    "ACCOUNT": {
+      "TITLE": "Compte"
+    },
+    "LOGIN": {
+      "TITLE": "Connexion"
+    },
+    "REGISTER": {
+      "TITLE": "Inscription"
+    },
+    "GOOGLE_CALLBACK": {
+      "TITLE": "Connexion en cours"
+    },
+    "VERIFY_EMAIL": {
+      "TITLE": "Vérifiez votre courriel"
+    },
+    "RESET_PASSWORD": {
+      "TITLE": "Réinitialiser le mot de passe"
+    },
+    "NEW_PASSWORD": {
+      "TITLE": "Nouveau mot de passe"
+    }
+  }
+}

@@ -1,0 +1,92 @@
+name: Deploy
+
+# Builds the app and publishes dist/ to GitHub Pages with GitHub's own Pages
+# actions. Runs when main changes (a release is merged into it) and by hand
+# (Actions tab → Deploy → Run workflow, on main).
+#
+# Needs, in the repository's settings:
+# - Pages → Build and deployment → Source: "GitHub Actions".
+# - Secrets and variables → Actions → repository secrets: VITE_API_URL,
+#   VITE_GOOGLE_CLIENT_ID, VITE_GOOGLE_REDIRECT_URI. The build writes them
+#   into the site's files, so they aren't secret; as secrets they stay out of
+#   the repository and are hidden in the run logs, which are public.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# The build only reads the repository; the deploy job asks for more below.
+permissions:
+  contents: read
+
+# One deploy at a time. A newer run waits; one that is publishing is never
+# cancelled half-way.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # main is production: a manual run started on another branch would
+      # publish code that hasn't been released
+      - name: Deploy from main only
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Deploys come from main only, not $GITHUB_REF_NAME"
+          exit 1
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Without VITE_API_URL the build still succeeds, but the site calls
+      # localhost:3001 (config.ts's fallback, meant for tests and CI) and its
+      # preconnect tag reads "%VITE_API_URL%": stop instead. Without the
+      # Google values the site only lacks Google sign-in: warn.
+      - name: Build
+        env:
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+          VITE_GOOGLE_REDIRECT_URI: ${{ secrets.VITE_GOOGLE_REDIRECT_URI }}
+        run: |
+          if [ -z "$VITE_API_URL" ]; then
+            echo "::error::VITE_API_URL is empty: add it under Settings → Secrets and variables → Actions"
+            exit 1
+          fi
+          if [ -z "$VITE_GOOGLE_CLIENT_ID" ] || [ -z "$VITE_GOOGLE_REDIRECT_URI" ]; then
+            echo "::warning::A Google sign-in value is empty: the site will offer no Google sign-in"
+          fi
+          npm run build
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # only what publishing needs (GitHub: "a minimum of pages: write and
+    # id-token: write"); this job runs no code from the repository
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
