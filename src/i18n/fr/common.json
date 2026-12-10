@@ -61,6 +61,7 @@
     "PASSWORDS_MISMATCH": "Les mots de passe ne correspondent pas.",
     "PASSWORD_RULES": "Votre mot de passe doit contenir\u00a0:",
     "PASSWORD_RULE_LENGTH": "Au moins {{min}} caractères",
+    "PASSWORD_RULE_MAX_LENGTH": "Au plus {{max}} caractères (les lettres accentuées et les émojis comptent pour 2 ou plus)",
     "PASSWORD_RULE_UPPERCASE": "Une lettre majuscule (A–Z)",
     "PASSWORD_RULE_LOWERCASE": "Une lettre minuscule (a–z)",
     "PASSWORD_RULE_NUMBER": "Un chiffre (0–9)",

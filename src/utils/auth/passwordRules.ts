@@ -2,6 +2,17 @@
 export const PASSWORD_MIN_LENGTH = 8;
 
 /**
+ * The most a password may hold, in UTF-8 bytes: bcrypt, which the backend
+ * hashes passwords with, reads no further, so two passwords that share their
+ * first 72 bytes would open the same account (plan 5.2). A plain letter is 1
+ * byte, an accented letter 2, an emoji 4.
+ */
+export const PASSWORD_MAX_BYTES = 72;
+
+/** Counts a password's bytes as the backend's `Buffer.byteLength` does. */
+const utf8 = new TextEncoder();
+
+/**
  * The rules a new password must meet: the backend's, copied here so the
  * register and new-password forms can show them from the start and check
  * them before sending. The backend checks them again, in this same order,
@@ -10,29 +21,45 @@ export const PASSWORD_MIN_LENGTH = 8;
  * the backend's own test cases).
  *
  * Each rule has the backend's code, the key of its line in the list shown
- * under the field, and the test a password must pass.
+ * under the field, whether that line is left out while the rule is met, and
+ * the test a password must pass.
  */
 export const PASSWORD_RULES = [
 	{
 		code: 'PASSWORD_TOO_SHORT',
 		label: 'AUTH.PASSWORD_RULE_LENGTH',
+		hiddenWhileMet: false,
 		// counted as the backend counts, in UTF-16 units: an emoji counts 2
 		isMetBy: (password: string) => password.length >= PASSWORD_MIN_LENGTH,
 	},
 	{
+		code: 'PASSWORD_TOO_LONG',
+		label: 'AUTH.PASSWORD_RULE_MAX_LENGTH',
+		// nearly no one reaches it: its line shows only while it's broken
+		// (owner, plan 5.2), so the list stays short for everyone else
+		hiddenWhileMet: true,
+		// in bytes, as the backend counts (TextEncoder and Buffer both write
+		// half an emoji as U+FFFD, 3 bytes, so they agree on every string)
+		isMetBy: (password: string) =>
+			utf8.encode(password).length <= PASSWORD_MAX_BYTES,
+	},
+	{
 		code: 'PASSWORD_NEEDS_UPPERCASE',
 		label: 'AUTH.PASSWORD_RULE_UPPERCASE',
+		hiddenWhileMet: false,
 		// A to Z only, like the backend: É or Ç don't count (the line says so)
 		isMetBy: (password: string) => /[A-Z]/.test(password),
 	},
 	{
 		code: 'PASSWORD_NEEDS_LOWERCASE',
 		label: 'AUTH.PASSWORD_RULE_LOWERCASE',
+		hiddenWhileMet: false,
 		isMetBy: (password: string) => /[a-z]/.test(password),
 	},
 	{
 		code: 'PASSWORD_NEEDS_NUMBER',
 		label: 'AUTH.PASSWORD_RULE_NUMBER',
+		hiddenWhileMet: false,
 		isMetBy: (password: string) => /[0-9]/.test(password),
 	},
 ] as const;

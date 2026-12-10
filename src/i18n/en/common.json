@@ -61,6 +61,7 @@
     "PASSWORDS_MISMATCH": "Passwords do not match.",
     "PASSWORD_RULES": "Your password needs:",
     "PASSWORD_RULE_LENGTH": "At least {{min}} characters",
+    "PASSWORD_RULE_MAX_LENGTH": "At most {{max}} characters (accented letters and emoji count as 2 or more)",
     "PASSWORD_RULE_UPPERCASE": "An uppercase letter (A–Z)",
     "PASSWORD_RULE_LOWERCASE": "A lowercase letter (a–z)",
     "PASSWORD_RULE_NUMBER": "A number (0–9)",

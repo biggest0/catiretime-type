@@ -3,6 +3,7 @@ import { LuCheck, LuCircle } from 'react-icons/lu';
 
 import { cn } from '@/lib/utils';
 import {
+	PASSWORD_MAX_BYTES,
 	PASSWORD_MIN_LENGTH,
 	PASSWORD_RULES,
 } from '@/utils/auth/passwordRules';
@@ -20,7 +21,8 @@ interface PasswordRulesProps {
  * A met rule shows a tick and turns green; an unmet one shows an empty
  * circle. The shape tells them apart without the colour, and each line ends
  * with a hidden "met" or "not met yet" for screen readers, which can see
- * neither.
+ * neither. A rule marked `hiddenWhileMet` (the length limit) shows only
+ * while the password breaks it.
  *
  * @param props.password - The password as typed so far.
  * @returns The list of rules.
@@ -34,21 +36,30 @@ export function PasswordRules({ password }: PasswordRulesProps) {
 			<ul className="mt-1 flex flex-col gap-0.5">
 				{PASSWORD_RULES.map((rule) => {
 					const met = rule.isMetBy(password);
+					if (met && rule.hiddenWhileMet) {
+						return null;
+					}
 					return (
 						<li
 							key={rule.code}
 							className={cn(
-								'flex items-center gap-2',
+								'flex items-start gap-2',
 								met ? 'text-success' : 'text-muted-foreground'
 							)}
 						>
+							{/* one line tall (h-lh), the icon drawn square in it: it sits
+								on the first line when the text wraps (the length limit
+								does on a phone) */}
 							{met ? (
-								<LuCheck aria-hidden className="size-3.5 shrink-0" />
+								<LuCheck aria-hidden className="h-lh w-3.5 shrink-0" />
 							) : (
-								<LuCircle aria-hidden className="size-3.5 shrink-0" />
+								<LuCircle aria-hidden className="h-lh w-3.5 shrink-0" />
 							)}
 							<span>
-								{t(rule.label, { min: PASSWORD_MIN_LENGTH })}
+								{t(rule.label, {
+									min: PASSWORD_MIN_LENGTH,
+									max: PASSWORD_MAX_BYTES,
+								})}
 								<span className="sr-only">
 									{', '}
 									{met

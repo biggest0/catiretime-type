@@ -81,6 +81,40 @@ test('a password that breaks a rule is caught before anything is sent', async ({
 	expect(registerCalls()).toBe(0);
 });
 
+// bcrypt reads only a password's first 72 bytes: the backend refuses more
+// (PASSWORD_TOO_LONG), and the page says so before sending (plan 5.2). An
+// accented letter is 2 bytes, so 38 characters are already 73.
+test('a password too long for the server is caught before anything is sent', async ({
+	page,
+}) => {
+	const registerCalls = await stubRegister(page);
+	await page.goto('/register');
+	const limit = page.getByText(
+		en.AUTH.PASSWORD_RULE_MAX_LENGTH.replace('{{max}}', '72')
+	);
+
+	await page.getByLabel('Email').fill(TEST_USER.email);
+	const password = page.getByLabel('Password', { exact: true });
+	const tooLong = 'Aa1' + 'é'.repeat(35);
+	await password.fill(tooLong.slice(0, -1));
+	// 71 bytes: the limit isn't mentioned
+	await expect(limit).toBeHidden();
+	await password.fill(tooLong);
+	await page.getByLabel(en.AUTH.CONFIRM_PASSWORD).fill(tooLong);
+	await page.getByRole('button', { name: 'Register' }).click();
+
+	await expect(password).toBeFocused();
+	await expect(page.getByText(en.AUTH.PASSWORD_RULES_UNMET)).toBeVisible();
+	await expect(limit).toBeVisible();
+	await expect(password).toHaveAccessibleDescription(
+		new RegExp(
+			`${escaped(en.AUTH.PASSWORD_RULE_MAX_LENGTH.replace('{{max}}', '72'))}` +
+				`\\s*,\\s*${escaped(en.AUTH.PASSWORD_RULE_NOT_MET)}`
+		)
+	);
+	expect(registerCalls()).toBe(0);
+});
+
 test('an email that already has an account is announced', async ({ page }) => {
 	await stubRegister(page, {
 		status: 409,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
 	newPasswordProblems,
+	PASSWORD_MAX_BYTES,
 	PASSWORD_MIN_LENGTH,
 	PASSWORD_RULES,
 	unmetPasswordRules,
@@ -20,16 +21,19 @@ const unmetCodes = (password: string) =>
 	unmetPasswordRules(password).map((rule) => rule.code);
 
 describe('passwordRules', () => {
-	it("lists the backend's four rules, in the order it checks them", () => {
+	it("lists the backend's five rules, in the order it checks them", () => {
 		// the first rule a password breaks is the code the backend answers
 		// with, so the order matters as much as the rules
 		expect(PASSWORD_RULES.map((rule) => rule.code)).toEqual([
 			'PASSWORD_TOO_SHORT',
+			'PASSWORD_TOO_LONG',
 			'PASSWORD_NEEDS_UPPERCASE',
 			'PASSWORD_NEEDS_LOWERCASE',
 			'PASSWORD_NEEDS_NUMBER',
 		]);
 		expect(PASSWORD_MIN_LENGTH).toBe(8);
+		// bcrypt reads no further (plan 5.2, handoff §12)
+		expect(PASSWORD_MAX_BYTES).toBe(72);
 	});
 
 	// The backend's own test cases for its password check, with the code it
@@ -65,6 +69,40 @@ describe('passwordRules', () => {
 		expect(unmetCodes('Égalité1')).toEqual(['PASSWORD_NEEDS_UPPERCASE']);
 	});
 
+	// The backend's own cases for its byte limit (handoff §12, `b2c659b`,
+	// read 2026-12-10), each byte count checked as the backend checks it.
+	it.each([
+		['Aa1' + 'x'.repeat(69), 72],
+		['Aa1' + 'é'.repeat(34), 71],
+		['Aa1' + '😀'.repeat(17), 71],
+	])('accepts %j, %i bytes, as the backend does', (password, bytes) => {
+		expect(new TextEncoder().encode(password).length).toBe(bytes);
+		expect(unmetCodes(password)).toEqual([]);
+	});
+
+	it.each([
+		['Aa1' + 'x'.repeat(70), 73],
+		['Aa1' + 'é'.repeat(35), 73],
+		['Aa1' + '😀'.repeat(18), 75],
+	])('refuses %j, %i bytes, as too long', (password, bytes) => {
+		expect(new TextEncoder().encode(password).length).toBe(bytes);
+		expect(unmetCodes(password)).toEqual(['PASSWORD_TOO_LONG']);
+	});
+
+	it('checks the byte limit before the letter and number rules', () => {
+		expect(unmetCodes('x'.repeat(80))[0]).toBe('PASSWORD_TOO_LONG');
+	});
+
+	it('counts half an emoji as the backend does', () => {
+		// a lone surrogate (half of an emoji's pair) is written as U+FFFD, 3
+		// bytes, by both the browser's TextEncoder and the backend's Buffer
+		const half = '\uD83D';
+		expect(unmetCodes('Aa1' + 'x'.repeat(66) + half)).toEqual([]);
+		expect(unmetCodes('Aa1' + 'x'.repeat(67) + half)).toEqual([
+			'PASSWORD_TOO_LONG',
+		]);
+	});
+
 	it('counts length the way the backend does', () => {
 		// both count UTF-16 units, so four emoji make eight
 		expect(unmetCodes('Ab1😀😀😀')).toEqual([]);
@@ -92,6 +130,14 @@ describe('newPasswordProblems', () => {
 			password: 'AUTH.PASSWORD_RULES_UNMET',
 			confirmation: 'AUTH.PASSWORDS_MISMATCH',
 		});
+	});
+
+	it('names a password too long for the server', () => {
+		const tooLong = 'Aa1' + 'x'.repeat(70);
+
+		expect(newPasswordProblems(tooLong, tooLong).password).toBe(
+			'AUTH.PASSWORD_RULES_UNMET'
+		);
 	});
 
 	it('compares the two exactly: a space is part of a password', () => {

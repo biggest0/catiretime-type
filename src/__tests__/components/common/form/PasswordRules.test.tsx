@@ -18,6 +18,15 @@ const LABELS = [
 const MET = en.AUTH.PASSWORD_RULE_MET;
 const NOT_MET = en.AUTH.PASSWORD_RULE_NOT_MET;
 
+/** The byte limit's English label, the number filled in. */
+const TOO_LONG_LABEL = en.AUTH.PASSWORD_RULE_MAX_LENGTH.replace(
+	'{{max}}',
+	'72'
+);
+
+/** A password that meets every rule but is one byte too long (73). */
+const TOO_LONG = 'Aa1' + 'x'.repeat(70);
+
 /**
  * Each rule's line, as a screen reader reads it.
  *
@@ -61,6 +70,27 @@ describe('PasswordRules', () => {
 			`${en.AUTH.PASSWORD_RULES} ${LABELS[0]}, ${MET} ` +
 				`${LABELS[1]}, ${NOT_MET} ${LABELS[2]}, ${MET} ${LABELS[3]}, ${MET}`
 		);
+	});
+
+	// Nearly no one reaches the limit, so its line shows only while the
+	// password breaks it (owner, plan 5.2).
+	it('shows the length limit only while the password is too long', () => {
+		const { rerender } = renderWithProviders(
+			<PasswordRules password={TOO_LONG} />
+		);
+
+		// second, where the backend checks it
+		expect(ruleLines()).toEqual([
+			`${LABELS[0]}, ${MET}`,
+			`${TOO_LONG_LABEL}, ${NOT_MET}`,
+			`${LABELS[1]}, ${MET}`,
+			`${LABELS[2]}, ${MET}`,
+			`${LABELS[3]}, ${MET}`,
+		]);
+
+		rerender(<PasswordRules password={TOO_LONG.slice(0, -1)} />);
+
+		expect(ruleLines()).toEqual(LABELS.map((label) => `${label}, ${MET}`));
 	});
 
 	it('updates as the password changes', () => {
