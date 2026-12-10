@@ -45,6 +45,9 @@ jobs:
 
   e2e:
     name: Playwright e2e
+    # If the browser install fails with apt's "Unable to locate package"
+    # (the Ubuntu 26.04 image sometimes has no Ubuntu archive), switch to:
+    # runs-on: ubuntu-24.04
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
