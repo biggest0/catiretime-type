@@ -81,10 +81,39 @@ function languagePages(): Plugin {
 	};
 }
 
+/**
+ * Writes `dist/404.html`, a copy of `dist/index.html`. GitHub Pages answers
+ * every address that has no file of its own (`/login`, a reload of
+ * `/account`) with the site's `404.html`, still with a 404 status: the app
+ * then starts and shows the right page. Without it, the host shows its own
+ * "not found" page instead. Listed after `languagePages()`, which rewrites
+ * `index.html` in the same step: plugins with the same hook run in order.
+ *
+ * @returns The plugin.
+ */
+function notFoundPage(): Plugin {
+	return {
+		name: 'catire:not-found-page',
+		apply: 'build',
+		enforce: 'post',
+		generateBundle(_options, bundle) {
+			const index = bundle['index.html'];
+			if (index?.type !== 'asset') {
+				this.error('index.html is missing from the build');
+			}
+			this.emitFile({
+				type: 'asset',
+				fileName: '404.html',
+				source: index.source,
+			});
+		},
+	};
+}
+
 // https://vite.dev/config/
 export default defineConfig({
 	define,
-	plugins: [react(), tailwindcss(), languagePages()],
+	plugins: [react(), tailwindcss(), languagePages(), notFoundPage()],
 	server: {
 		host: 'localhost',
 		port: 5173,

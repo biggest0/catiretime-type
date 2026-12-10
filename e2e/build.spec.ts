@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 import { SITE_NAME } from '../src/constants/site';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
@@ -25,6 +26,19 @@ test('the stylesheet embeds no font files', async ({ page }) => {
 
 	expect(stylesheet).toContain('@font-face');
 	expect(stylesheet).not.toContain('data:font');
+});
+
+// GitHub Pages answers every address that has no file of its own (/login, a
+// reload of /account) with the site's 404.html, or with its own "not found"
+// page when there's none. The build copies the app's page there
+// (vite.config.ts, notFoundPage). Read from dist/ itself: the preview answers
+// a missing /404.html with index.html, so asking it would pass without one.
+test('the host answers addresses without a file with the app', () => {
+	const dist = new URL('../dist/', import.meta.url);
+
+	const notFoundPage = readFileSync(new URL('404.html', dist), 'utf8');
+
+	expect(notFoundPage).toBe(readFileSync(new URL('index.html', dist), 'utf8'));
 });
 
 // What a search engine gets before any JavaScript runs: the build writes one
