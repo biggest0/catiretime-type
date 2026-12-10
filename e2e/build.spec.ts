@@ -1,12 +1,19 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-import { SITE_NAME } from '../src/constants/site';
+import { SEARCH_INDEXING, SITE_NAME } from '../src/constants/site';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
 import fr from '../src/i18n/fr/common.json' with { type: 'json' };
 import { stubAnonymousVisitor } from './support/stubApi';
 
 // Checks on the files the build ships, read from the running preview.
+
+/**
+ * The robots directive's start: every page says `noindex` until launch
+ * (SEARCH_INDEXING, plan 5.3c). The full texts are checked by the rule's own
+ * unit test (`robots.ts` can't be imported here: it uses the `@/` alias).
+ */
+const ROBOTS = SEARCH_INDEXING ? /^index,/ : /^noindex,/;
 
 test.beforeEach(async ({ page }) => {
 	await stubAnonymousVisitor(page);
@@ -63,6 +70,12 @@ test.describe('without JavaScript', () => {
 				'content',
 				texts.SEO.HOME.DESCRIPTION
 			);
+			// noindex until launch (SEARCH_INDEXING, plan 5.3c): Google may not
+			// run a noindex page's JavaScript, so this copy is the one that counts
+			await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+				'content',
+				ROBOTS
+			);
 			const canonical = await page
 				.locator('link[rel="canonical"]')
 				.getAttribute('href');
@@ -83,4 +96,18 @@ test.describe('without JavaScript', () => {
 			]);
 		});
 	}
+});
+
+// Crawlers that do run the page see the same directive once the app has
+// set the page's tags (PageMeta), so the two never disagree.
+test('the running app keeps the robots directive the HTML shipped', async ({
+	page,
+}) => {
+	await page.goto('/');
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+	await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+		'content',
+		ROBOTS
+	);
 });

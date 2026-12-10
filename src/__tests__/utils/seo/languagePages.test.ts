@@ -7,6 +7,7 @@ import { localePath } from '@/i18n/languageAddress';
 import { LANGUAGES } from '@/i18n/languages';
 import { resources } from '@/i18n/resources';
 import { languagePages, pageHtml } from '@/utils/seo/languagePages';
+import { ROBOTS_NOINDEX, robotsDirective } from '@/utils/seo/robots';
 // the real index.html: the build rewrites the tags it ships
 import indexHtml from '@/../index.html?raw';
 
@@ -29,6 +30,7 @@ function tagsOf(html: string) {
 		lang: page.documentElement.lang,
 		title: page.title,
 		description: value('meta[name="description"]'),
+		robots: value('meta[name="robots"]'),
 		canonical: value('link[rel="canonical"]', 'href'),
 		ogUrl: value('meta[property="og:url"]'),
 		ogTitle: value('meta[property="og:title"]'),
@@ -75,6 +77,8 @@ describe('languagePages', () => {
 				lang: code,
 				title: `${TITLE} | ${SITE_NAME}`,
 				description: [DESCRIPTION],
+				// noindex until launch (SEARCH_INDEXING, plan 5.3c)
+				robots: [robotsDirective(false)],
 				canonical: [url],
 				ogUrl: [url],
 				ogTitle: [`${TITLE} | ${SITE_NAME}`],
@@ -106,6 +110,7 @@ describe('pageHtml', () => {
 		language: 'fr',
 		title: 'Titre',
 		description: 'Description',
+		robots: ROBOTS_NOINDEX,
 		url: `${SITE_URL}/fr/`,
 		ogLocale: 'fr_CA',
 		ogLocaleAlternates: ['en_CA'],
@@ -123,6 +128,10 @@ describe('pageHtml', () => {
 		expect(parsed.title).toBe('A "quoted" <b>title</b> & more');
 		expect(parsed.description).toEqual(['Say "hi" <now>']);
 		expect(html).not.toContain('<b>title</b>');
+	});
+
+	it("writes the robots directive it is given, in place of index.html's", () => {
+		expect(tagsOf(pageHtml(indexHtml, tags)).robots).toEqual([ROBOTS_NOINDEX]);
 	});
 
 	it('stops the build when index.html no longer has a tag it rewrites', () => {

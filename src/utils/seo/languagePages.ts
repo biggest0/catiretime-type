@@ -3,6 +3,7 @@ import { SITE_NAME } from '@/constants/site';
 import { localePath } from '@/i18n/languageAddress';
 import { LANGUAGES } from '@/i18n/languages';
 import { resources } from '@/i18n/resources';
+import { robotsDirective } from '@/utils/seo/robots';
 import {
 	absoluteUrl,
 	canonicalPath,
@@ -35,6 +36,8 @@ export interface PageTags {
 	/** The full title, `… | Çatire Type`. */
 	title: string;
 	description: string;
+	/** The robots directive (`robotsDirective`). */
+	robots: string;
 	/** The page's absolute address: its canonical and `og:url`. */
 	url: string;
 	ogLocale: string;
@@ -87,7 +90,7 @@ function replaceOne(
 
 /**
  * One page's HTML: index.html with its language, title, description,
- * addresses and language tags replaced, and its `hreflang` links added
+ * robots directive, addresses and language tags replaced, and its `hreflang` links added
  * after the canonical. Everything else stays as it was.
  *
  * @param template - The built index.html.
@@ -123,6 +126,12 @@ export function pageHtml(template: string, tags: PageTags): string {
 		/<meta\s+name="description"\s+content="[^"]*"\s*\/>/,
 		meta('name', 'description', tags.description),
 		'description'
+	);
+	html = replaceOne(
+		html,
+		/<meta\s+name="robots"\s+content="[^"]*"\s*\/>/,
+		meta('name', 'robots', tags.robots),
+		'robots'
 	);
 	html = replaceOne(
 		html,
@@ -193,6 +202,8 @@ export function languagePages(
 					language: code,
 					title,
 					description: DESCRIPTION,
+					// noindex everywhere until launch (SEARCH_INDEXING)
+					robots: robotsDirective(false),
 					url: absoluteUrl(address),
 					ogLocale,
 					ogLocaleAlternates: LANGUAGES.filter(

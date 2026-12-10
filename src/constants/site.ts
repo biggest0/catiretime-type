@@ -1,7 +1,7 @@
 /**
  * The app's identity. An app built from this one changes `SITE_NAME` and
- * `APP_ID`; the Çatire links (`PARENT_SITE`, `SOCIAL_PROFILES`) are shared
- * by every app.
+ * `APP_ID`, and starts with `SEARCH_INDEXING` off until its own launch; the
+ * Çatire links (`PARENT_SITE`, `SOCIAL_PROFILES`) are shared by every app.
  *
  * `index.html` can't import this module, so its `<title>` and `og:` tags hold
  * copies of `SITE_NAME`: change a value here, then there.
@@ -18,6 +18,15 @@ export const SITE_NAME = 'Çatire Type';
  * matching entry.
  */
 export const APP_ID = 'type';
+
+/**
+ * Whether search engines may list the site's pages. `false` until launch
+ * (plan 5.3c; plan 15.2 sets it to `true`): every page then says `noindex`,
+ * in the built HTML and once the app runs (`robotsDirective`). Pages kept
+ * out of search for their own reasons stay out either way. Never use
+ * `robots.txt` for this: a blocked page's `noindex` is never read.
+ */
+export const SEARCH_INDEXING = false;
 
 /** Çatire Time, the site this app belongs to. The footer links to it. */
 export const PARENT_SITE = {

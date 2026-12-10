@@ -12,6 +12,7 @@ import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
 import i18n from '@/i18n/config';
 import { LANGUAGES } from '@/i18n/languages';
+import { ROBOTS_NOINDEX, robotsDirective } from '@/utils/seo/robots';
 // the real index.html, so the tests edit the tags the app actually ships
 import indexHtml from '@/../index.html?raw';
 
@@ -117,14 +118,14 @@ describe('PageMeta', () => {
 
 	it('keeps noindex pages out of search results', () => {
 		renderAt(<PageMeta title="Sign in" noindex />);
-		expect(headValue('meta[name="robots"]')).toBe('noindex, follow');
+		expect(headValue('meta[name="robots"]')).toBe(ROBOTS_NOINDEX);
 	});
 
-	it('lets other pages be indexed', () => {
+	// indexed once the site is open to search (SEARCH_INDEXING); until launch,
+	// noindex like every page (plan 5.3c). The rule's own test covers both.
+	it('lets other pages be indexed when the site is open to search', () => {
 		renderAt(<PageMeta title="Home" />);
-		expect(headValue('meta[name="robots"]')).toBe(
-			'index, follow, max-image-preview:large'
-		);
+		expect(headValue('meta[name="robots"]')).toBe(robotsDirective(false));
 	});
 
 	it('builds the canonical URL from the address, without query or hash', () => {

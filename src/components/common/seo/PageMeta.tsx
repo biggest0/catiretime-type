@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 
 import { SITE_NAME } from '@/constants/site';
 import { LANGUAGES } from '@/i18n/languages';
+import { robotsDirective } from '@/utils/seo/robots';
 import { absoluteUrl, languageVersions } from '@/utils/seo/urlUtils';
 
 interface PageMetaProps {
@@ -12,9 +13,6 @@ interface PageMetaProps {
 	path?: string;
 	noindex?: boolean;
 }
-
-const ROBOTS_INDEX = 'index, follow, max-image-preview:large';
-const ROBOTS_NOINDEX = 'noindex, follow';
 
 /**
  * Sets a `<meta>` tag's content, editing the existing tag so there's only
@@ -132,7 +130,7 @@ function setLanguageVersionLinks(versions: readonly [string, string][]) {
  *   current one; the query and hash are always dropped.
  * @param props.noindex - Keep the page out of search results (account and
  *   sign-in pages, typing runs, not found), while its links are still
- *   followed.
+ *   followed. Until launch every page is kept out (`SEARCH_INDEXING`).
  * @returns Nothing visible.
  */
 export function PageMeta({
@@ -158,7 +156,8 @@ export function PageMeta({
 		// edits index.html's <title> rather than adding a second one
 		document.title = fullTitle;
 		setMetaTag('name', 'description', metaDescription);
-		setMetaTag('name', 'robots', noindex ? ROBOTS_NOINDEX : ROBOTS_INDEX);
+		// the same rule as the built HTML (noindex everywhere until launch)
+		setMetaTag('name', 'robots', robotsDirective(noindex));
 		setLinkTag('canonical', canonical);
 		// the page in every language; none for a page kept out of search
 		setLanguageVersionLinks(noindex ? [] : languageVersions(address));
