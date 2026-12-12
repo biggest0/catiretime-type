@@ -6,7 +6,11 @@ import { SITE_NAME } from '../src/constants/site';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
 import { contrast } from './support/contrast';
 import { findTabKey } from './support/keyboard';
-import { stubAnonymousVisitor, TEST_USER } from './support/stubApi';
+import {
+	giveSessionHint,
+	stubAnonymousVisitor,
+	TEST_USER,
+} from './support/stubApi';
 
 // Keyboard users find their place by the focus ring. index.css draws one ring
 // for every link and button; the first tests walk the whole page with Tab
@@ -232,6 +236,7 @@ test('Tab reaches nothing under the loading cat, and the page once it goes (owne
 	// the session check waits for an answer, given below: until then the
 	// account page shows the cat over the header and footer
 	let sessionCheck: Route | undefined;
+	await giveSessionHint(page);
 	await page.route('**/auth/user/refresh', (route) => {
 		sessionCheck = route;
 	});

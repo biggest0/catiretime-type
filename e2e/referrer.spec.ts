@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/test';
 
 import en from '../src/i18n/en/common.json' with { type: 'json' };
-import { stubAnonymousVisitor, stubResetPassword } from './support/stubApi';
+import {
+	giveSessionHint,
+	stubAnonymousVisitor,
+	stubResetPassword,
+} from './support/stubApi';
 
 // index.html's referrer policy (owner BD1). The new-password page's address
 // holds the emailed one-time token; without the policy, browsers name that
@@ -36,6 +40,9 @@ test('no request from the new-password page names the page it came from (owner B
 		)
 	);
 	await stubResetPassword(page);
+	// a session hint (one that outlived its session: the check is refused),
+	// so the startup session check is among the requests looked at
+	await giveSessionHint(page);
 
 	await page.goto(LINK);
 	await page.getByLabel(en.AUTH.NEW_PASSWORD, { exact: true }).fill(GOOD);

@@ -1,3 +1,14 @@
+// Cookies: set by the backend, only read here.
+
+/**
+ * The backend's session hint (`1`): set with the session's HttpOnly cookies,
+ * readable on every Çatire app's host, cleared at sign-out. Its name is the
+ * backend's, shared by every Çatire app. It only says a session may exist:
+ * page code never deletes it (two tabs refreshing at once could lose a valid
+ * session's hint), and the backend never trusts it.
+ */
+export const SHARED_SESSION_COOKIE = 'catire_session';
+
 // localStorage keys. Each one names data already saved in visitors' browsers:
 // renaming a key silently loses what they stored under the old name.
 

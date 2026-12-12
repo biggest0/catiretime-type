@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import en from '../src/i18n/en/common.json' with { type: 'json' };
 import {
+	AUTH_USER,
 	GOOGLE_OAUTH_RETURN_TO,
 	GOOGLE_OAUTH_STATE,
 } from '../src/constants/keys';
@@ -16,6 +17,33 @@ import {
 
 test.beforeEach(async ({ page }) => {
 	await stubAnonymousVisitor(page);
+});
+
+// The backend's session hint cookie says whether a session may exist; without
+// it there's none on any Çatire app (signed out there, or never signed in).
+test('without the session hint, nothing is asked and a saved user is forgotten', async ({
+	page,
+}) => {
+	const sessionChecks: string[] = [];
+	page.on('request', (request) => {
+		if (request.url().endsWith('/auth/user/refresh')) {
+			sessionChecks.push(request.url());
+		}
+	});
+	// a user saved on an earlier visit, as a sign-in here leaves it
+	await page.addInitScript(([key, user]) => localStorage.setItem(key, user), [
+		AUTH_USER,
+		JSON.stringify(TEST_USER),
+	] as const);
+	await page.goto('/');
+
+	await expect(
+		page.getByRole('banner').getByRole('link', { name: 'Log In' })
+	).toBeVisible();
+	expect(
+		await page.evaluate((key) => localStorage.getItem(key), AUTH_USER)
+	).toBe(null);
+	expect(sessionChecks).toEqual([]);
 });
 
 test('signing in returns to the page the visitor logged in from', async ({

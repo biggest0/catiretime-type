@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AUTH_USER } from '@/constants/keys';
+import { AUTH_USER, SHARED_SESSION_COOKIE } from '@/constants/keys';
 
 const user = { id: 'u1', email: 'cat@example.com' };
 
@@ -68,6 +68,22 @@ function holdRefresh(otherAnswer: () => Response) {
 	};
 }
 
+/**
+ * Sets the backend's session hint cookie, as a sign-in on any Çatire app
+ * does, so the startup check asks the server.
+ */
+function giveSessionHint() {
+	document.cookie = `${SHARED_SESSION_COOKIE}=1`;
+}
+
+/** Removes every cookie the test set, so the next test starts without any. */
+function clearCookies() {
+	for (const cookie of document.cookie.split(';')) {
+		const name = cookie.split('=')[0].trim();
+		if (name) document.cookie = `${name}=; max-age=0`;
+	}
+}
+
 /** Lets everything that can run now run, before the test looks. */
 function settle(): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, 0));
@@ -76,6 +92,7 @@ function settle(): Promise<void> {
 afterEach(() => {
 	vi.restoreAllMocks();
 	localStorage.clear();
+	clearCookies();
 });
 
 describe('authStore on load', () => {
@@ -285,6 +302,7 @@ describe('authStore.refresh', () => {
 
 describe('authStore.bootstrap', () => {
 	it('takes the user from the server, then stops loading', async () => {
+		giveSessionHint();
 		const authStore = await loadStore();
 		vi.spyOn(globalThis, 'fetch').mockResolvedValue(
 			jsonResponse({ user }, 200)
@@ -300,6 +318,7 @@ describe('authStore.bootstrap', () => {
 	});
 
 	it('stops loading when there is no session', async () => {
+		giveSessionHint();
 		saveUser(user);
 		const authStore = await loadStore();
 		vi.spyOn(globalThis, 'fetch').mockResolvedValue(
@@ -316,8 +335,90 @@ describe('authStore.bootstrap', () => {
 	});
 });
 
+// The backend sets a readable hint cookie beside the session's HttpOnly
+// ones, on every Çatire app's host, and clears it at sign-out (plan 5.2).
+describe('authStore.bootstrap and the session hint', () => {
+	it('asks nothing without the hint, and stops loading signed out', async () => {
+		const authStore = await loadStore();
+		const fetchStub = vi.spyOn(globalThis, 'fetch');
+
+		await authStore.bootstrap();
+
+		expect(fetchStub).not.toHaveBeenCalled();
+		expect(authStore.getState()).toEqual({
+			user: null,
+			isAuthenticated: false,
+			isLoading: false,
+		});
+	});
+
+	it('forgets a saved user when the hint is gone', async () => {
+		// signed out on another Çatire app, or the session's time ran out:
+		// either way the backend's hint is gone and the saved user is stale
+		saveUser(user);
+		const authStore = await loadStore();
+		const fetchStub = vi.spyOn(globalThis, 'fetch');
+
+		await authStore.bootstrap();
+
+		expect(fetchStub).not.toHaveBeenCalled();
+		expect(authStore.getState()).toMatchObject({
+			user: null,
+			isAuthenticated: false,
+		});
+		expect(localStorage.getItem(AUTH_USER)).toBeNull();
+	});
+
+	it('finds the hint among other cookies', async () => {
+		document.cookie = 'theme=dark';
+		giveSessionHint();
+		document.cookie = 'other=1';
+		const authStore = await loadStore();
+		const fetchStub = vi
+			.spyOn(globalThis, 'fetch')
+			.mockResolvedValue(jsonResponse({ user }, 200));
+
+		await authStore.bootstrap();
+
+		expect(fetchStub).toHaveBeenCalledOnce();
+		expect(authStore.getState().user).toEqual(user);
+	});
+
+	it.each([
+		['a longer name', `${SHARED_SESSION_COOKIE}_old=1`],
+		['a name ending in it', `x${SHARED_SESSION_COOKIE}=1`],
+		['no value', `${SHARED_SESSION_COOKIE}=`],
+	])('takes no cookie with %s for the hint', async (_label, cookie) => {
+		document.cookie = cookie;
+		const authStore = await loadStore();
+		const fetchStub = vi.spyOn(globalThis, 'fetch');
+
+		await authStore.bootstrap();
+
+		expect(fetchStub).not.toHaveBeenCalled();
+	});
+
+	it('asks the server when the cookies cannot be read', async () => {
+		// a sandboxed frame throws on document.cookie: check, as without the
+		// hint, rather than show a possibly signed-in visitor signed out
+		vi.spyOn(document, 'cookie', 'get').mockImplementation(() => {
+			throw new DOMException('Cookies are blocked', 'SecurityError');
+		});
+		const authStore = await loadStore();
+		const fetchStub = vi
+			.spyOn(globalThis, 'fetch')
+			.mockResolvedValue(jsonResponse({ user }, 200));
+
+		await authStore.bootstrap();
+
+		expect(fetchStub).toHaveBeenCalledOnce();
+		expect(authStore.getState().user).toEqual(user);
+	});
+});
+
 describe('authStore: sign-in and sign-out wait for a refresh on its way', () => {
 	it('keeps a sign-in made while the startup check is still out', async () => {
+		giveSessionHint();
 		const authStore = await loadStore();
 		const { calls, answerRefresh } = holdRefresh(() =>
 			jsonResponse({ user }, 200)
@@ -368,6 +469,7 @@ describe('authStore: sign-in and sign-out wait for a refresh on its way', () => 
 
 describe('authStore.refreshUser', () => {
 	it('waits for a refresh on its way, then asks again', async () => {
+		giveSessionHint();
 		saveUser({ ...user, emailVerified: false });
 		const authStore = await loadStore();
 		const { calls, answerRefresh } = holdRefresh(() => jsonResponse({}, 200));
@@ -403,6 +505,7 @@ describe('authStore.refreshUser', () => {
 	});
 
 	it('asks nothing when the refresh it waited for signed the visitor out', async () => {
+		giveSessionHint();
 		saveUser(user);
 		const authStore = await loadStore();
 		const { calls, answerRefresh } = holdRefresh(() => jsonResponse({}, 200));

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import en from '../src/i18n/en/common.json' with { type: 'json' };
 import {
+	giveSessionHint,
 	stubAnonymousVisitor,
 	stubLogin,
 	stubResendVerification,
@@ -55,6 +56,7 @@ test("then a signed-in visitor's account page no longer says not verified (owner
 	// the session check answers as the backend would at that moment: not
 	// verified until the link has been checked
 	let sessionChecks = 0;
+	await giveSessionHint(page);
 	await page.route('**/auth/user/refresh', (route) => {
 		sessionChecks += 1;
 		const user = { ...TEST_USER, email_verified: tokens().length > 0 };
