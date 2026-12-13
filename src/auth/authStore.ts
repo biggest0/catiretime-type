@@ -6,7 +6,7 @@ import {
 	postRefreshToken,
 	postRegister,
 } from '@/api/authApi';
-import { AUTH_USER } from '@/constants/keys';
+import { AUTH_USER, SHARED_SESSION_COOKIE } from '@/constants/keys';
 import type { AuthUser } from '@/types/authTypes';
 
 // The session as the app knows it. The real session is the backend's HttpOnly
@@ -117,16 +117,24 @@ function signOut(): void {
 }
 
 /**
- * Whether a session might exist, so startup should check. Always true for
- * now: page code can't see the HttpOnly session cookies, and a visitor who
- * signed in on another Çatire app has nothing saved here. Once sign-in also
- * sets a cookie that page code can read, check it here, so visitors without
- * a session skip the call.
+ * Whether a session might exist, so startup should check. Page code can't see
+ * the HttpOnly session cookies, so the backend sets a readable hint beside
+ * them (`SHARED_SESSION_COOKIE`) on every Çatire app's host, and clears it at
+ * sign-out: a visitor who signed in on another Çatire app has it too.
  *
- * @returns `true` when startup should ask the server.
+ * @returns `true` when the hint is there, or when cookies can't be read (a
+ *   sandboxed frame throws): checking costs one request, while skipping would
+ *   show a signed-in visitor signed out.
  */
 function hasSessionHint(): boolean {
-	return true;
+	try {
+		return document.cookie.split(';').some((cookie) => {
+			const [name, value] = cookie.trim().split('=');
+			return name === SHARED_SESSION_COOKIE && Boolean(value);
+		});
+	} catch {
+		return true;
+	}
 }
 
 /** The refresh in progress, shared by everyone who asks meanwhile. */
@@ -189,6 +197,9 @@ async function waitForRefresh(): Promise<void> {
 async function bootstrap(): Promise<void> {
 	try {
 		if (hasSessionHint()) await refresh();
+		// No hint: the visitor signed out on some Çatire app, or never signed
+		// in, or the session ran out. A user saved here is out of date.
+		else signOut();
 	} finally {
 		setState({ isLoading: false });
 	}

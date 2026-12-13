@@ -1,5 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 
+import { SHARED_SESSION_COOKIE } from '../../src/constants/keys';
+
 /** The user the fake backend signs in. */
 export const TEST_USER = { id: 'user-1', email: 'reader@example.com' };
 
@@ -14,9 +16,30 @@ export interface Refusal {
 }
 
 /**
- * Answers the backend calls every page load makes, as for a visitor with no
- * session, so e2e tests never reach a real server. The startup session check
- * gets a 401.
+ * Sets the backend's session hint cookie, as the backend does beside the
+ * session's own cookies, so the page's startup check asks the server. On the
+ * preview's host, `localhost`, which every port shares (as in development).
+ * The stubs that sign someone in call it; call it yourself only for a page
+ * that answers the check its own way (`page.route` on the refresh).
+ *
+ * @param page - The test's page.
+ */
+export async function giveSessionHint(page: Page): Promise<void> {
+	await page.context().addCookies([
+		{
+			name: SHARED_SESSION_COOKIE,
+			value: '1',
+			domain: 'localhost',
+			path: '/',
+		},
+	]);
+}
+
+/**
+ * Answers the backend calls every page load can make, as for a visitor with
+ * no session, so e2e tests never reach a real server. Without the session
+ * hint the page makes no startup check; with it (one that outlived its
+ * session), the check gets a 401.
  *
  * @param page - The test's page.
  */
@@ -30,11 +53,11 @@ export async function stubAnonymousVisitor(page: Page): Promise<void> {
 }
 
 /**
- * Answers the startup session check as for a visitor with a valid session:
- * it returns `TEST_USER`, and the app signs them in. Page code can't see the
- * session's cookies, so this answer is all a signed-in visitor is to it;
- * nothing is saved in the browser first, as for someone who signed in on
- * another app that shares the session.
+ * Makes the visitor one with a valid session: sets the session hint, and the
+ * startup check returns `TEST_USER`, so the app signs them in. Page code
+ * can't see the session's cookies, so the hint and this answer are all a
+ * signed-in visitor is to it; nothing is saved in `localStorage` first, as
+ * for someone who signed in on another app that shares the session.
  *
  * Call it after `stubAnonymousVisitor()` (each spec's `beforeEach`): of two
  * answers for the same address, Playwright uses the one added last.
@@ -53,26 +76,31 @@ export async function stubSignedInVisitor(
 		emailVerified === undefined
 			? TEST_USER
 			: { ...TEST_USER, email_verified: emailVerified };
+	await giveSessionHint(page);
 	await page.route('**/auth/user/refresh', (route) =>
 		route.fulfill({ status: 200, json: { user } })
 	);
 }
 
 /**
- * Answers a call that signs someone in: with `TEST_USER`, or with the
+ * Answers a call that signs someone in: with `TEST_USER` and the session
+ * hint, as the backend sets it with the session's cookies, or with the
  * refusal given.
  *
+ * @param page - The test's page.
  * @param route - The intercepted request.
  * @param refusal - The error answer to give instead, if any.
  * @param okStatus - The status of a success (201 when an account is made).
  * @returns Playwright's promise for the answer.
  */
-function answerWithUser(
+async function answerWithUser(
+	page: Page,
 	route: Route,
 	refusal: Refusal | undefined,
 	okStatus = 200
 ): Promise<void> {
 	if (!refusal) {
+		await giveSessionHint(page);
 		return route.fulfill({ status: okStatus, json: { user: TEST_USER } });
 	}
 	const { status, ...body } = refusal;
@@ -90,7 +118,7 @@ function answerWithUser(
  */
 export async function stubLogin(page: Page, refusal?: Refusal): Promise<void> {
 	await page.route('**/auth/user/login', (route) =>
-		answerWithUser(route, refusal)
+		answerWithUser(page, route, refusal)
 	);
 }
 
@@ -111,7 +139,7 @@ export async function stubRegister(
 	let calls = 0;
 	await page.route('**/auth/user/register', (route) => {
 		calls += 1;
-		return answerWithUser(route, refusal, 201);
+		return answerWithUser(page, route, refusal, 201);
 	});
 	return () => calls;
 }
@@ -244,16 +272,17 @@ export async function stubResetPassword(
 }
 
 /**
- * Answers the sign-out call, as the backend does (it clears the session's
- * cookies, which page code never sees).
+ * Answers the sign-out call, as the backend does: it clears the session's
+ * cookies, which page code never sees, and the session hint.
  *
  * @param page - The test's page.
  * @returns How many sign-out calls the page has made so far, read when called.
  */
 export async function stubLogout(page: Page): Promise<() => number> {
 	let calls = 0;
-	await page.route('**/auth/user/logout', (route) => {
+	await page.route('**/auth/user/logout', async (route) => {
 		calls += 1;
+		await page.context().clearCookies({ name: SHARED_SESSION_COOKIE });
 		return route.fulfill({
 			status: 200,
 			json: { message: 'Logged out successfully' },
@@ -274,6 +303,6 @@ export async function stubGoogleExchange(
 	refusal?: Refusal
 ): Promise<void> {
 	await page.route('**/auth/user/google/exchange', (route) =>
-		answerWithUser(route, refusal)
+		answerWithUser(page, route, refusal)
 	);
 }
