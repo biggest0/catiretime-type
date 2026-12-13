@@ -9,6 +9,7 @@ import { RouteFocus } from '@/components/layout/navigation/RouteFocus';
 import { PAGE_ROUTES } from '@/constants/routes';
 import { useLanguageSwitch } from '@/hooks/useLanguageSwitch';
 import i18n from '@/i18n/config';
+import en from '@/i18n/en/common.json';
 import { localePath } from '@/i18n/languageAddress';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
 
@@ -113,7 +114,7 @@ describe('RouteFocus in the app', () => {
 
 		const heading = await screen.findByRole('heading', {
 			level: 1,
-			name: 'This page wandered off',
+			name: en.PAGES.PRIVACY.TITLE,
 		});
 		// focus moves a moment after the heading is on the page
 		await waitFor(() => expect(heading).toHaveFocus());

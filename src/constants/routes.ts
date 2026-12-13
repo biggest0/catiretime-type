@@ -29,8 +29,7 @@ export const PAGE_ROUTES = {
 	// these two paths, so renaming one breaks that flow.
 	VERIFY_EMAIL: '/account/verification',
 	GOOGLE_CALLBACK: '/auth/google/callback',
-	// The footer links here. The page isn't written yet: until it is, this
-	// path shows the not-found page.
+	// The footer links here.
 	PRIVACY: '/privacy',
 } as const;
 
