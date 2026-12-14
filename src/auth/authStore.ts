@@ -13,7 +13,7 @@ import type { AuthUser } from '@/types/authTypes';
 // cookies, which page code can't read; this store keeps the user they belong
 // to, so the UI can show who's signed in. It lives outside React because
 // non-React code (the API layer) must refresh it too. Components read it
-// through useAuth().
+// through useAuth(). Other tabs of this app keep it in step (followOtherTab).
 
 /** What the store holds. */
 export interface AuthState {
@@ -46,17 +46,28 @@ function isAuthUser(value: unknown): value is AuthUser {
 }
 
 /**
- * Reads the user saved at the last sign-in. Never throws.
+ * Reads the text saved under `AUTH_USER`. Never throws.
  *
- * @returns The saved user, or null when there's none, or it's unreadable or
- * not a user.
+ * @returns The saved text, or null when there's none or storage is blocked.
  */
-function readSavedUser(): AuthUser | null {
+function readSavedText(): string | null {
 	try {
-		const raw = localStorage.getItem(AUTH_USER);
-		if (raw === null) return null;
+		return localStorage.getItem(AUTH_USER);
+	} catch {
+		return null;
+	}
+}
 
-		const saved: unknown = JSON.parse(raw);
+/**
+ * Turns saved text back into the user. Never throws.
+ *
+ * @param text - What was saved under `AUTH_USER`, or null.
+ * @returns The user, or null when there's none, or it's corrupt or not a user.
+ */
+function parseSavedUser(text: string | null): AuthUser | null {
+	if (text === null) return null;
+	try {
+		const saved: unknown = JSON.parse(text);
 		return isAuthUser(saved) ? saved : null;
 	} catch {
 		return null;
@@ -78,7 +89,7 @@ function saveUser(user: AuthUser | null): void {
 	}
 }
 
-const savedUser = readSavedUser();
+const savedUser = parseSavedUser(readSavedText());
 
 let state: AuthState = {
 	user: savedUser,
@@ -117,6 +128,31 @@ function signOut(): void {
 }
 
 /**
+ * Follows a sign-in or sign-out in another tab of this app. The browser
+ * shares the session cookies between tabs, so a session started or ended in
+ * one is started or ended in all. The browser sends `storage` to every other
+ * tab when one changes the saved user, never to the tab that changed it.
+ * Saves nothing: that tab already has.
+ *
+ * @param event - The browser's notice of the change.
+ */
+function followOtherTab(event: StorageEvent): void {
+	// another key, or a clear() of all storage (no key), which says nothing
+	// about the session: its cookies are still there
+	if (event.key !== AUTH_USER) return;
+
+	if (event.newValue === null) {
+		setState({ user: null, isAuthenticated: false });
+		return;
+	}
+	// a value that isn't a user leaves this tab as it is
+	const user = parseSavedUser(event.newValue);
+	if (user) setState({ user, isAuthenticated: true });
+}
+
+window.addEventListener('storage', followOtherTab);
+
+/**
  * Whether a session might exist, so startup should check. Page code can't see
  * the HttpOnly session cookies, so the backend sets a readable hint beside
  * them (`SHARED_SESSION_COOKIE`) on every Çatire app's host, and clears it at
@@ -141,20 +177,63 @@ function hasSessionHint(): boolean {
 let inflightRefresh: Promise<boolean> | null = null;
 
 /**
- * Asks the server for fresh session cookies, once.
+ * How long to wait before asking again after a refused refresh: long enough
+ * for the answer that won the race to have set its new cookie.
+ */
+export const REFRESH_RETRY_DELAY_MS = 300;
+
+/**
+ * Whether the server said there's no valid session.
+ *
+ * @param error - What a refresh threw.
+ * @returns `true` for a 401. Offline, a server error or an answer without a
+ *   user say nothing about the session.
+ */
+function isNoSession(error: unknown): boolean {
+	return error instanceof ApiError && error.status === 401;
+}
+
+/**
+ * Asks the server for fresh session cookies, and once more after a refusal.
+ * Two tabs, or this app and another Çatire app, can send the same refresh
+ * cookie at once: the server renews the session for the first and refuses
+ * the second, whose browser holds the first one's new cookie a moment later.
+ * The same cookie refused twice means the session really ended.
+ *
+ * @returns The server's answer: the user.
+ * @throws What the last request threw.
+ */
+async function postRefreshWithRetry(): ReturnType<typeof postRefreshToken> {
+	try {
+		return await postRefreshToken();
+	} catch (error) {
+		if (!isNoSession(error)) throw error;
+		await new Promise((resolve) => setTimeout(resolve, REFRESH_RETRY_DELAY_MS));
+		return postRefreshToken();
+	}
+}
+
+/**
+ * Asks the server for fresh session cookies.
  *
  * @returns `true` when the session is valid now.
  */
 async function performRefresh(): Promise<boolean> {
+	// what was saved when the refresh left, to tell whether another tab
+	// signed in or out while it was out
+	const savedBefore = readSavedText();
 	try {
-		const { user } = await postRefreshToken();
+		const { user } = await postRefreshWithRetry();
 		signIn(user);
 		return true;
 	} catch (error) {
-		// only a 401 means "no session". Offline, a server error or an
-		// answer without a user says nothing about the session, so the
-		// visitor stays as they were
-		if (error instanceof ApiError && error.status === 401) signOut();
+		// Only "no session" signs out; anything else keeps the visitor as they
+		// were. Not when another tab changed the saved user meanwhile: a
+		// sign-in there set new cookies after this request left with the old
+		// one, so the refusal is out of date (and that tab's change already
+		// reached this one). A success needs no such check: its answer brings
+		// new cookies.
+		if (isNoSession(error) && readSavedText() === savedBefore) signOut();
 		return false;
 	}
 }

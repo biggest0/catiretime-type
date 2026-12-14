@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { REFRESH_RETRY_DELAY_MS } from '@/auth/authStore';
 import { AUTH_USER, SHARED_SESSION_COOKIE } from '@/constants/keys';
 
 const user = { id: 'u1', email: 'cat@example.com' };
+
+/** The backend's answer to a refresh with no valid session. */
+const NO_SESSION = { error: 'No session', code: 'SESSION_INVALID' };
 
 /**
  * Loads a fresh copy of the store, as a page load does: it reads the saved
@@ -87,6 +91,27 @@ function clearCookies() {
 /** Lets everything that can run now run, before the test looks. */
 function settle(): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/**
+ * Does what another tab of the app does to storage: changes it, then the
+ * browser tells this tab with a `storage` event (never the tab that saved).
+ *
+ * @param newValue - The text the other tab saved, or null when it removed it.
+ * @param key - The key it changed: `AUTH_USER` by default, another key, or
+ *   null for a `clear()` of all storage.
+ */
+function otherTabSaves(
+	newValue: string | null,
+	key: string | null = AUTH_USER
+) {
+	if (key === null) localStorage.clear();
+	else if (newValue === null) localStorage.removeItem(key);
+	else localStorage.setItem(key, newValue);
+
+	window.dispatchEvent(
+		new StorageEvent('storage', { key, newValue, storageArea: localStorage })
+	);
 }
 
 afterEach(() => {
@@ -244,14 +269,15 @@ describe('authStore.refresh', () => {
 		expect(fetchStub).toHaveBeenCalledTimes(1);
 	});
 
-	it('signs out when the server says there is no session (401)', async () => {
+	it('signs out when the server says twice there is no session (401)', async () => {
 		saveUser(user);
 		const authStore = await loadStore();
-		vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-			jsonResponse({ error: 'Refresh token expired' }, 401)
-		);
+		const fetchStub = vi
+			.spyOn(globalThis, 'fetch')
+			.mockImplementation(() => Promise.resolve(jsonResponse(NO_SESSION, 401)));
 
 		expect(await authStore.refresh()).toBe(false);
+		expect(fetchStub).toHaveBeenCalledTimes(2);
 		expect(authStore.getState().isAuthenticated).toBe(false);
 		expect(localStorage.getItem(AUTH_USER)).toBeNull();
 	});
@@ -262,12 +288,13 @@ describe('authStore.refresh', () => {
 			'the server fails (500)',
 			() => Promise.resolve(jsonResponse({ error: 'Unexpected' }, 500)),
 		],
-	])('stays signed in when %s', async (_label, answer) => {
+	])('stays signed in, and asks only once, when %s', async (_label, answer) => {
 		saveUser(user);
 		const authStore = await loadStore();
-		vi.spyOn(globalThis, 'fetch').mockImplementation(answer);
+		const fetchStub = vi.spyOn(globalThis, 'fetch').mockImplementation(answer);
 
 		expect(await authStore.refresh()).toBe(false);
+		expect(fetchStub).toHaveBeenCalledOnce();
 		expect(authStore.getState()).toMatchObject({ user, isAuthenticated: true });
 		expect(localStorage.getItem(AUTH_USER)).not.toBeNull();
 	});
@@ -300,6 +327,155 @@ describe('authStore.refresh', () => {
 	});
 });
 
+// Two tabs, or this app and Çatire Time, can send the same refresh cookie at
+// once. The server renews the session for the first and refuses the second
+// (the first deleted the old cookie's token), but by the time the second
+// asks again, the browser holds the first one's new cookie.
+describe('authStore.refresh after a refusal', () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('asks once more, and keeps the session when the second try works', async () => {
+		saveUser(user);
+		const authStore = await loadStore();
+		const { calls, answerRefresh } = holdRefresh(() => jsonResponse({}, 200));
+
+		const refreshing = authStore.refresh();
+		await settle();
+		answerRefresh(jsonResponse(NO_SESSION, 401));
+		await settle();
+		// still signed in while it waits: the refusal may be the race's
+		expect(authStore.getState()).toMatchObject({ user, isAuthenticated: true });
+		expect(localStorage.getItem(AUTH_USER)).toBe(JSON.stringify(user));
+
+		await vi.waitFor(() => expect(calls).toHaveLength(2));
+		answerRefresh(jsonResponse({ user }, 200));
+
+		expect(await refreshing).toBe(true);
+		expect(calls).toEqual(['/auth/user/refresh', '/auth/user/refresh']);
+		expect(authStore.getState()).toMatchObject({ user, isAuthenticated: true });
+	});
+
+	it('waits REFRESH_RETRY_DELAY_MS before asking again', async () => {
+		vi.useFakeTimers();
+		const authStore = await loadStore();
+		const { calls, answerRefresh } = holdRefresh(() => jsonResponse({}, 200));
+
+		const refreshing = authStore.refresh();
+		await vi.advanceTimersByTimeAsync(0);
+		answerRefresh(jsonResponse(NO_SESSION, 401));
+		await vi.advanceTimersByTimeAsync(REFRESH_RETRY_DELAY_MS - 1);
+		expect(calls).toHaveLength(1);
+
+		await vi.advanceTimersByTimeAsync(1);
+		expect(calls).toHaveLength(2);
+
+		answerRefresh(jsonResponse(NO_SESSION, 401));
+		expect(await refreshing).toBe(false);
+	});
+
+	it('shares the second try with anyone who asks while it waits', async () => {
+		const authStore = await loadStore();
+		const { calls, answerRefresh } = holdRefresh(() => jsonResponse({}, 200));
+
+		const first = authStore.refresh();
+		await settle();
+		answerRefresh(jsonResponse(NO_SESSION, 401));
+		await settle();
+		// asked during the wait, as the API layer or a sign-in would
+		const second = authStore.refresh();
+
+		await vi.waitFor(() => expect(calls).toHaveLength(2));
+		answerRefresh(jsonResponse({ user }, 200));
+
+		expect(await Promise.all([first, second])).toEqual([true, true]);
+		expect(calls).toHaveLength(2);
+	});
+});
+
+// The browser shares the session cookies between tabs, so a session started
+// or ended in one tab is started or ended in every tab (plan 5.2).
+describe('authStore and other tabs of the app', () => {
+	it('signs in when another tab signs in, and tells subscribers', async () => {
+		const authStore = await loadStore();
+		const listener = vi.fn();
+		authStore.subscribe(listener);
+
+		otherTabSaves(JSON.stringify(user));
+
+		expect(authStore.getState()).toMatchObject({ user, isAuthenticated: true });
+		expect(listener).toHaveBeenCalled();
+	});
+
+	it('signs out when another tab signs out', async () => {
+		saveUser(user);
+		const authStore = await loadStore();
+
+		otherTabSaves(null);
+
+		expect(authStore.getState()).toMatchObject({
+			user: null,
+			isAuthenticated: false,
+		});
+	});
+
+	it('takes the user another tab asked the server for again', async () => {
+		// the emailed link verified the email in the other tab
+		saveUser({ ...user, emailVerified: false });
+		const authStore = await loadStore();
+
+		otherTabSaves(JSON.stringify({ ...user, emailVerified: true }));
+
+		expect(authStore.getState().user).toEqual({ ...user, emailVerified: true });
+	});
+
+	it.each([
+		['another key removed', null, 'appSetting'],
+		// a clear() says nothing about the session: its cookies are still there
+		['all storage cleared', null, null],
+		['a value that is not a user', JSON.stringify({ email: 'x' }), AUTH_USER],
+		['corrupt JSON', '{not json', AUTH_USER],
+	])(
+		'stays as it was when another tab leaves %s',
+		async (_label, newValue, key) => {
+			saveUser(user);
+			const authStore = await loadStore();
+
+			otherTabSaves(newValue, key);
+
+			expect(authStore.getState()).toMatchObject({
+				user,
+				isAuthenticated: true,
+			});
+		}
+	);
+
+	it('keeps a sign-in another tab made while a refused refresh was out', async () => {
+		saveUser(user);
+		const authStore = await loadStore();
+		const { calls, answerRefresh } = holdRefresh(() => jsonResponse({}, 200));
+		const newUser = { id: 'u2', email: 'kitten@example.com' };
+
+		const refreshing = authStore.refresh();
+		await settle();
+		answerRefresh(jsonResponse(NO_SESSION, 401));
+		await vi.waitFor(() => expect(calls).toHaveLength(2));
+		// the second try left with the old cookie; then another tab signs in,
+		// and the browser holds that sign-in's new cookie
+		otherTabSaves(JSON.stringify(newUser));
+		answerRefresh(jsonResponse(NO_SESSION, 401));
+
+		expect(await refreshing).toBe(false);
+		// the refusal is older than the sign-in: it wipes nothing
+		expect(authStore.getState()).toMatchObject({
+			user: newUser,
+			isAuthenticated: true,
+		});
+		expect(JSON.parse(localStorage.getItem(AUTH_USER)!)).toEqual(newUser);
+	});
+});
+
 describe('authStore.bootstrap', () => {
 	it('takes the user from the server, then stops loading', async () => {
 		giveSessionHint();
@@ -321,8 +497,8 @@ describe('authStore.bootstrap', () => {
 		giveSessionHint();
 		saveUser(user);
 		const authStore = await loadStore();
-		vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-			jsonResponse({ error: 'Refresh token is required' }, 401)
+		vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+			Promise.resolve(jsonResponse(NO_SESSION, 401))
 		);
 
 		await authStore.bootstrap();
@@ -430,12 +606,21 @@ describe('authStore: sign-in and sign-out wait for a refresh on its way', () => 
 		// the login isn't sent while the check is out
 		expect(calls).toEqual(['/auth/user/refresh']);
 
-		// the check was sent before the sign-in, so the server refuses it. If
-		// this answer came after the login's, it would sign the visitor out
-		answerRefresh(jsonResponse({ error: 'Refresh token is required' }, 401));
+		// the check was sent before the sign-in, so the server refuses it, and
+		// its second try too. If they came after the login's answer, they
+		// would sign the visitor out
+		answerRefresh(jsonResponse(NO_SESSION, 401));
+		await vi.waitFor(() => expect(calls).toHaveLength(2));
+		// still not sent: the login waits for the second try as well
+		expect(calls).toEqual(['/auth/user/refresh', '/auth/user/refresh']);
+		answerRefresh(jsonResponse(NO_SESSION, 401));
 		await Promise.all([startup, login]);
 
-		expect(calls).toEqual(['/auth/user/refresh', '/auth/user/login']);
+		expect(calls).toEqual([
+			'/auth/user/refresh',
+			'/auth/user/refresh',
+			'/auth/user/login',
+		]);
 		expect(authStore.getState()).toMatchObject({ user, isAuthenticated: true });
 		expect(JSON.parse(localStorage.getItem(AUTH_USER)!)).toEqual(user);
 	});
@@ -513,12 +698,13 @@ describe('authStore.refreshUser', () => {
 		const startup = authStore.bootstrap();
 		const asking = authStore.refreshUser();
 		await settle();
-		answerRefresh(
-			jsonResponse({ error: 'No session', code: 'SESSION_INVALID' }, 401)
-		);
+		// the check is refused, and its second try too
+		answerRefresh(jsonResponse(NO_SESSION, 401));
+		await vi.waitFor(() => expect(calls).toHaveLength(2));
+		answerRefresh(jsonResponse(NO_SESSION, 401));
 		await Promise.all([startup, asking]);
 
-		expect(calls).toEqual(['/auth/user/refresh']);
+		expect(calls).toEqual(['/auth/user/refresh', '/auth/user/refresh']);
 		expect(authStore.getState().isAuthenticated).toBe(false);
 	});
 });
