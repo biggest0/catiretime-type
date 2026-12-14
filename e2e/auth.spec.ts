@@ -7,6 +7,7 @@ import {
 	GOOGLE_OAUTH_STATE,
 } from '../src/constants/keys';
 import {
+	giveSessionHint,
 	stubAnonymousVisitor,
 	stubGoogleExchange,
 	stubLogin,
@@ -44,6 +45,31 @@ test('without the session hint, nothing is asked and a saved user is forgotten',
 		await page.evaluate((key) => localStorage.getItem(key), AUTH_USER)
 	).toBe(null);
 	expect(sessionChecks).toEqual([]);
+});
+
+// Another tab, or another Çatire app, renewed the session with the same
+// cookie a moment before: the server refuses this page's check, then accepts
+// its second try, which carries the new cookie.
+test('a session check refused once is asked again and signs the visitor in', async ({
+	page,
+}) => {
+	let sessionChecks = 0;
+	await giveSessionHint(page);
+	await page.route('**/auth/user/refresh', (route) => {
+		sessionChecks += 1;
+		return sessionChecks === 1
+			? route.fulfill({
+					status: 401,
+					json: { error: 'No session', code: 'SESSION_INVALID' },
+				})
+			: route.fulfill({ status: 200, json: { user: TEST_USER } });
+	});
+	await page.goto('/');
+
+	await expect(
+		page.getByRole('banner').getByRole('link', { name: 'Account' })
+	).toBeVisible();
+	expect(sessionChecks).toBe(2);
 });
 
 test('signing in returns to the page the visitor logged in from', async ({

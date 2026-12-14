@@ -141,20 +141,56 @@ function hasSessionHint(): boolean {
 let inflightRefresh: Promise<boolean> | null = null;
 
 /**
- * Asks the server for fresh session cookies, once.
+ * How long to wait before asking again after a refused refresh: long enough
+ * for the answer that won the race to have set its new cookie.
+ */
+export const REFRESH_RETRY_DELAY_MS = 300;
+
+/**
+ * Whether the server said there's no valid session.
+ *
+ * @param error - What a refresh threw.
+ * @returns `true` for a 401. Offline, a server error or an answer without a
+ *   user say nothing about the session.
+ */
+function isNoSession(error: unknown): boolean {
+	return error instanceof ApiError && error.status === 401;
+}
+
+/**
+ * Asks the server for fresh session cookies, and once more after a refusal.
+ * Two tabs, or this app and another Çatire app, can send the same refresh
+ * cookie at once: the server renews the session for the first and refuses
+ * the second, whose browser holds the first one's new cookie a moment later.
+ * The same cookie refused twice means the session really ended.
+ *
+ * @returns The server's answer: the user.
+ * @throws What the last request threw.
+ */
+async function postRefreshWithRetry(): ReturnType<typeof postRefreshToken> {
+	try {
+		return await postRefreshToken();
+	} catch (error) {
+		if (!isNoSession(error)) throw error;
+		await new Promise((resolve) => setTimeout(resolve, REFRESH_RETRY_DELAY_MS));
+		return postRefreshToken();
+	}
+}
+
+/**
+ * Asks the server for fresh session cookies.
  *
  * @returns `true` when the session is valid now.
  */
 async function performRefresh(): Promise<boolean> {
 	try {
-		const { user } = await postRefreshToken();
+		const { user } = await postRefreshWithRetry();
 		signIn(user);
 		return true;
 	} catch (error) {
-		// only a 401 means "no session". Offline, a server error or an
-		// answer without a user says nothing about the session, so the
-		// visitor stays as they were
-		if (error instanceof ApiError && error.status === 401) signOut();
+		// only "no session" signs out; anything else keeps the visitor as
+		// they were
+		if (isNoSession(error)) signOut();
 		return false;
 	}
 }

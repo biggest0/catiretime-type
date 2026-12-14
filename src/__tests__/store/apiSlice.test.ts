@@ -101,15 +101,20 @@ describe('apiSlice re-authorization', () => {
 	it('returns the 401 and signs out when the refresh is refused', async () => {
 		localStorage.setItem(AUTH_USER, JSON.stringify(user));
 		const { store, ping, authStore } = await setup();
+		// refused, and its second try too (the store asks twice)
 		const fetchStub = fakeServer({
 			'/ping': [401],
-			'/auth/user/refresh': [401],
+			'/auth/user/refresh': [401, 401],
 		});
 
 		const result = await store.dispatch(ping.initiate());
 
 		expect(result.error).toMatchObject({ status: 401 });
-		expect(requestedPaths(fetchStub)).toEqual(['/ping', '/auth/user/refresh']);
+		expect(requestedPaths(fetchStub)).toEqual([
+			'/ping',
+			'/auth/user/refresh',
+			'/auth/user/refresh',
+		]);
 		expect(authStore.getState().isAuthenticated).toBe(false);
 	});
 });
