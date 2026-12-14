@@ -93,6 +93,27 @@ function settle(): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+/**
+ * Does what another tab of the app does to storage: changes it, then the
+ * browser tells this tab with a `storage` event (never the tab that saved).
+ *
+ * @param newValue - The text the other tab saved, or null when it removed it.
+ * @param key - The key it changed: `AUTH_USER` by default, another key, or
+ *   null for a `clear()` of all storage.
+ */
+function otherTabSaves(
+	newValue: string | null,
+	key: string | null = AUTH_USER
+) {
+	if (key === null) localStorage.clear();
+	else if (newValue === null) localStorage.removeItem(key);
+	else localStorage.setItem(key, newValue);
+
+	window.dispatchEvent(
+		new StorageEvent('storage', { key, newValue, storageArea: localStorage })
+	);
+}
+
 afterEach(() => {
 	vi.restoreAllMocks();
 	localStorage.clear();
@@ -370,6 +391,88 @@ describe('authStore.refresh after a refusal', () => {
 
 		expect(await Promise.all([first, second])).toEqual([true, true]);
 		expect(calls).toHaveLength(2);
+	});
+});
+
+// The browser shares the session cookies between tabs, so a session started
+// or ended in one tab is started or ended in every tab (plan 5.2).
+describe('authStore and other tabs of the app', () => {
+	it('signs in when another tab signs in, and tells subscribers', async () => {
+		const authStore = await loadStore();
+		const listener = vi.fn();
+		authStore.subscribe(listener);
+
+		otherTabSaves(JSON.stringify(user));
+
+		expect(authStore.getState()).toMatchObject({ user, isAuthenticated: true });
+		expect(listener).toHaveBeenCalled();
+	});
+
+	it('signs out when another tab signs out', async () => {
+		saveUser(user);
+		const authStore = await loadStore();
+
+		otherTabSaves(null);
+
+		expect(authStore.getState()).toMatchObject({
+			user: null,
+			isAuthenticated: false,
+		});
+	});
+
+	it('takes the user another tab asked the server for again', async () => {
+		// the emailed link verified the email in the other tab
+		saveUser({ ...user, emailVerified: false });
+		const authStore = await loadStore();
+
+		otherTabSaves(JSON.stringify({ ...user, emailVerified: true }));
+
+		expect(authStore.getState().user).toEqual({ ...user, emailVerified: true });
+	});
+
+	it.each([
+		['another key removed', null, 'appSetting'],
+		// a clear() says nothing about the session: its cookies are still there
+		['all storage cleared', null, null],
+		['a value that is not a user', JSON.stringify({ email: 'x' }), AUTH_USER],
+		['corrupt JSON', '{not json', AUTH_USER],
+	])(
+		'stays as it was when another tab leaves %s',
+		async (_label, newValue, key) => {
+			saveUser(user);
+			const authStore = await loadStore();
+
+			otherTabSaves(newValue, key);
+
+			expect(authStore.getState()).toMatchObject({
+				user,
+				isAuthenticated: true,
+			});
+		}
+	);
+
+	it('keeps a sign-in another tab made while a refused refresh was out', async () => {
+		saveUser(user);
+		const authStore = await loadStore();
+		const { calls, answerRefresh } = holdRefresh(() => jsonResponse({}, 200));
+		const newUser = { id: 'u2', email: 'kitten@example.com' };
+
+		const refreshing = authStore.refresh();
+		await settle();
+		answerRefresh(jsonResponse(NO_SESSION, 401));
+		await vi.waitFor(() => expect(calls).toHaveLength(2));
+		// the second try left with the old cookie; then another tab signs in,
+		// and the browser holds that sign-in's new cookie
+		otherTabSaves(JSON.stringify(newUser));
+		answerRefresh(jsonResponse(NO_SESSION, 401));
+
+		expect(await refreshing).toBe(false);
+		// the refusal is older than the sign-in: it wipes nothing
+		expect(authStore.getState()).toMatchObject({
+			user: newUser,
+			isAuthenticated: true,
+		});
+		expect(JSON.parse(localStorage.getItem(AUTH_USER)!)).toEqual(newUser);
 	});
 });
 

@@ -11,6 +11,8 @@ import {
 	stubAnonymousVisitor,
 	stubGoogleExchange,
 	stubLogin,
+	stubLogout,
+	stubSignedInVisitor,
 	TEST_USER,
 } from './support/stubApi';
 
@@ -136,6 +138,49 @@ test('an empty form names each field and focuses the first', async ({
 	await expect(page.getByText(en.AUTH.EMAIL_REQUIRED)).toBeVisible();
 	await expect(page.getByText(en.AUTH.PASSWORD_REQUIRED)).toBeVisible();
 	await expect(page.getByLabel('Email')).toBeFocused();
+});
+
+// Tabs share the session's cookies, so a sign-in or sign-out in one is one
+// in every tab; the other tabs follow without a reload (plan 5.2).
+test.describe('another tab of the app', () => {
+	test('signing in there signs this tab in too', async ({ page }) => {
+		await page.goto('/');
+		const header = page.getByRole('banner');
+		await expect(header.getByRole('link', { name: 'Log In' })).toBeVisible();
+
+		const other = await page.context().newPage();
+		await stubAnonymousVisitor(other);
+		await stubLogin(other);
+		await other.goto('/login');
+		await other.getByLabel('Email').fill(TEST_USER.email);
+		await other.getByLabel('Password').fill('a password');
+		await other.getByRole('button', { name: 'Log In' }).click();
+
+		// no reload: this tab's own check would be refused by its stub
+		await expect(header.getByRole('link', { name: 'Account' })).toBeVisible();
+	});
+
+	test('signing out there takes this tab off the account page', async ({
+		page,
+	}) => {
+		await stubSignedInVisitor(page);
+		await page.goto('/account');
+		await expect(
+			page.getByRole('heading', { level: 1, name: en.PAGES.ACCOUNT.TITLE })
+		).toBeVisible();
+
+		const other = await page.context().newPage();
+		await stubAnonymousVisitor(other);
+		await stubSignedInVisitor(other);
+		await stubLogout(other);
+		await other.goto('/account');
+		await other.getByRole('button', { name: en.AUTH.LOGOUT }).click();
+
+		await expect(page).toHaveURL('/');
+		await expect(
+			page.getByRole('banner').getByRole('link', { name: 'Log In' })
+		).toBeVisible();
+	});
 });
 
 test.describe('coming back from Google', () => {
