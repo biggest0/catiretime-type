@@ -65,6 +65,19 @@ describe('PrivacyPolicyPage', () => {
 		]);
 	});
 
+	// the one sentence each app writes about its own data, under a key that
+	// names no app, so an app built from the shell changes text, not code
+	it("says what the app keeps of its own, after the account's data", () => {
+		renderPage();
+
+		const appData = screen.getByText(en.PAGES.PRIVACY.COLLECT_APP_DATA);
+		const purpose = screen.getByText(en.PAGES.PRIVACY.COLLECT_PURPOSE);
+		expect(
+			purpose.compareDocumentPosition(appData) &
+				Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+	});
+
 	it('links to the contact address, as an email link', () => {
 		renderPage();
 

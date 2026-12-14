@@ -71,7 +71,7 @@ export default function PrivacyPolicyPage() {
 				{ text: t('PAGES.PRIVACY.COLLECT_GOOGLE') },
 				{ text: t('PAGES.PRIVACY.COLLECT_LOGS') },
 				{ text: t('PAGES.PRIVACY.COLLECT_PURPOSE') },
-				{ text: t('PAGES.PRIVACY.COLLECT_TYPING') },
+				{ text: t('PAGES.PRIVACY.COLLECT_APP_DATA') },
 			],
 		},
 		{

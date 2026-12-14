@@ -149,7 +149,7 @@
       "COLLECT_GOOGLE": "Si vous vous connectez avec Google, Google nous transmet votre courriel, votre nom et l'identifiant de votre compte Google. Nous ne voyons jamais votre mot de passe Google.",
       "COLLECT_LOGS": "Comme la plupart des sites Web, nos serveurs et l'entreprise qui héberge ces pages conservent des journaux des visites, qui contiennent des adresses IP.",
       "COLLECT_PURPOSE": "Nous utilisons tout cela seulement pour gérer votre compte et protéger le site.",
-      "COLLECT_TYPING": "Nous ne conservons pas encore vos exercices de dactylo. Nous mettrons cette page à jour avant de le faire.",
+      "COLLECT_APP_DATA": "Nous ne conservons pas encore vos exercices de dactylo. Nous mettrons cette page à jour avant de le faire.",
       "DEVICE_TITLE": "Ce qui reste sur votre appareil",
       "DEVICE_BODY": "Votre navigateur retient votre thème, votre style et votre langue. Pendant votre session, il retient aussi votre courriel et l'identifiant de votre compte. Effacer les données de votre navigateur supprime tout cela.",
       "COOKIES_TITLE": "Témoins de connexion",
