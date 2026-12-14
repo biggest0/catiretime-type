@@ -33,7 +33,7 @@ const PAGE_SEO = {
 export interface PageTags {
 	/** `<html lang>`. */
 	language: string;
-	/** The full title, `… | Çatire Type`. */
+	/** The full title: the page's own, then ` | ` and `SITE_NAME`. */
 	title: string;
 	description: string;
 	/** The robots directive (`robotsDirective`). */

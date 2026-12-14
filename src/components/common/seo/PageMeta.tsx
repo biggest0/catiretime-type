@@ -129,8 +129,9 @@ function setLanguageVersionLinks(versions: readonly [string, string][]) {
  * @param props.path - The path for the canonical URL. Defaults to the
  *   current one; the query and hash are always dropped.
  * @param props.noindex - Keep the page out of search results (account and
- *   sign-in pages, typing runs, not found), while its links are still
- *   followed. Until launch every page is kept out (`SEARCH_INDEXING`).
+ *   sign-in pages, not found, anything private to a visitor), while its
+ *   links are still followed. Until launch every page is kept out
+ *   (`SEARCH_INDEXING`).
  * @returns Nothing visible.
  */
 export function PageMeta({

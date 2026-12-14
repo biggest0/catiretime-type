@@ -8,9 +8,9 @@ import packageJson from '@/../package.json';
 
 // An app built from this one changes a handful of values: its name, its
 // address and the wording that describes it. A test that types one of them
-// out ("Typing practice") breaks for that app, though nothing is wrong with
-// it. Tests read these values from where they live instead; this test fails
-// when one has been typed into a test file.
+// out (its home page's title) breaks for that app, though nothing is wrong
+// with it. Tests read these values from where they live instead; this test
+// fails when one has been typed into a test file.
 
 /** Every unit and end-to-end test file, as text, by path. */
 const testFiles = import.meta.glob<string>(
@@ -21,8 +21,8 @@ const testFiles = import.meta.glob<string>(
 /**
  * The fixed part of a translation: its text up to the first `{{variable}}`.
  *
- * @param text - A translation, e.g. `Typing practice by {{parentSite}}`.
- * @returns The text before the variable, e.g. `Typing practice by`.
+ * @param text - A translation, e.g. `A tagline by {{parentSite}}`.
+ * @returns The text before the variable, e.g. `A tagline by`.
  */
 function fixedPart(text: string): string {
 	return text.split('{{')[0].trim();
