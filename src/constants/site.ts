@@ -35,6 +35,12 @@ export const PARENT_SITE = {
 } as const;
 
 /**
+ * Çatire's contact address, shared by every Çatire app like `PARENT_SITE`:
+ * where the privacy page sends questions and requests about personal data.
+ */
+export const CONTACT_EMAIL = 'catirecontact@gmail.com';
+
+/**
  * Çatire's social profiles, shared by every Çatire app like `PARENT_SITE`.
  * `SocialMediaLinks` shows them as icon links and picks each icon by `id`.
  */

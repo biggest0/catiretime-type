@@ -50,7 +50,7 @@ test('signing in returns to the page the visitor logged in from', async ({
 	page,
 }) => {
 	await stubLogin(page);
-	// a page that stays public (until it exists, it's the not-found page)
+	// a page that stays public
 	await page.goto('/privacy');
 	await page.getByRole('banner').getByRole('link', { name: 'Log In' }).click();
 

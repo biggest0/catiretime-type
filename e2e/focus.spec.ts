@@ -275,7 +275,7 @@ test("a link followed by keyboard puts focus on the new page's heading", async (
 
 	const heading = page.getByRole('heading', {
 		level: 1,
-		name: 'This page wandered off',
+		name: en.PAGES.PRIVACY.TITLE,
 	});
 	await expect(heading).toBeFocused();
 	// a heading isn't a control: focused by the app, it shows no ring
@@ -302,17 +302,18 @@ test("a link in the mobile menu leaves focus on the new page's heading", async (
 test("a page that fails to load leaves focus on the error's heading", async ({
 	page,
 }) => {
-	// The not-found page's file can't be fetched. The app reloads by itself
+	// The privacy page's file can't be fetched. The app reloads by itself
 	// once for a missing file (a tab left open across a deploy); this marks
 	// that reload as just done, so the error message shows instead.
-	await page.route('**/assets/NotFoundPage-*.js', (route) => route.abort());
+	await page.route('**/assets/PrivacyPolicyPage-*.js', (route) =>
+		route.abort()
+	);
 	await page.addInitScript(
 		(key) => sessionStorage.setItem(key, String(Date.now())),
 		ROUTE_RELOAD_ATTEMPTED
 	);
 	await page.goto('/');
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-	// the privacy page has no page of its own yet: the not-found page shows
 	await page
 		.getByRole('contentinfo')
 		.getByRole('link', { name: 'Privacy' })

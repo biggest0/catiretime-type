@@ -134,6 +134,39 @@
     "NEW_PASSWORD": {
       "TITLE": "Nouveau mot de passe",
       "SUCCESS_TITLE": "Mot de passe modifié"
+    },
+    "PRIVACY": {
+      "TITLE": "Politique de confidentialité",
+      "UPDATED": "Dernière mise à jour\u00a0: 12 décembre 2026",
+      "WHO_TITLE": "Qui nous sommes",
+      "WHO_BODY": "{{siteName}} est un site d'exercices de dactylo de {{parentSite}}, géré par une petite équipe au Canada. Vous utilisez le même compte sur les deux sites.",
+      "CONTACT": "Des questions sur vos données? Écrivez à la personne responsable de la confidentialité\u00a0:",
+      "COLLECT_TITLE": "Ce que nous recueillons",
+      "COLLECT_INTRO": "Quand vous créez un compte, nous conservons\u00a0:",
+      "COLLECT_EMAIL": "votre courriel",
+      "COLLECT_PASSWORD": "votre mot de passe, enregistré de façon que personne ne puisse le lire",
+      "COLLECT_DATES": "la date de création de votre compte et celle de votre dernière connexion",
+      "COLLECT_GOOGLE": "Si vous vous connectez avec Google, Google nous transmet votre courriel, votre nom et l'identifiant de votre compte Google. Nous ne voyons jamais votre mot de passe Google.",
+      "COLLECT_LOGS": "Comme la plupart des sites Web, nos serveurs et l'entreprise qui héberge ces pages conservent des journaux des visites, qui contiennent des adresses IP.",
+      "COLLECT_PURPOSE": "Nous utilisons tout cela seulement pour gérer votre compte et protéger le site.",
+      "COLLECT_TYPING": "Nous ne conservons pas encore vos exercices de dactylo. Nous mettrons cette page à jour avant de le faire.",
+      "DEVICE_TITLE": "Ce qui reste sur votre appareil",
+      "DEVICE_BODY": "Votre navigateur retient votre thème, votre style et votre langue. Pendant votre session, il retient aussi votre courriel et l'identifiant de votre compte. Effacer les données de votre navigateur supprime tout cela.",
+      "COOKIES_TITLE": "Témoins de connexion",
+      "COOKIES_AUTH": "Nous utilisons seulement les témoins qui maintiennent votre session. {{parentSite}} utilise les mêmes, puisque votre compte est partagé.",
+      "COOKIES_NONE": "Nous n'utilisons aucun témoin publicitaire ou de suivi, ni aucun outil de mesure d'audience.",
+      "SHARING_TITLE": "Avec qui nous les partageons",
+      "SHARING_NO_SELL": "Nous ne vendons jamais vos données et ne les partageons jamais à des fins de marketing.",
+      "SHARING_PROVIDERS": "Quelques entreprises nous aident à faire fonctionner le site\u00a0: elles hébergent notre serveur, notre base de données et ces pages, et envoient nos courriels. Elles utilisent vos données seulement pour faire ce travail pour nous. Si vous vous connectez avec Google, la politique de confidentialité de Google s'applique aussi.",
+      "SHARING_LOCATION": "Notre serveur et notre base de données sont aux États-Unis. Vos données sont donc conservées à l'extérieur du Québec et du Canada.",
+      "RETENTION_TITLE": "Combien de temps nous les conservons",
+      "RETENTION_BODY": "Nous conservons votre compte jusqu'à sa suppression. Les journaux des visites sont supprimés après 30 jours. Les rapports d'erreurs sont conservés plus longtemps, pour nous aider à régler les problèmes. Les liens de nos courriels cessent de fonctionner après peu de temps.",
+      "CHOICES_TITLE": "Vos choix",
+      "CHOICES_BODY": "Vous pouvez demander à voir vos données, à les corriger ou à supprimer votre compte. Écrivez à l'adresse ci-dessus et nous vous répondrons dans les 30 jours. Supprimer votre compte le supprime aussi sur {{parentSite}}, puisque c'est le même compte.",
+      "CHILDREN_TITLE": "Enfants",
+      "CHILDREN_BODY": "Ce site ne s'adresse pas aux enfants de moins de 13 ans. Nous ne demandons l'âge de personne. Si vous pensez qu'un enfant a créé un compte, écrivez-nous et nous le supprimerons.",
+      "CHANGES_TITLE": "Modifications de cette politique",
+      "CHANGES_BODY": "Si nous modifions cette politique, nous mettrons à jour la date en haut de la page. Pour un changement important, nous l'indiquerons aussi sur le site."
     }
   },
   "SEO": {
@@ -165,6 +198,10 @@
     },
     "NEW_PASSWORD": {
       "TITLE": "Nouveau mot de passe"
+    },
+    "PRIVACY": {
+      "TITLE": "Politique de confidentialité",
+      "DESCRIPTION": "Ce que {{siteName}} recueille, ce qui reste sur votre appareil et comment faire supprimer vos données."
     }
   }
 }
