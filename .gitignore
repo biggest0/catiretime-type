@@ -21,8 +21,9 @@ lerna-debug.log*
 # Local dev files
 *.local
 
-# Local only: planning docs and AI tooling never leave this machine
-/docs/
+# Local only: planning docs and AI tooling never leave this machine. docs and
+# CLAUDE.md may be links to a private docs repo
+/docs
 /CLAUDE.md
 /.mcp.json
 /.claude/
