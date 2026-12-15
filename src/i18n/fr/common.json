@@ -5,7 +5,8 @@
     "ALSO_IN_LANGUAGE": "Aussi en français",
     "CLOSE": "Fermer",
     "PAGE_ERROR": "Cette page ne s'est pas chargée.",
-    "RELOAD": "Recharger"
+    "RELOAD": "Recharger",
+    "COMING_SOON": "Bientôt disponible."
   },
   "NAVIGATION": {
     "HOME": "Accueil",
@@ -173,6 +174,22 @@
     "HOME": {
       "TITLE": "Exercices de dactylo",
       "DESCRIPTION": "Entraînez-vous à taper au clavier avec de l'actualité satirique, de la littérature classique, des poèmes et des citations, en anglais et en français."
+    },
+    "PRACTICE": {
+      "TITLE": "Entraînement",
+      "DESCRIPTION": "Des exercices de frappe pour gagner en vitesse et en précision\u00a0: mots courants, ponctuation et chiffres."
+    },
+    "ARTICLES": {
+      "TITLE": "Articles",
+      "DESCRIPTION": "Tapez les articles satiriques de Çatire Time, un paragraphe à la fois."
+    },
+    "LIBRARY": {
+      "TITLE": "Bibliothèque",
+      "DESCRIPTION": "Des extraits de romans et de poèmes classiques à taper, en anglais et en français."
+    },
+    "QUOTES": {
+      "TITLE": "Citations",
+      "DESCRIPTION": "De courtes citations d'écrivains et de penseurs, pour une séance rapide."
     },
     "NOT_FOUND": {
       "TITLE": "Page introuvable",

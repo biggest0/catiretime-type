@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 import { RequireAuth } from '@/components/common/auth/RequireAuth';
@@ -10,7 +10,11 @@ import { LanguageSuggestion } from '@/components/layout/navigation/LanguageSugge
 import { RouteFocus } from '@/components/layout/navigation/RouteFocus';
 import { ScrollToTop } from '@/components/layout/navigation/ScrollToTop';
 import { SkipLink } from '@/components/layout/navigation/SkipLink';
-import { PAGE_ROUTES, ROUTE_PATTERNS } from '@/constants/routes';
+import {
+	LOCALIZED_PAGES,
+	PAGE_ROUTES,
+	ROUTE_PATTERNS,
+} from '@/constants/routes';
 import { useAddressLanguage } from '@/hooks/useAddressLanguage';
 import { VISITOR_LANGUAGE } from '@/i18n/config';
 import { localePath } from '@/i18n/languageAddress';
@@ -31,7 +35,36 @@ const EmailVerificationPage = lazy(
 const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'));
 const NewPasswordPage = lazy(() => import('@/pages/NewPasswordPage'));
 const PrivacyPolicyPage = lazy(() => import('@/pages/PrivacyPolicyPage'));
+const PracticePage = lazy(() => import('@/pages/PracticePage'));
+const ArticlesPage = lazy(() => import('@/pages/ArticlesPage'));
+const LibraryPage = lazy(() => import('@/pages/LibraryPage'));
+const QuotesPage = lazy(() => import('@/pages/QuotesPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
+
+/**
+ * A page's routes in every language, one per address (`localePath`).
+ * A plain function, not a component: `<Routes>` reads its `<Route>`
+ * children directly, and a component around them would hide them.
+ * caseSensitive: `/FR/` is not found, like any other address that isn't
+ * one of them.
+ *
+ * @param page - The page's path, one of `LOCALIZED_PAGES`.
+ * @param element - The page.
+ * @returns One `<Route>` per language in `LANGUAGES`.
+ */
+function localizedRoutes(
+	page: (typeof LOCALIZED_PAGES)[number],
+	element: ReactNode
+) {
+	return LANGUAGES.map(({ code }) => (
+		<Route
+			key={`${page}-${code}`}
+			path={localePath(page, code)}
+			caseSensitive
+			element={element}
+		/>
+	));
+}
 
 /**
  * The app: the router around the page layout. `main.tsx` renders it inside
@@ -89,18 +122,14 @@ function AppLayout() {
 				<RouteErrorBoundary resetKey={location.key}>
 					<Suspense fallback={<LoadingOverlay loading />}>
 						<Routes>
-							{/* The home page in every language: `/` in English, `/fr/`
-							    in French (plan 4.6, CK). caseSensitive: `/FR/` is
-							    not found, like any other address that isn't one of
-							    them */}
-							{LANGUAGES.map(({ code }) => (
-								<Route
-									key={code}
-									path={localePath(PAGE_ROUTES.HOME, code)}
-									caseSensitive
-									element={<HomePage />}
-								/>
-							))}
+							{/* The pages meant for search, in every language: `/` and
+							    `/practice/` in English, `/fr/` and `/fr/practice/` in
+							    French (plan 4.6, CK; 7.2a) */}
+							{localizedRoutes(PAGE_ROUTES.HOME, <HomePage />)}
+							{localizedRoutes(PAGE_ROUTES.PRACTICE, <PracticePage />)}
+							{localizedRoutes(PAGE_ROUTES.ARTICLES, <ArticlesPage />)}
+							{localizedRoutes(PAGE_ROUTES.LIBRARY, <LibraryPage />)}
+							{localizedRoutes(PAGE_ROUTES.QUOTES, <QuotesPage />)}
 							{/* signed-in visitors only */}
 							<Route
 								path={PAGE_ROUTES.ACCOUNT}

@@ -5,7 +5,8 @@
     "ALSO_IN_LANGUAGE": "Also in English",
     "CLOSE": "Close",
     "PAGE_ERROR": "This page didn't load.",
-    "RELOAD": "Reload"
+    "RELOAD": "Reload",
+    "COMING_SOON": "Coming soon."
   },
   "NAVIGATION": {
     "HOME": "Home",
@@ -173,6 +174,22 @@
     "HOME": {
       "TITLE": "Typing practice",
       "DESCRIPTION": "Typing practice with satirical news, classic literature, poems and quotes, in English and French."
+    },
+    "PRACTICE": {
+      "TITLE": "Practice",
+      "DESCRIPTION": "Typing drills to build speed and accuracy: common words, punctuation and numbers."
+    },
+    "ARTICLES": {
+      "TITLE": "Articles",
+      "DESCRIPTION": "Type Çatire Time's satirical articles, one paragraph at a time."
+    },
+    "LIBRARY": {
+      "TITLE": "Library",
+      "DESCRIPTION": "Passages from classic novels and poems to type, in English and French."
+    },
+    "QUOTES": {
+      "TITLE": "Quotes",
+      "DESCRIPTION": "Short quotes from writers and thinkers, for a quick run."
     },
     "NOT_FOUND": {
       "TITLE": "Page not found",

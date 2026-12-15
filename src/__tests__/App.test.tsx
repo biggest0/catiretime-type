@@ -1,10 +1,11 @@
-import { screen } from '@testing-library/react';
+import { getDefaultNormalizer, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderApp } from '@/__tests__/helpers/renderApp';
 import { PAGE_ROUTES } from '@/constants/routes';
+import { SITE_NAME } from '@/constants/site';
 import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
 import { languageFromAddress, localePath } from '@/i18n/languageAddress';
@@ -97,6 +98,41 @@ describe('App', () => {
 					name: i18n.getFixedT(code)('SEO.HOME.TITLE'),
 				})
 			).toBeInTheDocument();
+		}
+	);
+
+	// the four sections are placeholders until their phases (plan 7.2a)
+	it.each(
+		(['PRACTICE', 'ARTICLES', 'LIBRARY', 'QUOTES'] as const).flatMap((group) =>
+			LANGUAGES.map(({ code }) => ({ group, code }))
+		)
+	)(
+		'shows the $group page in $code at its own address',
+		async ({ group, code }) => {
+			const t = i18n.getFixedT(code);
+			const title = t(`SEO.${group}.TITLE` as const);
+			renderApp(localePath(PAGE_ROUTES[group], code));
+
+			expect(
+				await screen.findByRole('heading', { level: 1, name: title })
+			).toBeInTheDocument();
+			expect(document.documentElement.lang).toBe(code);
+			// French keeps its no-break space before a colon
+			expect(
+				screen.getByText(t(`SEO.${group}.DESCRIPTION` as const), {
+					normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
+				})
+			).toBeInTheDocument();
+			expect(screen.getByText(t('COMMON.COMING_SOON'))).toBeInTheDocument();
+			await waitFor(() =>
+				expect(document.title).toBe(`${title} | ${SITE_NAME}`)
+			);
+			// its own description, not the home page's (PageMeta's default)
+			expect(
+				document
+					.querySelector('meta[name="description"]')
+					?.getAttribute('content')
+			).toBe(t(`SEO.${group}.DESCRIPTION` as const));
 		}
 	);
 

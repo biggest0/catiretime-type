@@ -36,6 +36,11 @@ export const PAGE_ROUTES = {
 	GOOGLE_CALLBACK: '/auth/google/callback',
 	// The footer links here.
 	PRIVACY: '/privacy',
+	// The app's sections (plan 7.2a)
+	PRACTICE: '/practice',
+	ARTICLES: '/articles',
+	LIBRARY: '/library',
+	QUOTES: '/quotes',
 } as const;
 
 /**
@@ -45,7 +50,13 @@ export const PAGE_ROUTES = {
  * only by its own address (plan 4.6, CK). Every other page has one address
  * and shows the visitor's language. `src/i18n/languageAddress.ts` reads it.
  */
-export const LOCALIZED_PAGES = [PAGE_ROUTES.HOME] as const;
+export const LOCALIZED_PAGES = [
+	PAGE_ROUTES.HOME,
+	PAGE_ROUTES.PRACTICE,
+	PAGE_ROUTES.ARTICLES,
+	PAGE_ROUTES.LIBRARY,
+	PAGE_ROUTES.QUOTES,
+] as const;
 
 /**
  * The kinds of text the app runs, as the run page's address names them

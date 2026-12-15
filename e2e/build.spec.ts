@@ -51,50 +51,67 @@ test('the host answers addresses without a file with the app', () => {
 // What a search engine gets before any JavaScript runs: the build writes one
 // HTML file per page with an address per language (plan 4.6, CK), and the
 // server answers each address with its own (`/fr/` → dist/fr/index.html).
+/**
+ * Each page with an address per language: its group in `SEO` (title and
+ * description), then its English and French addresses, written out.
+ */
+const LOCALIZED = [
+	['HOME', '/', '/fr/'],
+	['PRACTICE', '/practice/', '/fr/practice/'],
+	['ARTICLES', '/articles/', '/fr/articles/'],
+	['LIBRARY', '/library/', '/fr/library/'],
+	['QUOTES', '/quotes/', '/fr/quotes/'],
+] as const;
+
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
-	for (const [path, lang, texts] of [
-		['/', 'en', en],
-		['/fr/', 'fr', fr],
-	] as const) {
-		test(`${path} is served in its language, linked to the other versions`, async ({
-			page,
-		}) => {
-			const response = await page.goto(path);
+	for (const [group, enAddress, frAddress] of LOCALIZED) {
+		for (const [path, lang, texts] of [
+			[enAddress, 'en', en],
+			[frAddress, 'fr', fr],
+		] as const) {
+			test(`${path} is served in its language, linked to the other versions`, async ({
+				page,
+			}) => {
+				const response = await page.goto(path);
 
-			expect(response?.status()).toBe(200);
-			await expect(page.locator('html')).toHaveAttribute('lang', lang);
-			await expect(page).toHaveTitle(`${texts.SEO.HOME.TITLE} | ${SITE_NAME}`);
-			await expect(page.locator('meta[name="description"]')).toHaveAttribute(
-				'content',
-				texts.SEO.HOME.DESCRIPTION
-			);
-			// noindex until launch (SEARCH_INDEXING, plan 5.3c): Google may not
-			// run a noindex page's JavaScript, so this copy is the one that counts
-			await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
-				'content',
-				ROBOTS
-			);
-			const canonical = await page
-				.locator('link[rel="canonical"]')
-				.getAttribute('href');
-			expect(new URL(canonical!).pathname).toBe(path);
-			// every version, this one included, and the default
-			const versions = await page
-				.locator('link[rel="alternate"][hreflang]')
-				.evaluateAll((links) =>
-					links.map((link) => [
-						link.getAttribute('hreflang'),
-						new URL(link.getAttribute('href')!).pathname,
-					])
+				expect(response?.status()).toBe(200);
+				await expect(page.locator('html')).toHaveAttribute('lang', lang);
+				await expect(page).toHaveTitle(
+					`${texts.SEO[group].TITLE} | ${SITE_NAME}`
 				);
-			expect(versions).toEqual([
-				['en', '/'],
-				['fr', '/fr/'],
-				['x-default', '/'],
-			]);
-		});
+				await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+					'content',
+					texts.SEO[group].DESCRIPTION
+				);
+				// noindex until launch (SEARCH_INDEXING, plan 5.3c): Google may
+				// not run a noindex page's JavaScript, so this copy is the one
+				// that counts
+				await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+					'content',
+					ROBOTS
+				);
+				const canonical = await page
+					.locator('link[rel="canonical"]')
+					.getAttribute('href');
+				expect(new URL(canonical!).pathname).toBe(path);
+				// every version, this one included, and the default
+				const versions = await page
+					.locator('link[rel="alternate"][hreflang]')
+					.evaluateAll((links) =>
+						links.map((link) => [
+							link.getAttribute('hreflang'),
+							new URL(link.getAttribute('href')!).pathname,
+						])
+					);
+				expect(versions).toEqual([
+					['en', enAddress],
+					['fr', frAddress],
+					['x-default', enAddress],
+				]);
+			});
+		}
 	}
 });
 

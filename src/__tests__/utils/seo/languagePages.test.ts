@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { SITE_URL } from '@/config/config';
-import { PAGE_ROUTES } from '@/constants/routes';
 import { SITE_NAME } from '@/constants/site';
-import { localePath } from '@/i18n/languageAddress';
 import { LANGUAGES } from '@/i18n/languages';
 import { resources } from '@/i18n/resources';
 import { languagePages, pageHtml } from '@/utils/seo/languagePages';
@@ -45,33 +43,54 @@ function tagsOf(html: string) {
 	};
 }
 
-/** The home page's versions: every version lists them all, itself included. */
-const HOME_VERSIONS = {
-	en: `${SITE_URL}/`,
-	fr: `${SITE_URL}/fr/`,
-	'x-default': `${SITE_URL}/`,
-};
+/**
+ * Each page with an address per language: its group in `SEO` (title and
+ * description), then its English and French addresses, written out.
+ */
+const PAGES = [
+	['HOME', '/', '/fr/'],
+	['PRACTICE', '/practice/', '/fr/practice/'],
+	['ARTICLES', '/articles/', '/fr/articles/'],
+	['LIBRARY', '/library/', '/fr/library/'],
+	['QUOTES', '/quotes/', '/fr/quotes/'],
+] as const;
 
 describe('languagePages', () => {
 	const pages = languagePages(indexHtml);
 
-	it('writes the home page once per language, at its address', () => {
-		expect(pages.map(({ fileName }) => fileName)).toEqual([
-			'index.html',
-			'fr/index.html',
-		]);
+	it('writes each page once per language, at its address', () => {
+		expect(pages.map(({ fileName }) => fileName)).toEqual(
+			// `/fr/practice/` → fr/practice/index.html: the file the host
+			// answers that address with
+			PAGES.flatMap(([, ...addresses]) =>
+				addresses.map((address) => `${address.slice(1)}index.html`)
+			)
+		);
 	});
 
-	it.each(LANGUAGES.map(({ code, ogLocale }) => [code, ogLocale]))(
-		'gives the %s home page its own language, texts and addresses',
-		(code, ogLocale) => {
+	it.each(
+		PAGES.flatMap(([group, enAddress, frAddress]) =>
+			LANGUAGES.map(({ code, ogLocale }) => ({
+				group,
+				code,
+				ogLocale,
+				address: code === 'fr' ? frAddress : enAddress,
+				// every version lists them all, itself included
+				versions: {
+					en: `${SITE_URL}${enAddress}`,
+					fr: `${SITE_URL}${frAddress}`,
+					'x-default': `${SITE_URL}${enAddress}`,
+				},
+			}))
+		)
+	)(
+		'gives $address its own language, texts and addresses',
+		({ group, code, ogLocale, address, versions }) => {
 			const { html } = pages.find(
-				({ fileName }) =>
-					fileName ===
-					`${localePath(PAGE_ROUTES.HOME, code).slice(1)}index.html`
+				({ fileName }) => fileName === `${address.slice(1)}index.html`
 			)!;
-			const { TITLE, DESCRIPTION } = resources[code].common.SEO.HOME;
-			const url = `${SITE_URL}${localePath(PAGE_ROUTES.HOME, code)}`;
+			const { TITLE, DESCRIPTION } = resources[code].common.SEO[group];
+			const url = `${SITE_URL}${address}`;
 
 			expect(tagsOf(html)).toEqual({
 				lang: code,
@@ -87,7 +106,7 @@ describe('languagePages', () => {
 				ogLocaleAlternates: LANGUAGES.filter(
 					(language) => language.code !== code
 				).map((language) => language.ogLocale),
-				versions: HOME_VERSIONS,
+				versions,
 			});
 		}
 	);
