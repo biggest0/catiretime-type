@@ -41,6 +41,8 @@ async function expectPage(page: Page, heading: string, title: string) {
 
 const expectHomePage = (page: Page) =>
 	expectPage(page, en.SEO.HOME.TITLE, en.SEO.HOME.TITLE);
+const expectBrowsePage = (page: Page) =>
+	expectPage(page, en.SEO.BROWSE.TITLE, en.SEO.BROWSE.TITLE);
 const expectAccountPage = (page: Page) =>
 	expectPage(page, en.PAGES.ACCOUNT.TITLE, en.SEO.ACCOUNT.TITLE);
 const expectNotFoundPage = (page: Page) =>
@@ -78,6 +80,9 @@ for (const { name, viewport, hasMenu } of SIZES) {
 			await page.goto('/');
 			await expectHomePage(page);
 
+			await page.goto('/browse/');
+			await expectBrowsePage(page);
+
 			await page.goto('/account');
 			await expectAccountPage(page);
 
@@ -95,13 +100,19 @@ for (const { name, viewport, hasMenu } of SIZES) {
 			await expect(page).toHaveURL('/account');
 			await expectAccountPage(page);
 
-			// the section bar's link, under the header at every size
-			await page
-				.getByRole('navigation')
-				.getByRole('link', { name: 'Home' })
-				.click();
+			// the section bar's links, under the header at every size
+			const sections = page.getByRole('navigation');
+			await sections.getByRole('link', { name: en.NAVIGATION.BROWSE }).click();
+			await expect(page).toHaveURL('/browse/');
+			await expectBrowsePage(page);
+
+			await sections.getByRole('link', { name: en.NAVIGATION.TYPE }).click();
 			await expect(page).toHaveURL('/');
 			await expectHomePage(page);
+
+			await page.goBack();
+			await expect(page).toHaveURL('/browse/');
+			await expectBrowsePage(page);
 
 			await page.goBack();
 			await expect(page).toHaveURL('/account');

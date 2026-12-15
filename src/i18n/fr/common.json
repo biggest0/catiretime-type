@@ -10,6 +10,8 @@
   },
   "NAVIGATION": {
     "HOME": "Accueil",
+    "TYPE": "Taper",
+    "BROWSE": "Parcourir",
     "SKIP_TO_CONTENT": "Passer au contenu principal",
     "TOGGLE_MENU": "Ouvrir le menu",
     "MENU_LABEL": "Menu de navigation"

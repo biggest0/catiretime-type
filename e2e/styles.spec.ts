@@ -258,7 +258,7 @@ for (const style of ['classic', 'modern'] as const) {
 			await page.goto('/');
 			const home = page
 				.getByRole('navigation')
-				.getByRole('link', { name: en.NAVIGATION.HOME });
+				.getByRole('link', { name: en.NAVIGATION.TYPE });
 
 			// Classic keeps the section bar's weight (500) on the current one
 			expect(await typeOf(home)).toMatchObject({
@@ -279,7 +279,7 @@ for (const style of ['classic', 'modern'] as const) {
 				.getByRole('button', { name: en.NAVIGATION.TOGGLE_MENU })
 				.click();
 			const menu = page.getByRole('dialog');
-			const home = menu.getByRole('link', { name: en.NAVIGATION.HOME });
+			const home = menu.getByRole('link', { name: en.NAVIGATION.TYPE });
 			await expect(home).toBeVisible();
 			await menu.getByRole('button', { name: en.COMMON.LANGUAGE }).click();
 			const english = menu.getByRole('button', { name: 'English' });

@@ -17,8 +17,8 @@ import {
 // main.tsx loads i18n and that i18n catches the language it picks at
 // startup, and that a language the app doesn't support never reaches the
 // page. The next pick a language in the app, from the header and from the
-// phone's menu. The last check that French labels fit their buttons on the
-// narrowest screen.
+// phone's menu. The last check that French labels fit their buttons, and
+// the section bar fits, on the narrowest screen.
 
 test.beforeEach(async ({ page }) => {
 	await stubAnonymousVisitor(page);
@@ -33,7 +33,7 @@ test.beforeEach(async ({ page }) => {
 async function expectFrenchHomePage(page: Page) {
 	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
 	await expect(
-		page.getByRole('navigation').getByRole('link', { name: fr.NAVIGATION.HOME })
+		page.getByRole('navigation').getByRole('link', { name: fr.NAVIGATION.TYPE })
 	).toBeVisible();
 	await expect(
 		page.getByRole('heading', { level: 1, name: fr.SEO.HOME.TITLE })
@@ -209,7 +209,7 @@ test('links on the French home page stay in French', async ({ page }) => {
 	expect(new URL(page.url()).pathname).toBe('/fr/');
 	await page
 		.getByRole('navigation')
-		.getByRole('link', { name: fr.NAVIGATION.HOME })
+		.getByRole('link', { name: fr.NAVIGATION.TYPE })
 		.click();
 	await expectFrenchHomePage(page);
 	expect(new URL(page.url()).pathname).toBe('/fr/');
@@ -231,7 +231,7 @@ test("the phone menu's language row translates the page, menu included", async (
 	await expect(page).toHaveURL(/\/fr\/$/);
 	// the menu stays open, now in French: the same page, at its French address
 	await expect(
-		menu.getByRole('link', { name: fr.NAVIGATION.HOME })
+		menu.getByRole('link', { name: fr.NAVIGATION.TYPE })
 	).toBeVisible();
 	await expect(
 		menu.getByRole('button', { name: fr.COMMON.LANGUAGE })
@@ -325,3 +325,45 @@ for (const [path, signedIn, state] of [
 		expect(cutOff).toEqual([]);
 	});
 }
+
+// The section bar never scrolls sideways (owner, L1) and never wraps a name
+// (`whitespace-nowrap`): French in Classic's spaced capitals is its widest
+// case. Signed in, the bar is at its longest (Stats joins it, plan 7.2e).
+test(`the section bar fits at ${NARROWEST} px in French Classic`, async ({
+	page,
+}) => {
+	await stubSignedInVisitor(page);
+	await page.addInitScript((settingKey) => {
+		localStorage.setItem(
+			settingKey,
+			JSON.stringify({ themeMode: 'light', visualStyle: 'classic' })
+		);
+	}, APP_SETTING);
+	await page.setViewportSize({ width: NARROWEST, height: 760 });
+	await page.goto('/fr/');
+	const sections = page.getByRole('navigation');
+	await expect(
+		sections.getByRole('link', { name: fr.NAVIGATION.TYPE })
+	).toBeVisible();
+	// measured in the page's own fonts: the fallbacks have other widths
+	await page.evaluate(() => document.fonts.ready);
+
+	// each section link drawn past either end of the bar's lines (centred
+	// links that don't fit spill over both, and past the screen after that)
+	const outside = await sections.evaluate((nav) => {
+		const bar = nav.getBoundingClientRect();
+		return [...nav.querySelectorAll('a')].flatMap((link) => {
+			const box = link.getBoundingClientRect();
+			return box.left < bar.left || box.right > bar.right
+				? [
+						`"${link.textContent}": ${Math.round(box.left)} to ${Math.round(box.right)} px, in ${Math.round(bar.left)} to ${Math.round(bar.right)}`,
+					]
+				: [];
+		});
+	});
+
+	expect(outside).toEqual([]);
+	expect(
+		await page.evaluate(() => document.documentElement.scrollWidth)
+	).toBeLessThanOrEqual(NARROWEST);
+});

@@ -11,7 +11,8 @@ import { cn } from '@/lib/utils';
  * The row of section links under the brand, one per entry in `NAV_SECTIONS`.
  * `NavLink` gives the current section `aria-current="page"` and the brand
  * colour, underlined. A section stays current on its own sub-pages (one at
- * `/a` is current at `/a/b`); Home is current only at `/`.
+ * `/a` is current at `/a/b`); Type, the home page, is current only at its
+ * own address (`/`, `/fr/`).
  *
  * @returns The section navigation.
  */

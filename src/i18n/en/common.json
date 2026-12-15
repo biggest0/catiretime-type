@@ -10,6 +10,8 @@
   },
   "NAVIGATION": {
     "HOME": "Home",
+    "TYPE": "Type",
+    "BROWSE": "Browse",
     "SKIP_TO_CONTENT": "Skip to main content",
     "TOGGLE_MENU": "Toggle menu",
     "MENU_LABEL": "Navigation menu"
