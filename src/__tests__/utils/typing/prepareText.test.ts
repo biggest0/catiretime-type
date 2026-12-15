@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { cleanSegmentText } from '@/utils/typing/prepareText';
+import type { TextSegment } from '@/types/typingTypes';
+import { cleanSegmentText, prepareText } from '@/utils/typing/prepareText';
 
 describe('cleanSegmentText', () => {
 	it('gives one é however it was encoded (NFC)', () => {
@@ -63,5 +64,140 @@ describe('cleanSegmentText', () => {
 
 	it('gives an empty string for a segment of only whitespace', () => {
 		expect(cleanSegmentText(' \t\n\u00a0')).toBe('');
+	});
+});
+
+/**
+ * A segment, as a text arrives from the backend.
+ *
+ * @param text - Its text.
+ * @param breakAfter - What follows it; the end by default.
+ * @returns The segment.
+ */
+const segment = (
+	text: string,
+	breakAfter: TextSegment['breakAfter'] = 'end'
+): TextSegment => ({ text, breakAfter });
+
+/**
+ * The prepared text as one string, to read a test's result at a glance.
+ *
+ * @param segments - The segments to prepare.
+ * @returns Its graphemes joined.
+ */
+const joined = (segments: TextSegment[]) =>
+	prepareText(segments).graphemes.join('');
+
+describe('prepareText', () => {
+	it('splits a text into the characters a reader sees', () => {
+		const flag = '\u{1F1E8}\u{1F1E6}';
+		const family = '\u{1F468}\u200d\u{1F469}\u200d\u{1F467}';
+
+		const { graphemes } = prepareText([
+			segment(`cafe\u0301 ${flag} ${family}`),
+		]);
+
+		// "é" sent as "e" and an accent, a flag (two code points) and a family
+		// (five) are one character each
+		expect(graphemes).toEqual([
+			'c',
+			'a',
+			'f',
+			'\u00e9',
+			' ',
+			flag,
+			' ',
+			family,
+		]);
+	});
+
+	it('joins the segments with a break, recorded with its kind', () => {
+		const prepared = prepareText([
+			segment('ab', 'line'),
+			segment('cd', 'paragraph'),
+			segment('ef'),
+		]);
+
+		expect(prepared.graphemes.join('')).toBe('ab\ncd\nef');
+		expect(prepared.breaks).toEqual([
+			{ index: 2, kind: 'line' },
+			{ index: 5, kind: 'paragraph' },
+		]);
+	});
+
+	it.each(['line', 'paragraph', 'end'] as const)(
+		'never ends on a break, even when the last segment says %s',
+		(breakAfter) => {
+			const prepared = prepareText([
+				segment('ab', 'line'),
+				segment('cd', breakAfter),
+			]);
+
+			expect(prepared.graphemes.join('')).toBe('ab\ncd');
+			expect(prepared.breaks).toEqual([{ index: 2, kind: 'line' }]);
+		}
+	);
+
+	it('turns an empty segment into a paragraph break, as a blank line between stanzas', () => {
+		const prepared = prepareText([
+			segment('line one', 'line'),
+			segment(' ', 'line'),
+			segment('line two'),
+		]);
+
+		expect(prepared.graphemes.join('')).toBe('line one\nline two');
+		expect(prepared.breaks).toEqual([{ index: 8, kind: 'paragraph' }]);
+	});
+
+	it('adds nothing for empty segments at either end', () => {
+		const prepared = prepareText([
+			segment('', 'paragraph'),
+			segment('text', 'line'),
+			segment('\t'),
+		]);
+
+		expect(prepared.graphemes.join('')).toBe('text');
+		expect(prepared.breaks).toEqual([]);
+	});
+
+	it("keeps two texts apart when 'end' comes before the last segment", () => {
+		const prepared = prepareText([segment('first'), segment('second')]);
+
+		expect(prepared.graphemes.join('')).toBe('first\nsecond');
+		expect(prepared.breaks).toEqual([{ index: 5, kind: 'paragraph' }]);
+	});
+
+	it('gives an empty text for no segments, or only empty ones', () => {
+		const empty = { graphemes: [], breaks: [], words: [] };
+
+		expect(prepareText([])).toEqual(empty);
+		expect(prepareText([segment(' ', 'line'), segment('')])).toEqual(empty);
+	});
+
+	it('cleans each segment first', () => {
+		expect(
+			joined([segment('  two  spaces ', 'line'), segment('soft\u00adhyphen')])
+		).toBe('two spaces\nsofthyphen');
+	});
+
+	it('finds the words, without the spaces and breaks between them', () => {
+		// t o _ b e ↵ o r
+		const { words } = prepareText([segment('to be', 'line'), segment('or')]);
+
+		expect(words).toEqual([
+			{ start: 0, end: 2 },
+			{ start: 3, end: 5 },
+			{ start: 6, end: 8 },
+		]);
+	});
+
+	it('counts French punctuation after a no-break space as a word of its own', () => {
+		const prepared = prepareText([segment('mot\u00a0:')]);
+
+		expect(prepared.graphemes).toEqual(['m', 'o', 't', '\u00a0', ':']);
+		expect(prepared.words).toEqual([
+			{ start: 0, end: 3 },
+			{ start: 4, end: 5 },
+		]);
 	});
 });
