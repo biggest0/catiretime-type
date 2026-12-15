@@ -12,6 +12,7 @@
     "HOME": "Accueil",
     "TYPE": "Taper",
     "BROWSE": "Parcourir",
+    "STATS": "Stats",
     "SKIP_TO_CONTENT": "Passer au contenu principal",
     "TOGGLE_MENU": "Ouvrir le menu",
     "MENU_LABEL": "Menu de navigation"
@@ -188,6 +189,9 @@
         "TITLE": "Exercices",
         "BODY": "Des mots courants, de la ponctuation et des chiffres, pour gagner en vitesse et en précision."
       }
+    },
+    "STATS": {
+      "BODY": "Votre vitesse et votre précision au fil du temps, d'après les textes que vous tapez."
     }
   },
   "SEO": {
@@ -198,6 +202,9 @@
     "BROWSE": {
       "TITLE": "Parcourir",
       "DESCRIPTION": "Tout ce que vous pouvez taper, au même endroit\u00a0: les articles satiriques de Çatire Time, des citations, des extraits de romans et de poèmes, et des exercices."
+    },
+    "STATS": {
+      "TITLE": "Statistiques"
     },
     "NOT_FOUND": {
       "TITLE": "Page introuvable",

@@ -12,6 +12,7 @@
     "HOME": "Home",
     "TYPE": "Type",
     "BROWSE": "Browse",
+    "STATS": "Stats",
     "SKIP_TO_CONTENT": "Skip to main content",
     "TOGGLE_MENU": "Toggle menu",
     "MENU_LABEL": "Navigation menu"
@@ -188,6 +189,9 @@
         "TITLE": "Drills",
         "BODY": "Common words, punctuation and numbers, to build speed and accuracy."
       }
+    },
+    "STATS": {
+      "BODY": "Your speed and accuracy over time, from the texts you type."
     }
   },
   "SEO": {
@@ -198,6 +202,9 @@
     "BROWSE": {
       "TITLE": "Browse",
       "DESCRIPTION": "Everything you can type, in one place: Çatire Time's satirical articles, quotes, passages from novels and poems, and drills."
+    },
+    "STATS": {
+      "TITLE": "Stats"
     },
     "NOT_FOUND": {
       "TITLE": "Page not found",

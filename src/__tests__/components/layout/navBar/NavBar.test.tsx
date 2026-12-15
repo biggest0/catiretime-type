@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { fakeSession } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { NavBar } from '@/components/layout/navBar/NavBar';
 import { APP_VERSION } from '@/config/config';
@@ -10,6 +11,12 @@ import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
 import { localePath } from '@/i18n/languageAddress';
+
+// signed out unless a test signs in
+vi.mock('@/hooks/useAuth');
+const session = fakeSession();
+
+beforeEach(() => session.reset());
 
 afterEach(async () => {
 	vi.restoreAllMocks();
@@ -79,8 +86,23 @@ describe('NavBar mobile menu', () => {
 		expect(
 			within(menu).getByRole('link', { name: en.NAVIGATION.BROWSE })
 		).not.toHaveAttribute('aria-current');
+		// Stats is for signed-in visitors only (plan 7.2e)
+		expect(
+			within(menu).queryByRole('link', { name: en.NAVIGATION.STATS })
+		).not.toBeInTheDocument();
 		expect(within(menu).getByRole('link', { name: 'Log In' })).toBeVisible();
 		expect(within(menu).getByText(APP_VERSION)).toBeInTheDocument();
+	});
+
+	it('adds Stats to the sections once signed in (plan 7.2e)', async () => {
+		mockNarrowScreen();
+		session.signIn();
+		const menu = await openMenu();
+
+		expect(
+			within(menu).getByRole('link', { name: en.NAVIGATION.STATS })
+		).toHaveAttribute('href', PAGE_ROUTES.STATS);
+		expect(within(menu).getByRole('link', { name: 'Account' })).toBeVisible();
 	});
 
 	it("links to the sections in the visitor's language (plan 4.6, CK)", async () => {

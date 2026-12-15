@@ -36,6 +36,8 @@ export const PAGE_ROUTES = {
 	PRIVACY: '/privacy',
 	// The catalogue: every text, a section per kind (plan D21)
 	BROWSE: '/browse',
+	// Signed-in visitors only (RequireAuth); kept out of search by its noindex
+	STATS: '/stats',
 } as const;
 
 /**

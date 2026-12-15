@@ -43,6 +43,8 @@ const expectHomePage = (page: Page) =>
 	expectPage(page, en.SEO.HOME.TITLE, en.SEO.HOME.TITLE);
 const expectBrowsePage = (page: Page) =>
 	expectPage(page, en.SEO.BROWSE.TITLE, en.SEO.BROWSE.TITLE);
+const expectStatsPage = (page: Page) =>
+	expectPage(page, en.SEO.STATS.TITLE, en.SEO.STATS.TITLE);
 const expectAccountPage = (page: Page) =>
 	expectPage(page, en.PAGES.ACCOUNT.TITLE, en.SEO.ACCOUNT.TITLE);
 const expectNotFoundPage = (page: Page) =>
@@ -83,6 +85,9 @@ for (const { name, viewport, hasMenu } of SIZES) {
 			await page.goto('/browse/');
 			await expectBrowsePage(page);
 
+			await page.goto('/stats');
+			await expectStatsPage(page);
+
 			await page.goto('/account');
 			await expectAccountPage(page);
 
@@ -106,9 +111,18 @@ for (const { name, viewport, hasMenu } of SIZES) {
 			await expect(page).toHaveURL('/browse/');
 			await expectBrowsePage(page);
 
+			// signed in, so Stats is in the bar (plan 7.2e)
+			await sections.getByRole('link', { name: en.NAVIGATION.STATS }).click();
+			await expect(page).toHaveURL('/stats');
+			await expectStatsPage(page);
+
 			await sections.getByRole('link', { name: en.NAVIGATION.TYPE }).click();
 			await expect(page).toHaveURL('/');
 			await expectHomePage(page);
+
+			await page.goBack();
+			await expect(page).toHaveURL('/stats');
+			await expectStatsPage(page);
 
 			await page.goBack();
 			await expect(page).toHaveURL('/browse/');

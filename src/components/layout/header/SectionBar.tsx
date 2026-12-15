@@ -1,14 +1,15 @@
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 
-import { NAV_SECTIONS } from '@/constants/navigation';
 import { PAGE_ROUTES } from '@/constants/routes';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useNavSections } from '@/hooks/useNavSections';
 import { localePath } from '@/i18n/languageAddress';
 import { cn } from '@/lib/utils';
 
 /**
- * The row of section links under the brand, one per entry in `NAV_SECTIONS`.
+ * The row of section links under the brand, one per section the visitor
+ * sees (`useNavSections()`: Stats only once signed in).
  * `NavLink` gives the current section `aria-current="page"` and the brand
  * colour, underlined. A section stays current on its own sub-pages (one at
  * `/a` is current at `/a/b`); Type, the home page, is current only at its
@@ -20,13 +21,14 @@ export function SectionBar() {
 	const { t } = useTranslation();
 	// each section in the visitor's language (plan 4.6, CK)
 	const language = useLanguage();
+	const sections = useNavSections();
 
 	return (
 		<nav className="border-t-2 border-b-2 border-border-subtle transition-colors duration-200">
 			{/* font-medium here, not on each link: the current one inherits it
 			    in Classic (current-item sets the weight only in Modern) */}
 			<div className="flex justify-center gap-6 font-medium">
-				{NAV_SECTIONS.map(({ path, labelKey }) => (
+				{sections.map(({ path, labelKey }) => (
 					<NavLink
 						key={path}
 						to={localePath(path, language)}

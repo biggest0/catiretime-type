@@ -342,8 +342,9 @@ test(`the section bar fits at ${NARROWEST} px in French Classic`, async ({
 	await page.setViewportSize({ width: NARROWEST, height: 760 });
 	await page.goto('/fr/');
 	const sections = page.getByRole('navigation');
+	// its last link: once it shows, the bar holds every section
 	await expect(
-		sections.getByRole('link', { name: fr.NAVIGATION.TYPE })
+		sections.getByRole('link', { name: fr.NAVIGATION.STATS })
 	).toBeVisible();
 	// measured in the page's own fonts: the fallbacks have other widths
 	await page.evaluate(() => document.fonts.ready);

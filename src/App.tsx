@@ -26,6 +26,7 @@ import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
 // visitor downloads only the pages they open. The home page stays in the
 // main file: most visits start there.
 const AccountPage = lazy(() => import('@/pages/AccountPage'));
+const StatsPage = lazy(() => import('@/pages/StatsPage'));
 const LoginPage = lazy(() => import('@/pages/LoginPage'));
 const RegisterPage = lazy(() => import('@/pages/RegisterPage'));
 const GoogleCallbackPage = lazy(() => import('@/pages/GoogleCallbackPage'));
@@ -130,6 +131,14 @@ function AppLayout() {
 								element={
 									<RequireAuth>
 										<AccountPage />
+									</RequireAuth>
+								}
+							/>
+							<Route
+								path={PAGE_ROUTES.STATS}
+								element={
+									<RequireAuth>
+										<StatsPage />
 									</RequireAuth>
 								}
 							/>

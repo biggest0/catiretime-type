@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { fakeSession } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { SectionBar } from '@/components/layout/header/SectionBar';
 import { NAV_SECTIONS } from '@/constants/navigation';
@@ -9,6 +10,12 @@ import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
 import { localePath } from '@/i18n/languageAddress';
+
+// signed out unless a test signs in: Stats shows only then (plan 7.2e)
+vi.mock('@/hooks/useAuth');
+const session = fakeSession();
+
+beforeEach(() => session.reset());
 
 afterEach(async () => {
 	await i18n.changeLanguage('en');
@@ -27,6 +34,7 @@ function renderAt(path: string) {
 
 describe('SectionBar', () => {
 	it('links to every section in the list, in order', () => {
+		session.signIn();
 		renderAt(PAGE_ROUTES.HOME);
 
 		const hrefs = screen
@@ -38,12 +46,30 @@ describe('SectionBar', () => {
 		);
 	});
 
-	it('names the sections Type and Browse (plan D21)', () => {
+	it('names the sections Type and Browse when signed out (plan D21)', () => {
 		renderAt(PAGE_ROUTES.HOME);
 
 		expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(
 			[en.NAVIGATION.TYPE, en.NAVIGATION.BROWSE]
 		);
+	});
+
+	it('adds Stats once signed in (plan 7.2e)', () => {
+		session.signIn();
+		renderAt(PAGE_ROUTES.HOME);
+
+		expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(
+			[en.NAVIGATION.TYPE, en.NAVIGATION.BROWSE, en.NAVIGATION.STATS]
+		);
+	});
+
+	it('marks Stats on the Stats page', () => {
+		session.signIn();
+		renderAt(PAGE_ROUTES.STATS);
+
+		expect(
+			screen.getByRole('link', { name: en.NAVIGATION.STATS })
+		).toHaveAttribute('aria-current', 'page');
 	});
 
 	it('marks the section of the current page', () => {
