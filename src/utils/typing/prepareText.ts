@@ -94,6 +94,17 @@ function relaxTypography(text: string): string {
  */
 const GRAPHEMES = new Intl.Segmenter('und', { granularity: 'grapheme' });
 
+/**
+ * Splits a text into graphemes (`GRAPHEMES`). The engine splits what is
+ * typed with it too.
+ *
+ * @param text - Any text.
+ * @returns Its graphemes, e.g. `['c', 'a', 'f', 'é']` for "café".
+ */
+export function splitGraphemes(text: string): string[] {
+	return Array.from(GRAPHEMES.segment(text), ({ segment }) => segment);
+}
+
 /** The grapheme a break is typed as: Enter. `match.ts` reads it too. */
 export const BREAK = '\n';
 
@@ -170,9 +181,7 @@ export function prepareText(
 			breaks.push({ index: graphemes.length, kind: pending });
 			graphemes.push(BREAK);
 		}
-		for (const { segment } of GRAPHEMES.segment(shown)) {
-			graphemes.push(segment);
-		}
+		for (const grapheme of splitGraphemes(shown)) graphemes.push(grapheme);
 		pending = breakAfter === 'end' ? 'paragraph' : breakAfter;
 	}
 

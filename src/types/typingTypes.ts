@@ -56,3 +56,66 @@ export interface PreparedText {
 	breaks: readonly TextBreak[];
 	words: readonly WordSpan[];
 }
+
+/**
+ * What a wrong key does (plan §3.5, D8): `lenient`, the default, marks it and
+ * moves on, and Backspace corrects; `strict` waits for the right key (8.4c).
+ */
+export type ErrorMode = 'lenient' | 'strict';
+
+/** The settings a run is made with; changing one restarts it (plan §3.3). */
+export interface RunOptions extends MatchOptions {
+	errorMode: ErrorMode;
+}
+
+/**
+ * Where a character stands: not reached yet, typed right, typed wrong, or
+ * wrong at first and then typed right. A plain name, never a number code
+ * (owner, 8.4a: it reads as it is in tests and a debugger).
+ */
+export type CharState = 'pending' | 'correct' | 'incorrect' | 'corrected';
+
+/**
+ * What the input sends the engine: typed text (deletions come in 8.4b). `t`
+ * is when it happened, in milliseconds (`performance.now()` in the app): the
+ * engine reads no clock.
+ */
+export type EngineEvent = { type: 'insert'; text: string; t: number };
+
+/**
+ * One typed character, as the metrics read it (plan 8.5): when, where in the
+ * text, what was expected, what came, and whether it counted. Backspaces
+ * aren't logged (owner, 8.4a: the metrics and the saved result count typed
+ * characters only).
+ */
+export interface Keystroke {
+	t: number;
+	index: number;
+	expected: string;
+	typed: string;
+	correct: boolean;
+}
+
+/** Where a run stands: not started, being typed, or done. */
+export type RunStatus = 'idle' | 'running' | 'finished';
+
+/**
+ * One run of a text (plan 8.4): what `createRun` makes and `applyEvent`
+ * returns. Never changed in place: each event gives a new one, as React's
+ * `useReducer` needs.
+ */
+export interface RunState {
+	prepared: PreparedText;
+	options: RunOptions;
+	status: RunStatus;
+	/** The cursor: the position of the next character to type. */
+	index: number;
+	/** One per grapheme of `prepared`, in order. */
+	states: readonly CharState[];
+	/** Every typed character, in order. */
+	keystrokes: readonly Keystroke[];
+	/** The first insert's `t`; `null` before it. */
+	startedAt: number | null;
+	/** When the run finished; `null` until then. */
+	endedAt: number | null;
+}
