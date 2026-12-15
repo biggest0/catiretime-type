@@ -1,3 +1,5 @@
+import { generatePath } from 'react-router-dom';
+
 /**
  * Every URL the app owns, in one place.
  *
@@ -16,6 +18,9 @@
  * never `public/robots.txt`, which would stop crawlers reading that tag
  * (plan 4.6, CJ). If it should be found in every language, add it to
  * `LOCALIZED_PAGES` as well.
+ *
+ * No `@/` imports in this file: the e2e specs import it, and their type check
+ * can't resolve the alias.
  */
 
 /** Paths with no parameters. Usable as-is in `<Route path>` and `<Link to>`. */
@@ -42,8 +47,33 @@ export const PAGE_ROUTES = {
  */
 export const LOCALIZED_PAGES = [PAGE_ROUTES.HOME] as const;
 
+/**
+ * The kinds of text the app runs, as the run page's address names them
+ * (`/type/quote/…`). Anything else in that place of an address isn't a run.
+ */
+export const TEXT_KINDS = ['article', 'passage', 'quote', 'drill'] as const;
+
+/** A kind of text to type: one of `TEXT_KINDS`. */
+export type TextKind = (typeof TEXT_KINDS)[number];
+
 /** Paths with parameters, for `<Route path>` only. */
 export const ROUTE_PATTERNS = {
 	// The backend's password-reset email links here: don't rename.
 	NEW_PASSWORD: '/reset-password/:token',
+	// One run of any text: link to it with `typePath()`.
+	TYPE: '/type/:kind/:id',
 } as const;
+
+/**
+ * The address of a run of one text, built from `ROUTE_PATTERNS.TYPE` by React
+ * Router's `generatePath`, which encodes each value: an id holding `/`, `?`
+ * or `#` stays one part of the address, and the router decodes it back.
+ *
+ * @param kind - The kind of text, one of `TEXT_KINDS`.
+ * @param id - The text's id.
+ * @returns The path, e.g. `typePath('quote', 'abc123')` →
+ *   `'/type/quote/abc123'`.
+ */
+export function typePath(kind: TextKind, id: string) {
+	return generatePath(ROUTE_PATTERNS.TYPE, { kind, id });
+}
