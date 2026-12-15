@@ -24,6 +24,7 @@ import {
  */
 const PAGE_SEO = {
 	[PAGE_ROUTES.HOME]: 'HOME',
+	[PAGE_ROUTES.BROWSE]: 'BROWSE',
 } as const satisfies Record<
 	(typeof LOCALIZED_PAGES)[number],
 	keyof (typeof resources)['en']['common']['SEO']

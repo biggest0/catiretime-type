@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { Header } from '@/components/layout/header/Header';
+import en from '@/i18n/en/common.json';
 
 describe('Header', () => {
 	it("is the page's banner, with one navigation area: the section links", () => {
@@ -12,7 +13,7 @@ describe('Header', () => {
 		// two unnamed navigation areas couldn't be told apart (backport K36)
 		const navigation = within(banner).getByRole('navigation');
 		expect(
-			within(navigation).getByRole('link', { name: 'Home' })
+			within(navigation).getByRole('link', { name: en.NAVIGATION.TYPE })
 		).toBeInTheDocument();
 	});
 });

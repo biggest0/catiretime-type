@@ -68,15 +68,17 @@ export function languageFromAddress(pathname: string): Language | null {
  * @param path - A page's path (`PAGE_ROUTES.HOME`) or an address in any
  * language (`/fr/`).
  * @param language - The language wanted.
- * @returns A localized page's address in that language (`/` and `'fr'` →
- * `/fr/`; `/fr/` and `'en'` → `/`); any other path as it was (`/login`).
+ * @returns A localized page's address in that language, with its closing
+ * slash (`/` and `'fr'` → `/fr/`; `/fr/practice` and `'en'` →
+ * `/practice/`); any other path as it was (`/login`).
  */
 export function localePath(path: string, language: Language): string {
 	const { page } = splitFolder(path);
 	if (!isLocalizedPage(page)) return path;
-	if (language === DEFAULT_LANGUAGE) return page;
 
-	// the home page's folder keeps its closing slash: it's the address the
-	// host serves (`/fr` would be redirected to `/fr/`)
-	return page === '/' ? `/${language}/` : `/${language}${page}`;
+	// the address the host serves: the build writes each version as a
+	// folder's index.html, and the host redirects the address without the
+	// closing slash to it (`/fr` → `/fr/`, plan 5.5)
+	const served = page === '/' ? '/' : `${page.replace(/\/$/, '')}/`;
+	return language === DEFAULT_LANGUAGE ? served : `/${language}${served}`;
 }

@@ -21,6 +21,10 @@ describe('DEFAULT_LANGUAGE', () => {
 });
 
 describe('LOCALIZED_PAGES', () => {
+	it('lists the home page and Browse, the pages meant for search', () => {
+		expect(LOCALIZED_PAGES).toEqual([PAGE_ROUTES.HOME, PAGE_ROUTES.BROWSE]);
+	});
+
 	it('lists pages the app has, by their plain path', () => {
 		expect(Object.values(PAGE_ROUTES)).toEqual(
 			expect.arrayContaining([...LOCALIZED_PAGES])
@@ -48,6 +52,15 @@ describe('languageFromAddress', () => {
 			expect(languageFromAddress(`/${code}/`)).toBe(code);
 			// the browser's address may lack the closing slash
 			expect(languageFromAddress(`/${code}`)).toBe(code);
+		}
+	);
+
+	it.each(FOLDER_LANGUAGES)(
+		"gives %s for Browse in that language's folder, with or without the closing slash",
+		(code) => {
+			expect(languageFromAddress(`/${code}/browse/`)).toBe(code);
+			expect(languageFromAddress(`/${code}/browse`)).toBe(code);
+			expect(languageFromAddress('/browse/')).toBe(DEFAULT_LANGUAGE);
 		}
 	);
 
@@ -92,6 +105,15 @@ describe('localePath', () => {
 
 	it('keeps an address already in the language', () => {
 		expect(localePath('/fr/', 'fr')).toBe('/fr/');
+	});
+
+	// the build writes each version as a folder's index.html, and the host
+	// redirects the address without the slash to it (`/fr` → `/fr/`, plan 5.5)
+	it('gives Browse the address the host serves, with a closing slash', () => {
+		expect(localePath(PAGE_ROUTES.BROWSE, DEFAULT_LANGUAGE)).toBe('/browse/');
+		expect(localePath(PAGE_ROUTES.BROWSE, 'fr')).toBe('/fr/browse/');
+		expect(localePath('/fr/browse', DEFAULT_LANGUAGE)).toBe('/browse/');
+		expect(localePath('/browse/', 'fr')).toBe('/fr/browse/');
 	});
 
 	it.each([

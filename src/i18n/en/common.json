@@ -5,10 +5,14 @@
     "ALSO_IN_LANGUAGE": "Also in English",
     "CLOSE": "Close",
     "PAGE_ERROR": "This page didn't load.",
-    "RELOAD": "Reload"
+    "RELOAD": "Reload",
+    "COMING_SOON": "Coming soon."
   },
   "NAVIGATION": {
     "HOME": "Home",
+    "TYPE": "Type",
+    "BROWSE": "Browse",
+    "STATS": "Stats",
     "SKIP_TO_CONTENT": "Skip to main content",
     "TOGGLE_MENU": "Toggle menu",
     "MENU_LABEL": "Navigation menu"
@@ -167,12 +171,40 @@
       "CHILDREN_BODY": "This site isn't meant for children under 13. We don't ask anyone's age. If you think a child has made an account, write to us and we'll delete it.",
       "CHANGES_TITLE": "Changes to this policy",
       "CHANGES_BODY": "If we change this policy, we'll update the date at the top. For big changes, we'll also say so on the site."
+    },
+    "BROWSE": {
+      "ARTICLE": {
+        "TITLE": "{{parentSite}} articles",
+        "BODY": "{{parentSite}}'s satirical articles, to type one paragraph at a time."
+      },
+      "PASSAGE": {
+        "TITLE": "Library",
+        "BODY": "Passages from classic novels and poems, in English and French."
+      },
+      "QUOTE": {
+        "TITLE": "Quotes",
+        "BODY": "Short quotes from writers and thinkers, by author and theme."
+      },
+      "DRILL": {
+        "TITLE": "Drills",
+        "BODY": "Common words, punctuation and numbers, to build speed and accuracy."
+      }
+    },
+    "STATS": {
+      "BODY": "Your speed and accuracy over time, from the texts you type."
     }
   },
   "SEO": {
     "HOME": {
       "TITLE": "Typing practice",
       "DESCRIPTION": "Typing practice with satirical news, classic literature, poems and quotes, in English and French."
+    },
+    "BROWSE": {
+      "TITLE": "Browse",
+      "DESCRIPTION": "Everything you can type, in one place: Çatire Time's satirical articles, quotes, passages from novels and poems, and drills."
+    },
+    "STATS": {
+      "TITLE": "Stats"
     },
     "NOT_FOUND": {
       "TITLE": "Page not found",

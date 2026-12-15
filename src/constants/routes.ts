@@ -16,6 +16,9 @@
  * never `public/robots.txt`, which would stop crawlers reading that tag
  * (plan 4.6, CJ). If it should be found in every language, add it to
  * `LOCALIZED_PAGES` as well.
+ *
+ * No `@/` imports in this file: the e2e specs import it, and their type check
+ * can't resolve the alias.
  */
 
 /** Paths with no parameters. Usable as-is in `<Route path>` and `<Link to>`. */
@@ -31,6 +34,10 @@ export const PAGE_ROUTES = {
 	GOOGLE_CALLBACK: '/auth/google/callback',
 	// The footer links here.
 	PRIVACY: '/privacy',
+	// The catalogue: every text, a section per kind (plan D21)
+	BROWSE: '/browse',
+	// Signed-in visitors only (RequireAuth); kept out of search by its noindex
+	STATS: '/stats',
 } as const;
 
 /**
@@ -40,7 +47,16 @@ export const PAGE_ROUTES = {
  * only by its own address (plan 4.6, CK). Every other page has one address
  * and shows the visitor's language. `src/i18n/languageAddress.ts` reads it.
  */
-export const LOCALIZED_PAGES = [PAGE_ROUTES.HOME] as const;
+export const LOCALIZED_PAGES = [PAGE_ROUTES.HOME, PAGE_ROUTES.BROWSE] as const;
+
+/**
+ * The kinds of text the app runs, as the typing page's address will name
+ * them (`/?kind=quote`, plan D21). Browse has a section for each.
+ */
+export const TEXT_KINDS = ['article', 'passage', 'quote', 'drill'] as const;
+
+/** A kind of text to type: one of `TEXT_KINDS`. */
+export type TextKind = (typeof TEXT_KINDS)[number];
 
 /** Paths with parameters, for `<Route path>` only. */
 export const ROUTE_PATTERNS = {

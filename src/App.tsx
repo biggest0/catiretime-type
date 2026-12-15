@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 import { RequireAuth } from '@/components/common/auth/RequireAuth';
@@ -10,7 +10,11 @@ import { LanguageSuggestion } from '@/components/layout/navigation/LanguageSugge
 import { RouteFocus } from '@/components/layout/navigation/RouteFocus';
 import { ScrollToTop } from '@/components/layout/navigation/ScrollToTop';
 import { SkipLink } from '@/components/layout/navigation/SkipLink';
-import { PAGE_ROUTES, ROUTE_PATTERNS } from '@/constants/routes';
+import {
+	LOCALIZED_PAGES,
+	PAGE_ROUTES,
+	ROUTE_PATTERNS,
+} from '@/constants/routes';
 import { useAddressLanguage } from '@/hooks/useAddressLanguage';
 import { VISITOR_LANGUAGE } from '@/i18n/config';
 import { localePath } from '@/i18n/languageAddress';
@@ -22,6 +26,7 @@ import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
 // visitor downloads only the pages they open. The home page stays in the
 // main file: most visits start there.
 const AccountPage = lazy(() => import('@/pages/AccountPage'));
+const StatsPage = lazy(() => import('@/pages/StatsPage'));
 const LoginPage = lazy(() => import('@/pages/LoginPage'));
 const RegisterPage = lazy(() => import('@/pages/RegisterPage'));
 const GoogleCallbackPage = lazy(() => import('@/pages/GoogleCallbackPage'));
@@ -31,7 +36,33 @@ const EmailVerificationPage = lazy(
 const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'));
 const NewPasswordPage = lazy(() => import('@/pages/NewPasswordPage'));
 const PrivacyPolicyPage = lazy(() => import('@/pages/PrivacyPolicyPage'));
+const BrowsePage = lazy(() => import('@/pages/BrowsePage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
+
+/**
+ * A page's routes in every language, one per address (`localePath`).
+ * A plain function, not a component: `<Routes>` reads its `<Route>`
+ * children directly, and a component around them would hide them.
+ * caseSensitive: `/FR/` is not found, like any other address that isn't
+ * one of them.
+ *
+ * @param page - The page's path, one of `LOCALIZED_PAGES`.
+ * @param element - The page.
+ * @returns One `<Route>` per language in `LANGUAGES`.
+ */
+function localizedRoutes(
+	page: (typeof LOCALIZED_PAGES)[number],
+	element: ReactNode
+) {
+	return LANGUAGES.map(({ code }) => (
+		<Route
+			key={`${page}-${code}`}
+			path={localePath(page, code)}
+			caseSensitive
+			element={element}
+		/>
+	));
+}
 
 /**
  * The app: the router around the page layout. `main.tsx` renders it inside
@@ -89,24 +120,25 @@ function AppLayout() {
 				<RouteErrorBoundary resetKey={location.key}>
 					<Suspense fallback={<LoadingOverlay loading />}>
 						<Routes>
-							{/* The home page in every language: `/` in English, `/fr/`
-							    in French (plan 4.6, CK). caseSensitive: `/FR/` is
-							    not found, like any other address that isn't one of
-							    them */}
-							{LANGUAGES.map(({ code }) => (
-								<Route
-									key={code}
-									path={localePath(PAGE_ROUTES.HOME, code)}
-									caseSensitive
-									element={<HomePage />}
-								/>
-							))}
+							{/* The pages meant for search, in every language: `/` and
+							    `/browse/` in English, `/fr/` and `/fr/browse/` in French
+							    (plan 4.6, CK; D21) */}
+							{localizedRoutes(PAGE_ROUTES.HOME, <HomePage />)}
+							{localizedRoutes(PAGE_ROUTES.BROWSE, <BrowsePage />)}
 							{/* signed-in visitors only */}
 							<Route
 								path={PAGE_ROUTES.ACCOUNT}
 								element={
 									<RequireAuth>
 										<AccountPage />
+									</RequireAuth>
+								}
+							/>
+							<Route
+								path={PAGE_ROUTES.STATS}
+								element={
+									<RequireAuth>
+										<StatsPage />
 									</RequireAuth>
 								}
 							/>

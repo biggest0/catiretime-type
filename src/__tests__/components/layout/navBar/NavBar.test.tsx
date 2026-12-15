@@ -1,14 +1,22 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { fakeSession } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { NavBar } from '@/components/layout/navBar/NavBar';
 import { APP_VERSION } from '@/config/config';
 import { PAGE_ROUTES } from '@/constants/routes';
 import i18n from '@/i18n/config';
+import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
 import { localePath } from '@/i18n/languageAddress';
+
+// signed out unless a test signs in
+vi.mock('@/hooks/useAuth');
+const session = fakeSession();
+
+beforeEach(() => session.reset());
 
 afterEach(async () => {
 	vi.restoreAllMocks();
@@ -72,15 +80,32 @@ describe('NavBar mobile menu', () => {
 		const menu = await openMenu();
 
 		// the home page is the current one
-		expect(within(menu).getByRole('link', { name: 'Home' })).toHaveAttribute(
-			'aria-current',
-			'page'
-		);
+		expect(
+			within(menu).getByRole('link', { name: en.NAVIGATION.TYPE })
+		).toHaveAttribute('aria-current', 'page');
+		expect(
+			within(menu).getByRole('link', { name: en.NAVIGATION.BROWSE })
+		).not.toHaveAttribute('aria-current');
+		// Stats is for signed-in visitors only (plan 7.2e)
+		expect(
+			within(menu).queryByRole('link', { name: en.NAVIGATION.STATS })
+		).not.toBeInTheDocument();
 		expect(within(menu).getByRole('link', { name: 'Log In' })).toBeVisible();
 		expect(within(menu).getByText(APP_VERSION)).toBeInTheDocument();
 	});
 
-	it("links to the home page in the visitor's language (plan 4.6, CK)", async () => {
+	it('adds Stats to the sections once signed in (plan 7.2e)', async () => {
+		mockNarrowScreen();
+		session.signIn();
+		const menu = await openMenu();
+
+		expect(
+			within(menu).getByRole('link', { name: en.NAVIGATION.STATS })
+		).toHaveAttribute('href', PAGE_ROUTES.STATS);
+		expect(within(menu).getByRole('link', { name: 'Account' })).toBeVisible();
+	});
+
+	it("links to the sections in the visitor's language (plan 4.6, CK)", async () => {
 		mockNarrowScreen();
 		await i18n.changeLanguage('fr');
 		renderWithProviders(<NavBar />, {
@@ -94,9 +119,12 @@ describe('NavBar mobile menu', () => {
 			name: fr.NAVIGATION.MENU_LABEL,
 		});
 
-		const home = within(menu).getByRole('link', { name: fr.NAVIGATION.HOME });
-		expect(home).toHaveAttribute('href', localePath(PAGE_ROUTES.HOME, 'fr'));
-		expect(home).toHaveAttribute('aria-current', 'page');
+		const type = within(menu).getByRole('link', { name: fr.NAVIGATION.TYPE });
+		expect(type).toHaveAttribute('href', localePath(PAGE_ROUTES.HOME, 'fr'));
+		expect(type).toHaveAttribute('aria-current', 'page');
+		expect(
+			within(menu).getByRole('link', { name: fr.NAVIGATION.BROWSE })
+		).toHaveAttribute('href', localePath(PAGE_ROUTES.BROWSE, 'fr'));
 	});
 
 	it('tells screen readers that its button opens a dialog, and when', async () => {
@@ -120,7 +148,9 @@ describe('NavBar mobile menu', () => {
 		mockNarrowScreen();
 		const menu = await openMenu();
 
-		await userEvent.click(within(menu).getByRole('link', { name: 'Home' }));
+		await userEvent.click(
+			within(menu).getByRole('link', { name: en.NAVIGATION.TYPE })
+		);
 
 		await waitFor(() =>
 			expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
