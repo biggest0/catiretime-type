@@ -1,19 +1,20 @@
 /**
  * The typing engine (plan 8.4): a run, and what each event does to it. Pure
  * functions: no DOM, no React, no clock (each event carries its time). So
- * far typing forward in lenient mode (8.4a); deleting comes in 8.4b, strict
- * mode in 8.4c.
+ * far lenient mode: typing forward (8.4a) and deleting (8.4b); strict mode
+ * comes in 8.4c.
  */
 
 import type {
 	CharState,
 	EngineEvent,
+	Keystroke,
 	PreparedText,
 	RunOptions,
 	RunState,
 } from '@/types/typingTypes';
 import { matches } from '@/utils/typing/match';
-import { splitGraphemes } from '@/utils/typing/prepareText';
+import { isSeparator, splitGraphemes } from '@/utils/typing/prepareText';
 
 /**
  * Starts a run of a prepared text: idle, every character pending, the
@@ -40,8 +41,21 @@ export function createRun(
 }
 
 /**
+ * Whether the character at a position was ever typed wrong, read from the
+ * log (owner, 8.4b: one source of truth; about 24 µs for a 5,000-key run).
+ *
+ * @param keystrokes - The run's log.
+ * @param index - The character's position.
+ * @returns `true` if a keystroke there didn't count.
+ */
+function wasMistyped(keystrokes: readonly Keystroke[], index: number): boolean {
+	return keystrokes.some((key) => key.index === index && !key.correct);
+}
+
+/**
  * Types text at the cursor, lenient: each grapheme in turn is marked correct
- * or incorrect (`matches`), logged, and the cursor moves on either way. The
+ * (or corrected, if it was typed wrong before and deleted) or incorrect
+ * (`matches`), logged, and the cursor moves on either way. The
  * first insert starts the run; passing the last character finishes it.
  * What comes after the last character is dropped.
  *
@@ -64,7 +78,12 @@ function insert(state: RunState, text: string, t: number): RunState {
 		if (index >= graphemes.length) break;
 		const expected = graphemes[index];
 		const correct = matches(expected, typed, state.options);
-		states[index] = correct ? 'correct' : 'incorrect';
+		if (correct) {
+			// right now, but wrong before it was deleted: corrected
+			states[index] = wasMistyped(keystrokes, index) ? 'corrected' : 'correct';
+		} else {
+			states[index] = 'incorrect';
+		}
 		keystrokes.push({ t, index, expected, typed, correct });
 		index += 1;
 	}
@@ -82,6 +101,42 @@ function insert(state: RunState, text: string, t: number): RunState {
 }
 
 /**
+ * Deletes back to a position: the cursor goes there, and every character
+ * from there to where it was is pending again. Nothing is logged (owner,
+ * 8.4a), and the run keeps its start time.
+ *
+ * @param state - The run, not finished.
+ * @param to - Where to delete back to; below 0 means the start.
+ * @returns The run afterwards, or the same run when there's nothing to
+ *   delete.
+ */
+function deleteBackTo(state: RunState, to: number): RunState {
+	const target = Math.max(to, 0);
+	if (target >= state.index) return state;
+
+	const states = [...state.states];
+	states.fill('pending', target, state.index);
+	return { ...state, index: target, states };
+}
+
+/**
+ * Where Alt+Backspace deletes back to (owner, 8.4b: the standard, as text
+ * fields do): past the spaces and breaks just before the cursor, then to the
+ * start of the word before them. "hello wor|" → "hello |"; "hello |" → "|";
+ * a break counts as a space (as Firefox and Safari do; Chrome stops at it).
+ *
+ * @param graphemes - The run's text.
+ * @param index - The cursor.
+ * @returns The position of the word's first character.
+ */
+function wordStart(graphemes: readonly string[], index: number): number {
+	let start = index;
+	while (start > 0 && isSeparator(graphemes[start - 1])) start -= 1;
+	while (start > 0 && !isSeparator(graphemes[start - 1])) start -= 1;
+	return start;
+}
+
+/**
  * Applies one event to a run. A finished run, and a text with nothing to
  * type, take no more events: the same run comes back.
  *
@@ -93,5 +148,15 @@ export function applyEvent(state: RunState, event: EngineEvent): RunState {
 	if (state.status === 'finished' || state.prepared.graphemes.length === 0) {
 		return state;
 	}
-	return insert(state, event.text, event.t);
+	switch (event.type) {
+		case 'insert':
+			return insert(state, event.text, event.t);
+		case 'deleteBackward':
+			return deleteBackTo(state, state.index - 1);
+		case 'deleteWordBackward':
+			return deleteBackTo(
+				state,
+				wordStart(state.prepared.graphemes, state.index)
+			);
+	}
 }

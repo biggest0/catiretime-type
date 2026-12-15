@@ -112,6 +112,17 @@ export const BREAK = '\n';
 const SEPARATOR = /^\s$/;
 
 /**
+ * Whether a grapheme separates words. The engine's Alt+Backspace reads it
+ * too, so a word is the same thing everywhere.
+ *
+ * @param grapheme - One character of the text.
+ * @returns `true` for a space, a no-break space or a break.
+ */
+export function isSeparator(grapheme: string): boolean {
+	return SEPARATOR.test(grapheme);
+}
+
+/**
  * Finds the words: each run of graphemes that aren't separators.
  *
  * @param graphemes - The prepared text's graphemes.
@@ -124,9 +135,9 @@ function findWords(graphemes: readonly string[]): WordSpan[] {
 	let start = -1;
 
 	graphemes.forEach((grapheme, index) => {
-		const isSeparator = SEPARATOR.test(grapheme);
-		if (!isSeparator && start === -1) start = index;
-		if (isSeparator && start !== -1) {
+		const between = isSeparator(grapheme);
+		if (!between && start === -1) start = index;
+		if (between && start !== -1) {
 			words.push({ start, end: index });
 			start = -1;
 		}

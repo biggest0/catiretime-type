@@ -76,11 +76,15 @@ export interface RunOptions extends MatchOptions {
 export type CharState = 'pending' | 'correct' | 'incorrect' | 'corrected';
 
 /**
- * What the input sends the engine: typed text (deletions come in 8.4b). `t`
- * is when it happened, in milliseconds (`performance.now()` in the app): the
- * engine reads no clock.
+ * What the input sends the engine: typed text, Backspace, or a word deleted
+ * (Alt+Backspace on a Mac: the browser says which keys, Phase 9). `t` is when
+ * it happened, in milliseconds (`performance.now()` in the app): the engine
+ * reads no clock.
  */
-export type EngineEvent = { type: 'insert'; text: string; t: number };
+export type EngineEvent =
+	| { type: 'insert'; text: string; t: number }
+	| { type: 'deleteBackward'; t: number }
+	| { type: 'deleteWordBackward'; t: number };
 
 /**
  * One typed character, as the metrics read it (plan 8.5): when, where in the

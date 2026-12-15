@@ -180,3 +180,160 @@ describe('applyEvent: typing forward, lenient (plan 8.4a)', () => {
 		expect(before).toEqual(copy);
 	});
 });
+
+/**
+ * Sends a deletion to a run.
+ *
+ * @param state - The run.
+ * @param type - Backspace, or Alt+Backspace (a word).
+ * @returns The run afterwards.
+ */
+const deleteBack = (
+	state: RunState,
+	type: 'deleteBackward' | 'deleteWordBackward'
+) => applyEvent(state, { type, t: 0 });
+
+/**
+ * What's left before the cursor.
+ *
+ * @param state - The run.
+ * @returns The text from the start to the cursor.
+ */
+const beforeCursor = (state: RunState) =>
+	state.prepared.graphemes.slice(0, state.index).join('');
+
+describe('applyEvent: deleting, lenient (plan 8.4b)', () => {
+	it('Backspace moves back one character and makes it pending', () => {
+		const state = deleteBack(type(run('cat'), ['ca', 7]), 'deleteBackward');
+
+		expect(state).toMatchObject({
+			status: 'running',
+			index: 1,
+			states: ['correct', 'pending', 'pending'],
+			startedAt: 7,
+		});
+	});
+
+	it('Backspace at the start does nothing', () => {
+		const idle = run('cat');
+		const backAtStart = deleteBack(type(idle, ['c', 0]), 'deleteBackward');
+
+		expect(deleteBack(idle, 'deleteBackward')).toBe(idle);
+		expect(deleteBack(backAtStart, 'deleteBackward')).toBe(backAtStart);
+	});
+
+	it('Backspace steps back over a line break', () => {
+		const lines: TextSegment[] = [
+			{ text: 'ab', breakAfter: 'line' },
+			{ text: 'cd', breakAfter: 'end' },
+		];
+
+		const state = deleteBack(type(run(lines), ['ab\n', 0]), 'deleteBackward');
+
+		expect(beforeCursor(state)).toBe('ab');
+		expect(state.states[2]).toBe('pending');
+	});
+
+	it('logs nothing for a deletion', () => {
+		const typed = type(run('cat'), ['ca', 0]);
+
+		expect(deleteBack(typed, 'deleteBackward').keystrokes).toBe(
+			typed.keystrokes
+		);
+	});
+
+	describe('retyping a deleted character', () => {
+		it('wrong before, right now: corrected', () => {
+			const wrong = type(run('cat'), ['cx', 0]);
+
+			const state = type(deleteBack(wrong, 'deleteBackward'), ['a', 10]);
+
+			expect(state.states).toEqual(['correct', 'corrected', 'pending']);
+		});
+
+		it('right before, right again: correct', () => {
+			const right = type(run('cat'), ['ca', 0]);
+
+			const state = type(deleteBack(right, 'deleteBackward'), ['a', 10]);
+
+			expect(state.states[1]).toBe('correct');
+		});
+
+		it('wrong again: incorrect', () => {
+			const wrong = type(run('cat'), ['cx', 0]);
+
+			const state = type(deleteBack(wrong, 'deleteBackward'), ['y', 10]);
+
+			expect(state.states[1]).toBe('incorrect');
+		});
+
+		it('corrected, deleted and typed right again: still corrected', () => {
+			const corrected = type(
+				deleteBack(type(run('cat'), ['cx', 0]), 'deleteBackward'),
+				['a', 10]
+			);
+
+			const state = type(deleteBack(corrected, 'deleteBackward'), ['a', 20]);
+
+			expect(state.states[1]).toBe('corrected');
+		});
+	});
+
+	describe('Alt+Backspace: back to the start of the word (owner, 8.4b)', () => {
+		it.each([
+			['hello world', 'hello wor', 'hello '],
+			// just after a space: the word before it and the space
+			['hello world', 'hello ', ''],
+			['one, two three', 'one, two', 'one, '],
+			// ":" after a no-break space is a word of its own
+			['mot\u00a0: oui', 'mot\u00a0:', 'mot\u00a0'],
+		])('in %j, after %j, leaves %j', (text, typed, left) => {
+			const state = deleteBack(
+				type(run(text), [typed, 0]),
+				'deleteWordBackward'
+			);
+
+			expect(beforeCursor(state)).toBe(left);
+			expect(state.states.slice(state.index)).toEqual(
+				state.states.slice(state.index).map(() => 'pending')
+			);
+		});
+
+		it('goes back over a line break, as over a space', () => {
+			const lines: TextSegment[] = [
+				{ text: 'line one', breakAfter: 'line' },
+				{ text: 'next', breakAfter: 'end' },
+			];
+
+			const state = deleteBack(
+				type(run(lines), ['line one\n', 0]),
+				'deleteWordBackward'
+			);
+
+			expect(beforeCursor(state)).toBe('line ');
+		});
+
+		it('does nothing at the start', () => {
+			const idle = run('cat');
+
+			expect(deleteBack(idle, 'deleteWordBackward')).toBe(idle);
+		});
+	});
+
+	it('ignores deletions once the run is finished', () => {
+		const finished = type(run('ab'), ['ab', 0]);
+
+		expect(deleteBack(finished, 'deleteBackward')).toBe(finished);
+		expect(deleteBack(finished, 'deleteWordBackward')).toBe(finished);
+	});
+
+	it('never changes the run it is given', () => {
+		const before = type(run('hello world'), ['hello wx', 0]);
+		const copy = JSON.parse(JSON.stringify(before));
+
+		deleteBack(before, 'deleteBackward');
+		deleteBack(before, 'deleteWordBackward');
+
+		expect(before).toEqual(copy);
+	});
+});
