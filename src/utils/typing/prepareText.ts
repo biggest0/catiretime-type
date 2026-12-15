@@ -94,8 +94,8 @@ function relaxTypography(text: string): string {
  */
 const GRAPHEMES = new Intl.Segmenter('und', { granularity: 'grapheme' });
 
-/** The grapheme a break is typed as: Enter. */
-const BREAK = '\n';
+/** The grapheme a break is typed as: Enter. `match.ts` reads it too. */
+export const BREAK = '\n';
 
 /** A grapheme between words: a space, a no-break space or a break. */
 const SEPARATOR = /^\s$/;

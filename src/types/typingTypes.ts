@@ -10,6 +10,18 @@
 export type Typography = 'relaxed' | 'exact';
 
 /**
+ * How a break is typed (plan §3.5): `enter`, the default, expects Enter;
+ * `space` accepts Enter or a space.
+ */
+export type LineBreaks = 'enter' | 'space';
+
+/** The settings that decide whether a typed key matches the text (8.3). */
+export interface MatchOptions {
+	typography: Typography;
+	lineBreaks: LineBreaks;
+}
+
+/**
  * What separates a segment from the next one: a line break, or a paragraph
  * or stanza break (one Enter, drawn with a gap).
  */
