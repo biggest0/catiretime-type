@@ -2,6 +2,14 @@
 // function that uses it (plan D22's rule).
 
 /**
+ * How strictly typography counts (plan §3.5): `relaxed`, the default, shows
+ * what is typed for the characters no single key types (`…` as `...`, `œ` as
+ * `oe`, plan 8.2c) and will accept equivalent glyphs (8.3); `exact` keeps the
+ * text as written.
+ */
+export type Typography = 'relaxed' | 'exact';
+
+/**
  * What separates a segment from the next one: a line break, or a paragraph
  * or stanza break (one Enter, drawn with a gap).
  */

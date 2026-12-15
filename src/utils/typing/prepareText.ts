@@ -8,6 +8,7 @@ import type {
 	PreparedText,
 	TextBreak,
 	TextSegment,
+	Typography,
 	WordSpan,
 } from '@/types/typingTypes';
 
@@ -50,6 +51,39 @@ export function cleanSegmentText(text: string): string {
 			// a plain `\s+` → ' ' would erase the no-break spaces too
 			.replace(WHITESPACE_RUN, (run) => run.match(NO_BREAK_SPACE)?.[0] ?? ' ')
 			.trim()
+	);
+}
+
+/**
+ * Characters no single key types, and what relaxed typography shows instead
+ * (plan 8.2c). A capital Œ or Æ before a lowercase letter starts a word in
+ * lowercase ("Œuvre" → "Oeuvre", as French writes it without the glyph), so
+ * its row comes before the one for a word in capitals ("ŒUVRE" → "OEUVRE").
+ */
+const RELAXED: readonly (readonly [RegExp, string])[] = [
+	// the ellipsis …
+	[/\u2026/g, '...'],
+	// œ and æ
+	[/\u0153/g, 'oe'],
+	[/\u00e6/g, 'ae'],
+	// Œ and Æ: "Oe" before a lowercase letter, "OE" otherwise
+	[/\u0152(?=\p{Ll})/gu, 'Oe'],
+	[/\u0152/g, 'OE'],
+	[/\u00c6(?=\p{Ll})/gu, 'Ae'],
+	[/\u00c6/g, 'AE'],
+];
+
+/**
+ * Shows what is typed in relaxed typography: each character in `RELAXED`
+ * becomes the keys typed for it.
+ *
+ * @param text - A cleaned segment's text.
+ * @returns The text to type, e.g. "coeur" for "cœur".
+ */
+function relaxTypography(text: string): string {
+	return RELAXED.reduce(
+		(shown, [character, typed]) => shown.replace(character, typed),
+		text
 	);
 }
 
@@ -104,10 +138,17 @@ function findWords(graphemes: readonly string[]): WordSpan[] {
  *   paragraph break, so the two texts stay apart;
  * - no segments, or only empty ones, give an empty text.
  *
+ * In relaxed typography, each segment then shows what is typed (`RELAXED`),
+ * before the split, so "œ" becomes two characters to type.
+ *
  * @param segments - The text's segments, as the backend gives them.
+ * @param typography - `relaxed` or `exact` (the visitor's setting).
  * @returns Its graphemes, breaks and words.
  */
-export function prepareText(segments: readonly TextSegment[]): PreparedText {
+export function prepareText(
+	segments: readonly TextSegment[],
+	typography: Typography
+): PreparedText {
 	const graphemes: string[] = [];
 	const breaks: TextBreak[] = [];
 	// the break that goes before the next segment with text, if any
@@ -122,11 +163,14 @@ export function prepareText(segments: readonly TextSegment[]): PreparedText {
 			continue;
 		}
 
+		// before the split: "oe" is two characters to type
+		const shown = typography === 'relaxed' ? relaxTypography(cleaned) : cleaned;
+
 		if (pending !== null) {
 			breaks.push({ index: graphemes.length, kind: pending });
 			graphemes.push(BREAK);
 		}
-		for (const { segment } of GRAPHEMES.segment(cleaned)) {
+		for (const { segment } of GRAPHEMES.segment(shown)) {
 			graphemes.push(segment);
 		}
 		pending = breakAfter === 'end' ? 'paragraph' : breakAfter;

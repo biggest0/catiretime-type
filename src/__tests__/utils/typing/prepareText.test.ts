@@ -80,22 +80,29 @@ const segment = (
 ): TextSegment => ({ text, breakAfter });
 
 /**
+ * Prepares a text in exact typography: what the first tests check doesn't
+ * depend on the mode.
+ *
+ * @param segments - The segments to prepare.
+ * @returns The prepared text.
+ */
+const prepare = (segments: TextSegment[]) => prepareText(segments, 'exact');
+
+/**
  * The prepared text as one string, to read a test's result at a glance.
  *
  * @param segments - The segments to prepare.
  * @returns Its graphemes joined.
  */
 const joined = (segments: TextSegment[]) =>
-	prepareText(segments).graphemes.join('');
+	prepare(segments).graphemes.join('');
 
 describe('prepareText', () => {
 	it('splits a text into the characters a reader sees', () => {
 		const flag = '\u{1F1E8}\u{1F1E6}';
 		const family = '\u{1F468}\u200d\u{1F469}\u200d\u{1F467}';
 
-		const { graphemes } = prepareText([
-			segment(`cafe\u0301 ${flag} ${family}`),
-		]);
+		const { graphemes } = prepare([segment(`cafe\u0301 ${flag} ${family}`)]);
 
 		// "é" sent as "e" and an accent, a flag (two code points) and a family
 		// (five) are one character each
@@ -112,7 +119,7 @@ describe('prepareText', () => {
 	});
 
 	it('joins the segments with a break, recorded with its kind', () => {
-		const prepared = prepareText([
+		const prepared = prepare([
 			segment('ab', 'line'),
 			segment('cd', 'paragraph'),
 			segment('ef'),
@@ -128,7 +135,7 @@ describe('prepareText', () => {
 	it.each(['line', 'paragraph', 'end'] as const)(
 		'never ends on a break, even when the last segment says %s',
 		(breakAfter) => {
-			const prepared = prepareText([
+			const prepared = prepare([
 				segment('ab', 'line'),
 				segment('cd', breakAfter),
 			]);
@@ -139,7 +146,7 @@ describe('prepareText', () => {
 	);
 
 	it('turns an empty segment into a paragraph break, as a blank line between stanzas', () => {
-		const prepared = prepareText([
+		const prepared = prepare([
 			segment('line one', 'line'),
 			segment(' ', 'line'),
 			segment('line two'),
@@ -150,7 +157,7 @@ describe('prepareText', () => {
 	});
 
 	it('adds nothing for empty segments at either end', () => {
-		const prepared = prepareText([
+		const prepared = prepare([
 			segment('', 'paragraph'),
 			segment('text', 'line'),
 			segment('\t'),
@@ -161,7 +168,7 @@ describe('prepareText', () => {
 	});
 
 	it("keeps two texts apart when 'end' comes before the last segment", () => {
-		const prepared = prepareText([segment('first'), segment('second')]);
+		const prepared = prepare([segment('first'), segment('second')]);
 
 		expect(prepared.graphemes.join('')).toBe('first\nsecond');
 		expect(prepared.breaks).toEqual([{ index: 5, kind: 'paragraph' }]);
@@ -170,8 +177,8 @@ describe('prepareText', () => {
 	it('gives an empty text for no segments, or only empty ones', () => {
 		const empty = { graphemes: [], breaks: [], words: [] };
 
-		expect(prepareText([])).toEqual(empty);
-		expect(prepareText([segment(' ', 'line'), segment('')])).toEqual(empty);
+		expect(prepare([])).toEqual(empty);
+		expect(prepare([segment(' ', 'line'), segment('')])).toEqual(empty);
 	});
 
 	it('cleans each segment first', () => {
@@ -182,7 +189,7 @@ describe('prepareText', () => {
 
 	it('finds the words, without the spaces and breaks between them', () => {
 		// t o _ b e ↵ o r
-		const { words } = prepareText([segment('to be', 'line'), segment('or')]);
+		const { words } = prepare([segment('to be', 'line'), segment('or')]);
 
 		expect(words).toEqual([
 			{ start: 0, end: 2 },
@@ -192,12 +199,53 @@ describe('prepareText', () => {
 	});
 
 	it('counts French punctuation after a no-break space as a word of its own', () => {
-		const prepared = prepareText([segment('mot\u00a0:')]);
+		const prepared = prepare([segment('mot\u00a0:')]);
 
 		expect(prepared.graphemes).toEqual(['m', 'o', 't', '\u00a0', ':']);
 		expect(prepared.words).toEqual([
 			{ start: 0, end: 3 },
 			{ start: 4, end: 5 },
+		]);
+	});
+});
+
+describe('prepareText in relaxed typography (plan 8.2c)', () => {
+	/**
+	 * One segment prepared in relaxed typography, as one string.
+	 *
+	 * @param text - The segment's text.
+	 * @returns What is typed.
+	 */
+	const relaxed = (text: string) =>
+		prepareText([segment(text)], 'relaxed').graphemes.join('');
+
+	it.each([
+		['the ellipsis', 'Enfin\u2026', 'Enfin...'],
+		['œ', 'cœur', 'coeur'],
+		['æ', 'ex æquo', 'ex aequo'],
+		['Œ before a lowercase letter', 'Œuvre', 'Oeuvre'],
+		['Œ in a word in capitals', 'ŒUVRE', 'OEUVRE'],
+		['Æ before a lowercase letter', 'Æsop', 'Aesop'],
+		['Æ in a word in capitals', 'ÆSOP', 'AESOP'],
+	])('shows %s as what is typed', (_name, written, typed) => {
+		expect(relaxed(written)).toBe(typed);
+	});
+
+	it('changes nothing in exact typography', () => {
+		const written = 'Enfin\u2026 cœur, ex æquo, Œuvre, ŒUVRE, Æsop';
+
+		expect(prepareText([segment(written)], 'exact').graphemes.join('')).toBe(
+			written
+		);
+	});
+
+	it('gives each expanded letter its own character, and the words follow', () => {
+		const prepared = prepareText([segment('cœur battant')], 'relaxed');
+
+		expect(prepared.graphemes.slice(0, 5)).toEqual(['c', 'o', 'e', 'u', 'r']);
+		expect(prepared.words).toEqual([
+			{ start: 0, end: 5 },
+			{ start: 6, end: 13 },
 		]);
 	});
 });
