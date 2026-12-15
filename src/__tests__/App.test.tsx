@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderApp } from '@/__tests__/helpers/renderApp';
 import { PAGE_ROUTES } from '@/constants/routes';
-import { SITE_NAME } from '@/constants/site';
+import { PARENT_SITE, SITE_NAME } from '@/constants/site';
 import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
 import { languageFromAddress, localePath } from '@/i18n/languageAddress';
@@ -101,17 +101,14 @@ describe('App', () => {
 		}
 	);
 
-	// the four sections are placeholders until their phases (plan 7.2a)
-	it.each(
-		(['PRACTICE', 'ARTICLES', 'LIBRARY', 'QUOTES'] as const).flatMap((group) =>
-			LANGUAGES.map(({ code }) => ({ group, code }))
-		)
-	)(
-		'shows the $group page in $code at its own address',
-		async ({ group, code }) => {
+	// the catalogue, one section per kind of text: a placeholder until the
+	// sections fill in (plan D21, Phases 11–12)
+	it.each(LANGUAGES.map(({ code }) => code))(
+		'shows the Browse page in %s at its own address, a section per kind',
+		async (code) => {
 			const t = i18n.getFixedT(code);
-			const title = t(`SEO.${group}.TITLE` as const);
-			renderApp(localePath(PAGE_ROUTES[group], code));
+			const title = t('SEO.BROWSE.TITLE');
+			renderApp(localePath(PAGE_ROUTES.BROWSE, code));
 
 			expect(
 				await screen.findByRole('heading', { level: 1, name: title })
@@ -119,11 +116,23 @@ describe('App', () => {
 			expect(document.documentElement.lang).toBe(code);
 			// French keeps its no-break space before a colon
 			expect(
-				screen.getByText(t(`SEO.${group}.DESCRIPTION` as const), {
+				screen.getByText(t('SEO.BROWSE.DESCRIPTION'), {
 					normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
 				})
 			).toBeInTheDocument();
 			expect(screen.getByText(t('COMMON.COMING_SOON'))).toBeInTheDocument();
+			// one section per kind, in TEXT_KINDS order
+			expect(
+				screen
+					.getAllByRole('heading', { level: 2 })
+					.map((heading) => heading.textContent)
+			).toEqual(
+				(['ARTICLE', 'PASSAGE', 'QUOTE', 'DRILL'] as const).map((kind) =>
+					t(`PAGES.BROWSE.${kind}.TITLE` as const, {
+						parentSite: PARENT_SITE.name,
+					})
+				)
+			);
 			await waitFor(() =>
 				expect(document.title).toBe(`${title} | ${SITE_NAME}`)
 			);
@@ -132,7 +141,7 @@ describe('App', () => {
 				document
 					.querySelector('meta[name="description"]')
 					?.getAttribute('content')
-			).toBe(t(`SEO.${group}.DESCRIPTION` as const));
+			).toBe(t('SEO.BROWSE.DESCRIPTION'));
 		}
 	);
 

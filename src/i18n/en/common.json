@@ -168,6 +168,24 @@
       "CHILDREN_BODY": "This site isn't meant for children under 13. We don't ask anyone's age. If you think a child has made an account, write to us and we'll delete it.",
       "CHANGES_TITLE": "Changes to this policy",
       "CHANGES_BODY": "If we change this policy, we'll update the date at the top. For big changes, we'll also say so on the site."
+    },
+    "BROWSE": {
+      "ARTICLE": {
+        "TITLE": "{{parentSite}} articles",
+        "BODY": "{{parentSite}}'s satirical articles, to type one paragraph at a time."
+      },
+      "PASSAGE": {
+        "TITLE": "Library",
+        "BODY": "Passages from classic novels and poems, in English and French."
+      },
+      "QUOTE": {
+        "TITLE": "Quotes",
+        "BODY": "Short quotes from writers and thinkers, by author and theme."
+      },
+      "DRILL": {
+        "TITLE": "Drills",
+        "BODY": "Common words, punctuation and numbers, to build speed and accuracy."
+      }
     }
   },
   "SEO": {
@@ -175,21 +193,9 @@
       "TITLE": "Typing practice",
       "DESCRIPTION": "Typing practice with satirical news, classic literature, poems and quotes, in English and French."
     },
-    "PRACTICE": {
-      "TITLE": "Practice",
-      "DESCRIPTION": "Typing drills to build speed and accuracy: common words, punctuation and numbers."
-    },
-    "ARTICLES": {
-      "TITLE": "Articles",
-      "DESCRIPTION": "Type Çatire Time's satirical articles, one paragraph at a time."
-    },
-    "LIBRARY": {
-      "TITLE": "Library",
-      "DESCRIPTION": "Passages from classic novels and poems to type, in English and French."
-    },
-    "QUOTES": {
-      "TITLE": "Quotes",
-      "DESCRIPTION": "Short quotes from writers and thinkers, for a quick run."
+    "BROWSE": {
+      "TITLE": "Browse",
+      "DESCRIPTION": "Everything you can type, in one place: Çatire Time's satirical articles, quotes, passages from novels and poems, and drills."
     },
     "NOT_FOUND": {
       "TITLE": "Page not found",

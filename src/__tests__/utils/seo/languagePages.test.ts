@@ -49,10 +49,7 @@ function tagsOf(html: string) {
  */
 const PAGES = [
 	['HOME', '/', '/fr/'],
-	['PRACTICE', '/practice/', '/fr/practice/'],
-	['ARTICLES', '/articles/', '/fr/articles/'],
-	['LIBRARY', '/library/', '/fr/library/'],
-	['QUOTES', '/quotes/', '/fr/quotes/'],
+	['BROWSE', '/browse/', '/fr/browse/'],
 ] as const;
 
 describe('languagePages', () => {
@@ -60,7 +57,7 @@ describe('languagePages', () => {
 
 	it('writes each page once per language, at its address', () => {
 		expect(pages.map(({ fileName }) => fileName)).toEqual(
-			// `/fr/practice/` → fr/practice/index.html: the file the host
+			// `/fr/browse/` → fr/browse/index.html: the file the host
 			// answers that address with
 			PAGES.flatMap(([, ...addresses]) =>
 				addresses.map((address) => `${address.slice(1)}index.html`)

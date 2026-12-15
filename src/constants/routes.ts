@@ -1,5 +1,3 @@
-import { generatePath } from 'react-router-dom';
-
 /**
  * Every URL the app owns, in one place.
  *
@@ -36,11 +34,8 @@ export const PAGE_ROUTES = {
 	GOOGLE_CALLBACK: '/auth/google/callback',
 	// The footer links here.
 	PRIVACY: '/privacy',
-	// The app's sections (plan 7.2a)
-	PRACTICE: '/practice',
-	ARTICLES: '/articles',
-	LIBRARY: '/library',
-	QUOTES: '/quotes',
+	// The catalogue: every text, a section per kind (plan D21)
+	BROWSE: '/browse',
 } as const;
 
 /**
@@ -50,17 +45,11 @@ export const PAGE_ROUTES = {
  * only by its own address (plan 4.6, CK). Every other page has one address
  * and shows the visitor's language. `src/i18n/languageAddress.ts` reads it.
  */
-export const LOCALIZED_PAGES = [
-	PAGE_ROUTES.HOME,
-	PAGE_ROUTES.PRACTICE,
-	PAGE_ROUTES.ARTICLES,
-	PAGE_ROUTES.LIBRARY,
-	PAGE_ROUTES.QUOTES,
-] as const;
+export const LOCALIZED_PAGES = [PAGE_ROUTES.HOME, PAGE_ROUTES.BROWSE] as const;
 
 /**
- * The kinds of text the app runs, as the run page's address names them
- * (`/type/quote/…`). Anything else in that place of an address isn't a run.
+ * The kinds of text the app runs, as the typing page's address will name
+ * them (`/?kind=quote`, plan D21). Browse has a section for each.
  */
 export const TEXT_KINDS = ['article', 'passage', 'quote', 'drill'] as const;
 
@@ -71,20 +60,4 @@ export type TextKind = (typeof TEXT_KINDS)[number];
 export const ROUTE_PATTERNS = {
 	// The backend's password-reset email links here: don't rename.
 	NEW_PASSWORD: '/reset-password/:token',
-	// One run of any text: link to it with `typePath()`.
-	TYPE: '/type/:kind/:id',
 } as const;
-
-/**
- * The address of a run of one text, built from `ROUTE_PATTERNS.TYPE` by React
- * Router's `generatePath`, which encodes each value: an id holding `/`, `?`
- * or `#` stays one part of the address, and the router decodes it back.
- *
- * @param kind - The kind of text, one of `TEXT_KINDS`.
- * @param id - The text's id.
- * @returns The path, e.g. `typePath('quote', 'abc123')` →
- *   `'/type/quote/abc123'`.
- */
-export function typePath(kind: TextKind, id: string) {
-	return generatePath(ROUTE_PATTERNS.TYPE, { kind, id });
-}

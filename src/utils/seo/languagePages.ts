@@ -24,10 +24,7 @@ import {
  */
 const PAGE_SEO = {
 	[PAGE_ROUTES.HOME]: 'HOME',
-	[PAGE_ROUTES.PRACTICE]: 'PRACTICE',
-	[PAGE_ROUTES.ARTICLES]: 'ARTICLES',
-	[PAGE_ROUTES.LIBRARY]: 'LIBRARY',
-	[PAGE_ROUTES.QUOTES]: 'QUOTES',
+	[PAGE_ROUTES.BROWSE]: 'BROWSE',
 } as const satisfies Record<
 	(typeof LOCALIZED_PAGES)[number],
 	keyof (typeof resources)['en']['common']['SEO']

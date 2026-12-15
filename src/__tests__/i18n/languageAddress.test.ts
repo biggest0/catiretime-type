@@ -21,14 +21,8 @@ describe('DEFAULT_LANGUAGE', () => {
 });
 
 describe('LOCALIZED_PAGES', () => {
-	it('lists the home page and the four sections, the pages meant for search', () => {
-		expect(LOCALIZED_PAGES).toEqual([
-			PAGE_ROUTES.HOME,
-			PAGE_ROUTES.PRACTICE,
-			PAGE_ROUTES.ARTICLES,
-			PAGE_ROUTES.LIBRARY,
-			PAGE_ROUTES.QUOTES,
-		]);
+	it('lists the home page and Browse, the pages meant for search', () => {
+		expect(LOCALIZED_PAGES).toEqual([PAGE_ROUTES.HOME, PAGE_ROUTES.BROWSE]);
 	});
 
 	it('lists pages the app has, by their plain path', () => {
@@ -62,11 +56,11 @@ describe('languageFromAddress', () => {
 	);
 
 	it.each(FOLDER_LANGUAGES)(
-		"gives %s for a section in that language's folder, with or without the closing slash",
+		"gives %s for Browse in that language's folder, with or without the closing slash",
 		(code) => {
-			expect(languageFromAddress(`/${code}/practice/`)).toBe(code);
-			expect(languageFromAddress(`/${code}/practice`)).toBe(code);
-			expect(languageFromAddress('/practice/')).toBe(DEFAULT_LANGUAGE);
+			expect(languageFromAddress(`/${code}/browse/`)).toBe(code);
+			expect(languageFromAddress(`/${code}/browse`)).toBe(code);
+			expect(languageFromAddress('/browse/')).toBe(DEFAULT_LANGUAGE);
 		}
 	);
 
@@ -115,13 +109,11 @@ describe('localePath', () => {
 
 	// the build writes each version as a folder's index.html, and the host
 	// redirects the address without the slash to it (`/fr` → `/fr/`, plan 5.5)
-	it('gives a section the address the host serves, with a closing slash', () => {
-		expect(localePath(PAGE_ROUTES.PRACTICE, DEFAULT_LANGUAGE)).toBe(
-			'/practice/'
-		);
-		expect(localePath(PAGE_ROUTES.PRACTICE, 'fr')).toBe('/fr/practice/');
-		expect(localePath('/fr/practice', DEFAULT_LANGUAGE)).toBe('/practice/');
-		expect(localePath('/practice/', 'fr')).toBe('/fr/practice/');
+	it('gives Browse the address the host serves, with a closing slash', () => {
+		expect(localePath(PAGE_ROUTES.BROWSE, DEFAULT_LANGUAGE)).toBe('/browse/');
+		expect(localePath(PAGE_ROUTES.BROWSE, 'fr')).toBe('/fr/browse/');
+		expect(localePath('/fr/browse', DEFAULT_LANGUAGE)).toBe('/browse/');
+		expect(localePath('/browse/', 'fr')).toBe('/fr/browse/');
 	});
 
 	it.each([

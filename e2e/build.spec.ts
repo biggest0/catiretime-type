@@ -57,10 +57,7 @@ test('the host answers addresses without a file with the app', () => {
  */
 const LOCALIZED = [
 	['HOME', '/', '/fr/'],
-	['PRACTICE', '/practice/', '/fr/practice/'],
-	['ARTICLES', '/articles/', '/fr/articles/'],
-	['LIBRARY', '/library/', '/fr/library/'],
-	['QUOTES', '/quotes/', '/fr/quotes/'],
+	['BROWSE', '/browse/', '/fr/browse/'],
 ] as const;
 
 test.describe('without JavaScript', () => {

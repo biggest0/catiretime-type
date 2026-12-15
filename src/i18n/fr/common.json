@@ -168,6 +168,24 @@
       "CHILDREN_BODY": "Ce site ne s'adresse pas aux enfants de moins de 13 ans. Nous ne demandons l'âge de personne. Si vous pensez qu'un enfant a créé un compte, écrivez-nous et nous le supprimerons.",
       "CHANGES_TITLE": "Modifications de cette politique",
       "CHANGES_BODY": "Si nous modifions cette politique, nous mettrons à jour la date en haut de la page. Pour un changement important, nous l'indiquerons aussi sur le site."
+    },
+    "BROWSE": {
+      "ARTICLE": {
+        "TITLE": "Articles de {{parentSite}}",
+        "BODY": "Les articles satiriques de {{parentSite}}, à taper un paragraphe à la fois."
+      },
+      "PASSAGE": {
+        "TITLE": "Bibliothèque",
+        "BODY": "Des extraits de romans et de poèmes classiques, en anglais et en français."
+      },
+      "QUOTE": {
+        "TITLE": "Citations",
+        "BODY": "De courtes citations d'écrivains et de penseurs, par auteur et par thème."
+      },
+      "DRILL": {
+        "TITLE": "Exercices",
+        "BODY": "Des mots courants, de la ponctuation et des chiffres, pour gagner en vitesse et en précision."
+      }
     }
   },
   "SEO": {
@@ -175,21 +193,9 @@
       "TITLE": "Exercices de dactylo",
       "DESCRIPTION": "Entraînez-vous à taper au clavier avec de l'actualité satirique, de la littérature classique, des poèmes et des citations, en anglais et en français."
     },
-    "PRACTICE": {
-      "TITLE": "Entraînement",
-      "DESCRIPTION": "Des exercices de frappe pour gagner en vitesse et en précision\u00a0: mots courants, ponctuation et chiffres."
-    },
-    "ARTICLES": {
-      "TITLE": "Articles",
-      "DESCRIPTION": "Tapez les articles satiriques de Çatire Time, un paragraphe à la fois."
-    },
-    "LIBRARY": {
-      "TITLE": "Bibliothèque",
-      "DESCRIPTION": "Des extraits de romans et de poèmes classiques à taper, en anglais et en français."
-    },
-    "QUOTES": {
-      "TITLE": "Citations",
-      "DESCRIPTION": "De courtes citations d'écrivains et de penseurs, pour une séance rapide."
+    "BROWSE": {
+      "TITLE": "Parcourir",
+      "DESCRIPTION": "Tout ce que vous pouvez taper, au même endroit\u00a0: les articles satiriques de Çatire Time, des citations, des extraits de romans et de poèmes, et des exercices."
     },
     "NOT_FOUND": {
       "TITLE": "Page introuvable",

@@ -35,10 +35,7 @@ const EmailVerificationPage = lazy(
 const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'));
 const NewPasswordPage = lazy(() => import('@/pages/NewPasswordPage'));
 const PrivacyPolicyPage = lazy(() => import('@/pages/PrivacyPolicyPage'));
-const PracticePage = lazy(() => import('@/pages/PracticePage'));
-const ArticlesPage = lazy(() => import('@/pages/ArticlesPage'));
-const LibraryPage = lazy(() => import('@/pages/LibraryPage'));
-const QuotesPage = lazy(() => import('@/pages/QuotesPage'));
+const BrowsePage = lazy(() => import('@/pages/BrowsePage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 
 /**
@@ -123,13 +120,10 @@ function AppLayout() {
 					<Suspense fallback={<LoadingOverlay loading />}>
 						<Routes>
 							{/* The pages meant for search, in every language: `/` and
-							    `/practice/` in English, `/fr/` and `/fr/practice/` in
-							    French (plan 4.6, CK; 7.2a) */}
+							    `/browse/` in English, `/fr/` and `/fr/browse/` in French
+							    (plan 4.6, CK; D21) */}
 							{localizedRoutes(PAGE_ROUTES.HOME, <HomePage />)}
-							{localizedRoutes(PAGE_ROUTES.PRACTICE, <PracticePage />)}
-							{localizedRoutes(PAGE_ROUTES.ARTICLES, <ArticlesPage />)}
-							{localizedRoutes(PAGE_ROUTES.LIBRARY, <LibraryPage />)}
-							{localizedRoutes(PAGE_ROUTES.QUOTES, <QuotesPage />)}
+							{localizedRoutes(PAGE_ROUTES.BROWSE, <BrowsePage />)}
 							{/* signed-in visitors only */}
 							<Route
 								path={PAGE_ROUTES.ACCOUNT}
