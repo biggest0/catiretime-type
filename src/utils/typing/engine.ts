@@ -1,8 +1,8 @@
 /**
  * The typing engine (plan 8.4): a run, and what each event does to it. Pure
- * functions: no DOM, no React, no clock (each event carries its time). So
- * far lenient mode: typing forward (8.4a) and deleting (8.4b); strict mode
- * comes in 8.4c.
+ * functions: no DOM, no React, no clock (each event carries its time). Two
+ * modes: lenient moves on after a wrong key (8.4a), strict waits for the
+ * right one (8.4c); deleting works the same in both (8.4b, owner 8.4c).
  */
 
 import type {
@@ -53,9 +53,11 @@ function wasMistyped(keystrokes: readonly Keystroke[], index: number): boolean {
 }
 
 /**
- * Types text at the cursor, lenient: each grapheme in turn is marked correct
- * (or corrected, if it was typed wrong before and deleted) or incorrect
- * (`matches`), logged, and the cursor moves on either way. The
+ * Types text at the cursor: each grapheme in turn is marked correct (or
+ * corrected, if it was typed wrong before) or incorrect (`matches`) and
+ * logged. The cursor moves on after a right key, and after a wrong one in
+ * lenient mode; strict mode waits on a wrong one for the right key (plan
+ * 8.4c), so its cursor passes the last character only once it's right. The
  * first insert starts the run; passing the last character finishes it.
  * What comes after the last character is dropped.
  *
@@ -85,7 +87,7 @@ function insert(state: RunState, text: string, t: number): RunState {
 			states[index] = 'incorrect';
 		}
 		keystrokes.push({ t, index, expected, typed, correct });
-		index += 1;
+		if (correct || state.options.errorMode === 'lenient') index += 1;
 	}
 
 	const finished = index >= graphemes.length;
@@ -102,8 +104,10 @@ function insert(state: RunState, text: string, t: number): RunState {
 
 /**
  * Deletes back to a position: the cursor goes there, and every character
- * from there to where it was is pending again. Nothing is logged (owner,
- * 8.4a), and the run keeps its start time.
+ * from there to where it was is pending again, with strict mode's waiting
+ * mistake under the cursor (that's the key a deletion undoes, even at the
+ * start; owner, 8.4c: deleting works as in lenient). Nothing is logged
+ * (owner, 8.4a), and the run keeps its start time.
  *
  * @param state - The run, not finished.
  * @param to - Where to delete back to; below 0 means the start.
@@ -112,10 +116,12 @@ function insert(state: RunState, text: string, t: number): RunState {
  */
 function deleteBackTo(state: RunState, to: number): RunState {
 	const target = Math.max(to, 0);
-	if (target >= state.index) return state;
+	// only strict mode leaves a mark under the cursor: lenient has moved on
+	const waiting = state.states[state.index] === 'incorrect';
+	if (target >= state.index && !waiting) return state;
 
 	const states = [...state.states];
-	states.fill('pending', target, state.index);
+	states.fill('pending', target, waiting ? state.index + 1 : state.index);
 	return { ...state, index: target, states };
 }
 

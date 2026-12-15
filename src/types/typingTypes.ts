@@ -59,7 +59,8 @@ export interface PreparedText {
 
 /**
  * What a wrong key does (plan §3.5, D8): `lenient`, the default, marks it and
- * moves on, and Backspace corrects; `strict` waits for the right key (8.4c).
+ * moves on, and Backspace corrects; `strict` marks it and waits for the right
+ * key (8.4c). Deleting works the same in both (owner, 8.4c).
  */
 export type ErrorMode = 'lenient' | 'strict';
 

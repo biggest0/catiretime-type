@@ -337,3 +337,129 @@ describe('applyEvent: deleting, lenient (plan 8.4b)', () => {
 		expect(before).toEqual(copy);
 	});
 });
+
+const STRICT: RunOptions = { ...LENIENT, errorMode: 'strict' };
+
+describe('applyEvent: strict mode (plan 8.4c)', () => {
+	it('marks a wrong key and waits on it: the cursor stays', () => {
+		const state = type(run('cat', STRICT), ['x', 0]);
+
+		expect(state).toMatchObject({
+			status: 'running',
+			index: 0,
+			states: ['incorrect', 'pending', 'pending'],
+			startedAt: 0,
+		});
+		expect(state.keystrokes).toEqual([
+			{ t: 0, index: 0, expected: 'c', typed: 'x', correct: false },
+		]);
+	});
+
+	it('marks the character corrected when the right key comes, and moves on', () => {
+		const state = type(run('cat', STRICT), ['x', 0], ['c', 10]);
+
+		expect(state.index).toBe(1);
+		expect(state.states).toEqual(['corrected', 'pending', 'pending']);
+	});
+
+	it('logs each wrong key on one character', () => {
+		const state = type(run('cat', STRICT), ['x', 0], ['y', 5], ['c', 10]);
+
+		expect(
+			state.keystrokes.map(({ typed, correct }) => [typed, correct])
+		).toEqual([
+			['x', false],
+			['y', false],
+			['c', true],
+		]);
+	});
+
+	it('marks a right key at once correct', () => {
+		const state = type(run('cat', STRICT), ['c', 0]);
+
+		expect(state.states[0]).toBe('correct');
+	});
+
+	it('waits on a wrong character inside an insert, then goes on', () => {
+		const state = type(run('cat', STRICT), ['xca', 0]);
+
+		expect(state.index).toBe(2);
+		expect(state.states).toEqual(['corrected', 'correct', 'pending']);
+	});
+
+	it('finishes only when the last character is typed right', () => {
+		const waiting = type(run('ab', STRICT), ['a', 0], ['x', 10]);
+		expect(waiting).toMatchObject({
+			status: 'running',
+			index: 1,
+			endedAt: null,
+		});
+
+		const finished = type(waiting, ['b', 20]);
+
+		expect(finished).toMatchObject({
+			status: 'finished',
+			index: 2,
+			states: ['correct', 'corrected'],
+			endedAt: 20,
+		});
+	});
+
+	it("waits at a break for Enter, with lineBreaks: 'enter'", () => {
+		const lines: TextSegment[] = [
+			{ text: 'ab', breakAfter: 'line' },
+			{ text: 'c', breakAfter: 'end' },
+		];
+
+		const waiting = type(run(lines, STRICT), ['ab ', 0]);
+		expect(waiting.index).toBe(2);
+		expect(waiting.states[2]).toBe('incorrect');
+
+		expect(type(waiting, ['\n', 5]).states[2]).toBe('corrected');
+	});
+
+	describe('deleting, as in lenient (owner, 8.4c)', () => {
+		it('Backspace moves back over characters typed right', () => {
+			const state = deleteBack(
+				type(run('cat', STRICT), ['ca', 0]),
+				'deleteBackward'
+			);
+
+			expect(state.index).toBe(1);
+			expect(state.states).toEqual(['correct', 'pending', 'pending']);
+		});
+
+		it('Backspace on a waiting mistake moves back and clears its mark', () => {
+			const waiting = type(run('cat', STRICT), ['c', 0], ['x', 5]);
+
+			const state = deleteBack(waiting, 'deleteBackward');
+
+			expect(state.index).toBe(0);
+			expect(state.states).toEqual(['pending', 'pending', 'pending']);
+		});
+
+		it('Backspace at the start clears a waiting mistake, and the log remembers it', () => {
+			const waiting = type(run('cat', STRICT), ['x', 0]);
+
+			const cleared = deleteBack(waiting, 'deleteBackward');
+			expect(cleared.index).toBe(0);
+			expect(cleared.states[0]).toBe('pending');
+
+			expect(type(cleared, ['c', 10]).states[0]).toBe('corrected');
+		});
+
+		it('Alt+Backspace on a waiting mistake goes to the start of the word and clears it', () => {
+			// waiting on the "o" of "world"
+			const waiting = type(
+				run('hello world', STRICT),
+				['hello w', 0],
+				['x', 5]
+			);
+
+			const state = deleteBack(waiting, 'deleteWordBackward');
+
+			expect(beforeCursor(state)).toBe('hello ');
+			expect(state.states.slice(6)).toEqual(Array(5).fill('pending'));
+		});
+	});
+});
