@@ -119,8 +119,62 @@ export interface RunState {
 	states: readonly CharState[];
 	/** Every typed character, in order. */
 	keystrokes: readonly Keystroke[];
+	/**
+	 * How many characters stood right (correct or corrected) at the end of
+	 * each full second since the start, for the WPM chart (owner, 8.5). Noted
+	 * when the next event after that second arrives (a pause repeats the
+	 * count); a key exactly on a second's mark counts in that second.
+	 */
+	progress: readonly number[];
 	/** The first insert's `t`; `null` before it. */
 	startedAt: number | null;
 	/** When the run finished; `null` until then. */
 	endedAt: number | null;
+}
+
+/** One of the slowest words: its span, its text and its time per letter. */
+export interface SlowWord {
+	start: number;
+	end: number;
+	text: string;
+	/**
+	 * From the key before the word (usually the space) to the word's last key,
+	 * divided by its length (owner, 8.5). The text's first word has no key
+	 * before it: from its own first key.
+	 */
+	msPerChar: number;
+}
+
+/**
+ * A finished run's results (plan 8.5), unrounded: the screen rounds them, and
+ * the saved result will (Phase 13). WPM counts 5 characters as a word.
+ */
+export interface RunMetrics {
+	/** From the first key (the clock starts there) to the finish. */
+	durationMs: number;
+	/** Characters ending correct or corrected, ÷ 5, ÷ minutes. */
+	netWpm: number;
+	/** Every typed key, wrong and deleted ones too, ÷ 5, ÷ minutes. */
+	rawWpm: number;
+	/** Right keys ÷ all keys, 0 to 100. */
+	accuracy: number;
+	/** 100 × (1 − the raw WPM's spread from second to second), 0 to 100. */
+	consistency: number;
+	/** The characters' final states, and how many keys were typed. */
+	chars: {
+		correct: number;
+		incorrect: number;
+		corrected: number;
+		keystrokes: number;
+	};
+	/**
+	 * One point per full second, the last running to the finish (owner, 8.5):
+	 * net WPM so far (the last point is `netWpm`), and the raw WPM of each
+	 * second.
+	 */
+	wpmSeries: { net: readonly number[]; raw: readonly number[] };
+	/** For each expected character, how many wrong keys it got. */
+	missedChars: Readonly<Record<string, number>>;
+	/** The 5 words with the most time per letter, slowest first. */
+	slowestWords: readonly SlowWord[];
 }

@@ -35,6 +35,7 @@ export function createRun(
 		index: 0,
 		states: prepared.graphemes.map((): CharState => 'pending'),
 		keystrokes: [],
+		progress: [],
 		startedAt: null,
 		endedAt: null,
 	};
@@ -142,6 +143,35 @@ function wordStart(graphemes: readonly string[], index: number): number {
 	return start;
 }
 
+/** Milliseconds in a second, for the per-second progress. */
+const MS_PER_SECOND = 1000;
+
+/**
+ * Notes the progress of every full second that went by before an event
+ * (owner, 8.5): how many characters stood right then, which is how they
+ * stand now, the event not yet applied. The engine has no timer: seconds are
+ * noted when the next event arrives, so a pause repeats the count. A second
+ * has gone by once the event comes after its mark, so a key exactly on the
+ * mark counts in the second it ends.
+ *
+ * @param state - The run, before the event.
+ * @param t - The event's time, in milliseconds.
+ * @returns The run with its progress noted, or the same run when no new
+ *   second has gone by (or it hasn't started).
+ */
+function noteProgress(state: RunState, t: number): RunState {
+	if (state.startedAt === null) return state;
+	const secondsGone = Math.ceil((t - state.startedAt) / MS_PER_SECOND) - 1;
+	if (secondsGone <= state.progress.length) return state;
+
+	const right = state.states.filter(
+		(charState) => charState === 'correct' || charState === 'corrected'
+	).length;
+	const progress = [...state.progress];
+	while (progress.length < secondsGone) progress.push(right);
+	return { ...state, progress };
+}
+
 /**
  * Applies one event to a run. A finished run, and a text with nothing to
  * type, take no more events: the same run comes back.
@@ -154,15 +184,17 @@ export function applyEvent(state: RunState, event: EngineEvent): RunState {
 	if (state.status === 'finished' || state.prepared.graphemes.length === 0) {
 		return state;
 	}
+	// the seconds that went by before this event, as things stood
+	const noted = noteProgress(state, event.t);
 	switch (event.type) {
 		case 'insert':
-			return insert(state, event.text, event.t);
+			return insert(noted, event.text, event.t);
 		case 'deleteBackward':
-			return deleteBackTo(state, state.index - 1);
+			return deleteBackTo(noted, noted.index - 1);
 		case 'deleteWordBackward':
 			return deleteBackTo(
-				state,
-				wordStart(state.prepared.graphemes, state.index)
+				noted,
+				wordStart(noted.prepared.graphemes, noted.index)
 			);
 	}
 }

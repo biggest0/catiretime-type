@@ -186,12 +186,14 @@ describe('applyEvent: typing forward, lenient (plan 8.4a)', () => {
  *
  * @param state - The run.
  * @param type - Backspace, or Alt+Backspace (a word).
+ * @param t - When, in milliseconds; 0 by default.
  * @returns The run afterwards.
  */
 const deleteBack = (
 	state: RunState,
-	type: 'deleteBackward' | 'deleteWordBackward'
-) => applyEvent(state, { type, t: 0 });
+	type: 'deleteBackward' | 'deleteWordBackward',
+	t = 0
+) => applyEvent(state, { type, t });
 
 /**
  * What's left before the cursor.
@@ -461,5 +463,54 @@ describe('applyEvent: strict mode (plan 8.4c)', () => {
 			expect(beforeCursor(state)).toBe('hello ');
 			expect(state.states.slice(6)).toEqual(Array(5).fill('pending'));
 		});
+	});
+});
+
+describe('applyEvent: progress, the characters standing right each second (plan 8.5)', () => {
+	it('starts with nothing noted', () => {
+		expect(run('cat').progress).toEqual([]);
+	});
+
+	it('notes nothing within the first second', () => {
+		const state = type(run('abcd'), ['a', 0], ['b', 400], ['c', 1000]);
+
+		expect(state.progress).toEqual([]);
+	});
+
+	it('notes a second when the next key after it comes, a key on the mark counted in it', () => {
+		// "c" at 1000 ends in second 1
+		const state = type(
+			run('abcdef'),
+			['a', 0],
+			['b', 500],
+			['c', 1000],
+			['d', 1500]
+		);
+
+		expect(state.progress).toEqual([3]);
+	});
+
+	it('repeats the count through a pause', () => {
+		const state = type(run('abcdef'), ['a', 0], ['b', 500], ['c', 3500]);
+
+		// seconds 1, 2 and 3 went by before "c": 2 characters stood right in each
+		expect(state.progress).toEqual([2, 2, 2]);
+	});
+
+	it('counts corrected characters, not incorrect ones', () => {
+		const wrong = type(run('abcdef'), ['a', 0], ['x', 200]);
+		expect(type(wrong, ['c', 1500]).progress).toEqual([1]);
+
+		const corrected = type(deleteBack(wrong, 'deleteBackward', 300), [
+			'b',
+			400,
+		]);
+		expect(type(corrected, ['c', 1500]).progress).toEqual([2]);
+	});
+
+	it('notes the seconds a deletion comes after too', () => {
+		const typed = type(run('abcdef'), ['a', 0], ['b', 500]);
+
+		expect(deleteBack(typed, 'deleteBackward', 2500).progress).toEqual([2, 2]);
 	});
 });
