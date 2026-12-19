@@ -88,18 +88,37 @@ export type EngineEvent =
 	| { type: 'deleteWordBackward'; t: number };
 
 /**
- * One typed character, as the metrics read it (plan 8.5): when, where in the
- * text, what was expected, what came, and whether it counted. Backspaces
- * aren't logged (owner, 8.4a: the metrics and the saved result count typed
- * characters only).
+ * One typed character in the log: when, where in the text, what was
+ * expected, what came, and whether it counted. What the metrics count
+ * (plan 8.5).
  */
-export interface Keystroke {
+export interface TypedKeystroke {
+	type: 'insert';
 	t: number;
 	index: number;
 	expected: string;
 	typed: string;
 	correct: boolean;
 }
+
+/**
+ * A deletion in the log (owner, 8.7a): which kind, when, and the cursor
+ * before and after. Logged only when it changed the run; `from` and `to` are
+ * equal when it only cleared strict mode's waiting mistake at the start.
+ */
+export interface DeletionKeystroke {
+	type: 'deleteBackward' | 'deleteWordBackward';
+	t: number;
+	from: number;
+	to: number;
+}
+
+/**
+ * One entry of a run's log: every event that changed the run, so the log
+ * replays to the same run (owner, 8.7a: what the server will recompute a
+ * result from, Phase 13). The `type` is the event's.
+ */
+export type Keystroke = TypedKeystroke | DeletionKeystroke;
 
 /** Where a run stands: not started, being typed, or done. */
 export type RunStatus = 'idle' | 'running' | 'finished';
@@ -117,7 +136,7 @@ export interface RunState {
 	index: number;
 	/** One per grapheme of `prepared`, in order. */
 	states: readonly CharState[];
-	/** Every typed character, in order. */
+	/** Every typed character and every deletion that changed the run, in order. */
 	keystrokes: readonly Keystroke[];
 	/**
 	 * How many characters stood right (correct or corrected) at the end of
@@ -160,7 +179,10 @@ export interface RunMetrics {
 	accuracy: number;
 	/** 100 × (1 − the raw WPM's spread from second to second), 0 to 100. */
 	consistency: number;
-	/** The characters' final states, and how many keys were typed. */
+	/**
+	 * The characters' final states, and how many keys were typed (deletions
+	 * aren't counted).
+	 */
 	chars: {
 		correct: number;
 		incorrect: number;

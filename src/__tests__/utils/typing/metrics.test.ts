@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RunMetrics, RunOptions, RunState } from '@/types/typingTypes';
+import type {
+	EngineEvent,
+	RunMetrics,
+	RunOptions,
+	RunState,
+} from '@/types/typingTypes';
 import { applyEvent, createRun } from '@/utils/typing/engine';
 import { runMetrics } from '@/utils/typing/metrics';
 import { prepareText } from '@/utils/typing/prepareText';
@@ -12,14 +17,28 @@ const LENIENT: RunOptions = {
 };
 const STRICT: RunOptions = { ...LENIENT, errorMode: 'strict' };
 
-/** A key and when it's pressed, in ms: a character, or Backspace. */
+/** A key and when it's pressed, in ms: a character, Backspace or Alt+Backspace. */
 type Key = [string, number];
+
+/**
+ * The event a key sends.
+ *
+ * @param key - A character, `'Backspace'` or `'Alt+Backspace'`.
+ * @param t - When, in milliseconds.
+ * @returns The engine's event.
+ */
+function eventOf(key: string, t: number): EngineEvent {
+	if (key === 'Backspace') return { type: 'deleteBackward', t };
+	if (key === 'Alt+Backspace') return { type: 'deleteWordBackward', t };
+	return { type: 'insert', text: key, t };
+}
 
 /**
  * Types a text key by key and returns the run.
  *
  * @param text - The text, one segment.
- * @param keys - Each key and its time; `'Backspace'` deletes back one.
+ * @param keys - Each key and its time; `'Backspace'` deletes back one,
+ *   `'Alt+Backspace'` a word.
  * @param options - The run's settings; lenient by default.
  * @returns The run afterwards.
  */
@@ -28,14 +47,7 @@ function play(text: string, keys: Key[], options = LENIENT): RunState {
 		prepareText([{ text, breakAfter: 'end' }], options.typography),
 		options
 	);
-	for (const [key, t] of keys) {
-		state = applyEvent(
-			state,
-			key === 'Backspace'
-				? { type: 'deleteBackward', t }
-				: { type: 'insert', text: key, t }
-		);
-	}
+	for (const [key, t] of keys) state = applyEvent(state, eventOf(key, t));
 	return state;
 }
 
@@ -157,6 +169,34 @@ describe('runMetrics: the numbers', () => {
 			missedChars: { b: 1 },
 		});
 		expect(metrics.accuracy).toBeCloseTo((2 / 3) * 100);
+	});
+
+	it('counts typed keys only: the deletions in the log change no number (owner, 8.7a)', () => {
+		// "x" for the "c" of "cd", taken back with Alt+Backspace
+		const state = play('ab cd', [
+			['a', 0],
+			['b', 250],
+			[' ', 500],
+			['x', 750],
+			['Alt+Backspace', 1000],
+			['c', 1250],
+			['d', 1500],
+		]);
+		const metrics = metricsOf(state);
+
+		expect(state.keystrokes).toHaveLength(7);
+		expect(metrics).toMatchObject({
+			durationMs: 1500,
+			// a, b, the space, c (corrected) and d: 5 characters in 1.5 s
+			netWpm: 40,
+			// 6 keys typed, the deletion not among them
+			rawWpm: 48,
+			chars: { correct: 4, incorrect: 0, corrected: 1, keystrokes: 6 },
+			missedChars: { c: 1 },
+		});
+		expect(metrics.accuracy).toBeCloseTo((5 / 6) * 100);
+		// one point: the 5 keys after the first, over the whole 1.5 s
+		expect(metrics.wpmSeries.raw).toEqual([40]);
 	});
 });
 

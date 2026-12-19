@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RunOptions, RunState, TextSegment } from '@/types/typingTypes';
+import type {
+	RunOptions,
+	RunState,
+	TextSegment,
+	TypedKeystroke,
+} from '@/types/typingTypes';
 import { applyEvent, createRun } from '@/utils/typing/engine';
 import { prepareText } from '@/utils/typing/prepareText';
 
@@ -36,6 +41,17 @@ function type(state: RunState, ...inserts: [string, number][]): RunState {
 		state
 	);
 }
+
+/**
+ * The typed keys in a run's log, without its deletions.
+ *
+ * @param state - The run.
+ * @returns Its typed keys, in order.
+ */
+const typedKeys = (state: RunState) =>
+	state.keystrokes.filter(
+		(key): key is TypedKeystroke => key.type === 'insert'
+	);
 
 describe('createRun', () => {
 	it('starts idle: every character pending, the cursor at the start', () => {
@@ -88,8 +104,22 @@ describe('applyEvent: typing forward, lenient (plan 8.4a)', () => {
 		const state = type(run('cat'), ['c', 0], ['x', 100]);
 
 		expect(state.keystrokes).toEqual([
-			{ t: 0, index: 0, expected: 'c', typed: 'c', correct: true },
-			{ t: 100, index: 1, expected: 'a', typed: 'x', correct: false },
+			{
+				type: 'insert',
+				t: 0,
+				index: 0,
+				expected: 'c',
+				typed: 'c',
+				correct: true,
+			},
+			{
+				type: 'insert',
+				t: 100,
+				index: 1,
+				expected: 'a',
+				typed: 'x',
+				correct: false,
+			},
 		]);
 	});
 
@@ -97,7 +127,7 @@ describe('applyEvent: typing forward, lenient (plan 8.4a)', () => {
 		const state = type(run('cat'), ['ca', 10]);
 
 		expect(state.index).toBe(2);
-		expect(state.keystrokes.map(({ t, typed }) => [t, typed])).toEqual([
+		expect(typedKeys(state).map(({ t, typed }) => [t, typed])).toEqual([
 			[10, 'c'],
 			[10, 'a'],
 		]);
@@ -216,7 +246,7 @@ describe('applyEvent: deleting, lenient (plan 8.4b)', () => {
 		});
 	});
 
-	it('Backspace at the start does nothing', () => {
+	it('Backspace at the start does nothing (so nothing is logged)', () => {
 		const idle = run('cat');
 		const backAtStart = deleteBack(type(idle, ['c', 0]), 'deleteBackward');
 
@@ -236,12 +266,14 @@ describe('applyEvent: deleting, lenient (plan 8.4b)', () => {
 		expect(state.states[2]).toBe('pending');
 	});
 
-	it('logs nothing for a deletion', () => {
+	it('logs a deletion: its kind, its time, and the cursor before and after (owner, 8.7a)', () => {
 		const typed = type(run('cat'), ['ca', 0]);
 
-		expect(deleteBack(typed, 'deleteBackward').keystrokes).toBe(
-			typed.keystrokes
-		);
+		const state = deleteBack(typed, 'deleteBackward', 40);
+
+		expect(state.keystrokes.slice(2)).toEqual([
+			{ type: 'deleteBackward', t: 40, from: 2, to: 1 },
+		]);
 	});
 
 	describe('retyping a deleted character', () => {
@@ -315,6 +347,21 @@ describe('applyEvent: deleting, lenient (plan 8.4b)', () => {
 			expect(beforeCursor(state)).toBe('line ');
 		});
 
+		it('logs the deletion with how far back it went', () => {
+			const state = deleteBack(
+				type(run('hello world'), ['hello wor', 0]),
+				'deleteWordBackward',
+				70
+			);
+
+			expect(state.keystrokes.at(-1)).toEqual({
+				type: 'deleteWordBackward',
+				t: 70,
+				from: 9,
+				to: 6,
+			});
+		});
+
 		it('does nothing at the start', () => {
 			const idle = run('cat');
 
@@ -353,7 +400,14 @@ describe('applyEvent: strict mode (plan 8.4c)', () => {
 			startedAt: 0,
 		});
 		expect(state.keystrokes).toEqual([
-			{ t: 0, index: 0, expected: 'c', typed: 'x', correct: false },
+			{
+				type: 'insert',
+				t: 0,
+				index: 0,
+				expected: 'c',
+				typed: 'x',
+				correct: false,
+			},
 		]);
 	});
 
@@ -368,7 +422,7 @@ describe('applyEvent: strict mode (plan 8.4c)', () => {
 		const state = type(run('cat', STRICT), ['x', 0], ['y', 5], ['c', 10]);
 
 		expect(
-			state.keystrokes.map(({ typed, correct }) => [typed, correct])
+			typedKeys(state).map(({ typed, correct }) => [typed, correct])
 		).toEqual([
 			['x', false],
 			['y', false],
@@ -446,6 +500,13 @@ describe('applyEvent: strict mode (plan 8.4c)', () => {
 			const cleared = deleteBack(waiting, 'deleteBackward');
 			expect(cleared.index).toBe(0);
 			expect(cleared.states[0]).toBe('pending');
+			// it changed the run, so it's logged, though the cursor stayed
+			expect(cleared.keystrokes.at(-1)).toEqual({
+				type: 'deleteBackward',
+				t: 0,
+				from: 0,
+				to: 0,
+			});
 
 			expect(type(cleared, ['c', 10]).states[0]).toBe('corrected');
 		});
@@ -513,4 +574,103 @@ describe('applyEvent: progress, the characters standing right each second (plan 
 
 		expect(deleteBack(typed, 'deleteBackward', 2500).progress).toEqual([2, 2]);
 	});
+});
+
+/**
+ * Plays a run's log into a new run of the same text, as the server will
+ * (Phase 13): each entry back into the event it came from.
+ *
+ * @param state - A run.
+ * @returns The new run, after every entry of the log.
+ */
+function replay(state: RunState): RunState {
+	return state.keystrokes.reduce(
+		(current, entry) =>
+			applyEvent(
+				current,
+				entry.type === 'insert'
+					? { type: 'insert', text: entry.typed, t: entry.t }
+					: { type: entry.type, t: entry.t }
+			),
+		createRun(state.prepared, state.options)
+	);
+}
+
+/**
+ * Numbers that look random but are the same on every test run (a linear
+ * congruential generator), so a failure can be run again.
+ *
+ * @param seed - Where the sequence starts.
+ * @returns A function giving the next number, from 0 to under 1.
+ */
+function seeded(seed: number): () => number {
+	let current = seed;
+	return () => {
+		current = (current * 1103515245 + 12345) % 2147483648;
+		return current / 2147483648;
+	};
+}
+
+describe('the log replays to the same run (owner, 8.7a: what the server will recompute from)', () => {
+	it('a run with a wrong key, a Backspace, a word deletion and keys sent together', () => {
+		// "x" for the "w" of "two", fixed; then "s" deleted with its word
+		const fixed = type(
+			deleteBack(
+				type(run('one two six'), ['one tx', 0]),
+				'deleteBackward',
+				500
+			),
+			['w', 900],
+			['o s', 1300]
+		);
+		const finished = type(deleteBack(fixed, 'deleteWordBackward', 1700), [
+			'six',
+			2200,
+		]);
+
+		expect(finished.status).toBe('finished');
+		expect(finished.keystrokes.map(({ type }) => type)).toEqual([
+			...Array(6).fill('insert'),
+			'deleteBackward',
+			...Array(4).fill('insert'),
+			'deleteWordBackward',
+			...Array(3).fill('insert'),
+		]);
+		expect(replay(finished)).toEqual(finished);
+	});
+
+	it.each([LENIENT, STRICT])(
+		'300 random finished runs, $errorMode',
+		(options) => {
+			const random = seeded(8);
+			const segments: TextSegment[] = [
+				{ text: 'the cat sat on', breakAfter: 'line' },
+				{ text: 'a warm mat', breakAfter: 'end' },
+			];
+
+			for (let n = 0; n < 300; n += 1) {
+				let state = run(segments, options);
+				let t = 0;
+				while (state.status !== 'finished') {
+					t += 50 + Math.floor(random() * 400);
+					const roll = random();
+					const next = state.prepared.graphemes[state.index];
+					if (roll < 0.1) state = deleteBack(state, 'deleteBackward', t);
+					else if (roll < 0.14)
+						state = deleteBack(state, 'deleteWordBackward', t);
+					else if (roll < 0.26) state = type(state, ['x', t]);
+					else if (roll < 0.3)
+						state = type(state, [
+							state.prepared.graphemes
+								.slice(state.index, state.index + 2)
+								.join(''),
+							t,
+						]);
+					else state = type(state, [next, t]);
+				}
+
+				expect(replay(state)).toEqual(state);
+			}
+		}
+	);
 });

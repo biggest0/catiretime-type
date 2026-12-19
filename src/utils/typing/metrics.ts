@@ -6,9 +6,11 @@
 import type {
 	CharState,
 	Keystroke,
+	PreparedText,
 	RunMetrics,
 	RunState,
 	SlowWord,
+	TypedKeystroke,
 } from '@/types/typingTypes';
 
 /** A run shorter than this has no score: its numbers would mean nothing. */
@@ -22,6 +24,17 @@ const MS_PER_MINUTE = 60_000;
 
 /** How many of the slowest words the results list. */
 const SLOWEST_WORD_COUNT = 5;
+
+/**
+ * Whether a log entry is a typed key: the metrics count those only, never
+ * the deletions (owner, 8.7a).
+ *
+ * @param key - An entry of the run's log.
+ * @returns `true` for a typed key.
+ */
+function isTyped(key: Keystroke): key is TypedKeystroke {
+	return key.type === 'insert';
+}
 
 /**
  * Words per minute for a number of characters over a time.
@@ -54,20 +67,20 @@ function countStates(states: readonly CharState[]): Record<CharState, number> {
  * full second is added to it, so no point covers less than a second (a key
  * in a last 0.05 s would read 240 WPM).
  *
- * @param keystrokes - The run's log.
+ * @param typed - The run's typed keys.
  * @param startedAt - The first key's time.
  * @param durationMs - The run's duration; 1 second or more.
  * @returns One raw WPM per full second.
  */
 function rawBySecond(
-	keystrokes: readonly Keystroke[],
+	typed: readonly TypedKeystroke[],
 	startedAt: number,
 	durationMs: number
 ): number[] {
 	const seconds = Math.floor(durationMs / MS_PER_SECOND);
 	const counts = new Array<number>(seconds).fill(0);
 
-	for (const { t } of keystrokes) {
+	for (const { t } of typed) {
 		const elapsed = t - startedAt;
 		// the key that started the clock
 		if (elapsed <= 0) continue;
@@ -131,40 +144,43 @@ function consistencyOf(raw: readonly number[]): number {
 /**
  * For each expected character, how many wrong keys it got.
  *
- * @param keystrokes - The run's log.
+ * @param typed - The run's typed keys.
  * @returns e.g. `{ b: 1, d: 2 }`.
  */
 function missedCharsOf(
-	keystrokes: readonly Keystroke[]
+	typed: readonly TypedKeystroke[]
 ): Record<string, number> {
 	const missed: Record<string, number> = {};
-	for (const { expected, correct } of keystrokes) {
+	for (const { expected, correct } of typed) {
 		if (!correct) missed[expected] = (missed[expected] ?? 0) + 1;
 	}
 	return missed;
 }
 
 /**
- * The words with the most time per letter (owner, 8.5): from the key before
- * a word (usually the space) to its last key, so hesitating before it and
- * fixing it both count, divided by its length. The first word has no key
+ * The words with the most time per letter (owner, 8.5): from the key typed
+ * before a word (usually the space) to its last key, so hesitating before it
+ * and fixing it both count, divided by its length. The first word has no key
  * before it: from its own first key. Slowest first; a tie keeps text order.
  *
- * @param state - The finished run.
+ * @param prepared - The run's text.
+ * @param typed - The run's typed keys.
  * @returns Up to `SLOWEST_WORD_COUNT` words.
  */
-function slowestWordsOf(state: RunState): SlowWord[] {
-	const { graphemes, words } = state.prepared;
-	const { keystrokes } = state;
+function slowestWordsOf(
+	prepared: PreparedText,
+	typed: readonly TypedKeystroke[]
+): SlowWord[] {
+	const { graphemes, words } = prepared;
 
 	// which word each character belongs to (-1 between words)
 	const wordAt = new Array<number>(graphemes.length).fill(-1);
 	words.forEach(({ start, end }, word) => wordAt.fill(word, start, end));
 
-	// each word's first and last key in the log
+	// each word's first and last typed key
 	const first = new Array<number>(words.length).fill(-1);
 	const last = new Array<number>(words.length).fill(-1);
-	keystrokes.forEach(({ index }, position) => {
+	typed.forEach(({ index }, position) => {
 		const word = wordAt[index];
 		if (word === -1) return;
 		if (first[word] === -1) first[word] = position;
@@ -174,8 +190,8 @@ function slowestWordsOf(state: RunState): SlowWord[] {
 	const timed: SlowWord[] = [];
 	words.forEach(({ start, end }, word) => {
 		if (first[word] === -1) return;
-		const from = keystrokes[Math.max(first[word] - 1, 0)].t;
-		const to = keystrokes[last[word]].t;
+		const from = typed[Math.max(first[word] - 1, 0)].t;
+		const to = typed[last[word]].t;
 		timed.push({
 			start,
 			end,
@@ -199,34 +215,35 @@ function slowestWordsOf(state: RunState): SlowWord[] {
  * @returns Its metrics, or `null` ("too short to score", or not finished).
  */
 export function runMetrics(state: RunState): RunMetrics | null {
-	const { status, startedAt, endedAt, keystrokes } = state;
+	const { status, startedAt, endedAt } = state;
 	if (status !== 'finished' || startedAt === null || endedAt === null) {
 		return null;
 	}
 	const durationMs = endedAt - startedAt;
 	if (durationMs < MIN_DURATION_MS) return null;
 
+	// the keys typed: the log's deletions count in no number
+	const typed = state.keystrokes.filter(isTyped);
 	const counts = countStates(state.states);
-	const rightKeys = keystrokes.filter(({ correct }) => correct).length;
+	const rightKeys = typed.filter(({ correct }) => correct).length;
 	const netWpm = wpm(counts.correct + counts.corrected, durationMs);
-	const raw = rawBySecond(keystrokes, startedAt, durationMs);
+	const raw = rawBySecond(typed, startedAt, durationMs);
 
 	return {
 		durationMs,
 		netWpm,
-		rawWpm: wpm(keystrokes.length, durationMs),
+		rawWpm: wpm(typed.length, durationMs),
 		// a finished run has keys; the guard keeps a NaN out regardless
-		accuracy:
-			keystrokes.length === 0 ? 0 : (rightKeys / keystrokes.length) * 100,
+		accuracy: typed.length === 0 ? 0 : (rightKeys / typed.length) * 100,
 		consistency: consistencyOf(raw),
 		chars: {
 			correct: counts.correct,
 			incorrect: counts.incorrect,
 			corrected: counts.corrected,
-			keystrokes: keystrokes.length,
+			keystrokes: typed.length,
 		},
 		wpmSeries: { net: netBySecond(state.progress, raw.length, netWpm), raw },
-		missedChars: missedCharsOf(keystrokes),
-		slowestWords: slowestWordsOf(state),
+		missedChars: missedCharsOf(typed),
+		slowestWords: slowestWordsOf(state.prepared, typed),
 	};
 }

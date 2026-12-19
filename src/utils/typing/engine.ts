@@ -3,10 +3,13 @@
  * functions: no DOM, no React, no clock (each event carries its time). Two
  * modes: lenient moves on after a wrong key (8.4a), strict waits for the
  * right one (8.4c); deleting works the same in both (8.4b, owner 8.4c).
+ * Every event that changes the run is logged, so the log replays to the same
+ * run (owner, 8.7a).
  */
 
 import type {
 	CharState,
+	DeletionKeystroke,
 	EngineEvent,
 	Keystroke,
 	PreparedText,
@@ -47,10 +50,12 @@ export function createRun(
  *
  * @param keystrokes - The run's log.
  * @param index - The character's position.
- * @returns `true` if a keystroke there didn't count.
+ * @returns `true` if a key typed there didn't count.
  */
 function wasMistyped(keystrokes: readonly Keystroke[], index: number): boolean {
-	return keystrokes.some((key) => key.index === index && !key.correct);
+	return keystrokes.some(
+		(key) => key.type === 'insert' && key.index === index && !key.correct
+	);
 }
 
 /**
@@ -87,7 +92,7 @@ function insert(state: RunState, text: string, t: number): RunState {
 		} else {
 			states[index] = 'incorrect';
 		}
-		keystrokes.push({ t, index, expected, typed, correct });
+		keystrokes.push({ type: 'insert', t, index, expected, typed, correct });
 		if (correct || state.options.errorMode === 'lenient') index += 1;
 	}
 
@@ -107,15 +112,23 @@ function insert(state: RunState, text: string, t: number): RunState {
  * Deletes back to a position: the cursor goes there, and every character
  * from there to where it was is pending again, with strict mode's waiting
  * mistake under the cursor (that's the key a deletion undoes, even at the
- * start; owner, 8.4c: deleting works as in lenient). Nothing is logged
- * (owner, 8.4a), and the run keeps its start time.
+ * start; owner, 8.4c: deleting works as in lenient). The deletion is logged
+ * with the cursor before and after (owner, 8.7a), and the run keeps its
+ * start time.
  *
  * @param state - The run, not finished.
  * @param to - Where to delete back to; below 0 means the start.
+ * @param type - The deletion's kind, for the log.
+ * @param t - When, in milliseconds.
  * @returns The run afterwards, or the same run when there's nothing to
- *   delete.
+ *   delete (nothing logged then: the run didn't change).
  */
-function deleteBackTo(state: RunState, to: number): RunState {
+function deleteBackTo(
+	state: RunState,
+	to: number,
+	type: DeletionKeystroke['type'],
+	t: number
+): RunState {
 	const target = Math.max(to, 0);
 	// only strict mode leaves a mark under the cursor: lenient has moved on
 	const waiting = state.states[state.index] === 'incorrect';
@@ -123,7 +136,18 @@ function deleteBackTo(state: RunState, to: number): RunState {
 
 	const states = [...state.states];
 	states.fill('pending', target, waiting ? state.index + 1 : state.index);
-	return { ...state, index: target, states };
+	const deletion: DeletionKeystroke = {
+		type,
+		t,
+		from: state.index,
+		to: target,
+	};
+	return {
+		...state,
+		index: target,
+		states,
+		keystrokes: [...state.keystrokes, deletion],
+	};
 }
 
 /**
@@ -190,11 +214,13 @@ export function applyEvent(state: RunState, event: EngineEvent): RunState {
 		case 'insert':
 			return insert(noted, event.text, event.t);
 		case 'deleteBackward':
-			return deleteBackTo(noted, noted.index - 1);
+			return deleteBackTo(noted, noted.index - 1, event.type, event.t);
 		case 'deleteWordBackward':
 			return deleteBackTo(
 				noted,
-				wordStart(noted.prepared.graphemes, noted.index)
+				wordStart(noted.prepared.graphemes, noted.index),
+				event.type,
+				event.t
 			);
 	}
 }
