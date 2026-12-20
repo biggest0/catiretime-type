@@ -58,6 +58,42 @@ function plainKey(grapheme: string): string {
 }
 
 /**
+ * The accents of Latin letters (Unicode's combining diacritical marks,
+ * U+0300 to U+036F): what relaxed typography forgives (owner, 8.7b). Only
+ * these: removing every combining mark (`\p{M}`) would also turn a keycap
+ * emoji into its digit and a Hindi syllable into its consonant (measured).
+ */
+const LATIN_ACCENTS = /[\u0300-\u036f]/g;
+
+/**
+ * A character without its Latin accents.
+ *
+ * @param grapheme - One character, NFC.
+ * @returns It without them, NFC: `é` → `e`, `Ç` → `C`; anything else
+ *   unchanged (`œ`, `ø` and `ß` are letters of their own).
+ */
+function withoutAccents(grapheme: string): string {
+	return grapheme.normalize('NFD').replace(LATIN_ACCENTS, '').normalize('NFC');
+}
+
+/**
+ * Whether one character is the other with its accents left off, either way
+ * (owner, 8.7b): `e` for `é`, `é` for `e`. Another accent isn't (`è` for
+ * `é`): in French it's another word (`pécher`, `pêcher`).
+ *
+ * @param expected - The text's character.
+ * @param key - The typed one, NFC.
+ * @returns `true` when they're the same letter and one has no accent.
+ */
+function isAccentLeftOff(expected: string, key: string): boolean {
+	const bareExpected = withoutAccents(expected);
+	const bareKey = withoutAccents(key);
+	return (
+		bareExpected === bareKey && (bareExpected === expected || bareKey === key)
+	);
+}
+
+/**
  * Whether a typed key matches the text's next character. Letter case always
  * counts. In order:
  * - a break (`\n`) takes Enter, or with `lineBreaks: 'space'` a space too;
@@ -66,7 +102,9 @@ function plainKey(grapheme: string): string {
  *   text, NFC, so an "é" sent as "e" and an accent counts);
  * - a plain space counts for a no-break space, in both modes;
  * - in relaxed typography, a character with the same plain key counts, both
- *   ways (`'` for `’`, `’` for `'`, `“` for `«`).
+ *   ways (`'` for `’`, `’` for `'`, `“` for `«`);
+ * - in relaxed typography, a letter with its accents left off counts, both
+ *   ways (`e` for `é`, `é` for `e`), but not another accent (`è` for `é`).
  *
  * @param expected - The text's character (a grapheme from `prepareText`).
  * @param typed - The grapheme the key produced.
@@ -86,5 +124,6 @@ export function matches(
 	if (key === expected) return true;
 	if (NO_BREAK_SPACES.has(expected) && key === ' ') return true;
 
-	return typography === 'relaxed' && plainKey(key) === plainKey(expected);
+	if (typography === 'exact') return false;
+	return plainKey(key) === plainKey(expected) || isAccentLeftOff(expected, key);
 }

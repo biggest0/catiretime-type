@@ -40,6 +40,45 @@ const EQUIVALENTS = [
 	...NO_BREAK_SPACES.map(([name, glyph]) => [name, glyph, ' '] as const),
 ] as const;
 
+/**
+ * The accented letters of French, each with its plain letter: what relaxed
+ * typography forgives, both ways (owner, 8.7b).
+ */
+const FRENCH_ACCENTED = [
+	['\u00e0', 'a'],
+	['\u00e2', 'a'],
+	['\u00e4', 'a'],
+	['\u00e7', 'c'],
+	['\u00e9', 'e'],
+	['\u00e8', 'e'],
+	['\u00ea', 'e'],
+	['\u00eb', 'e'],
+	['\u00ee', 'i'],
+	['\u00ef', 'i'],
+	['\u00f4', 'o'],
+	['\u00f6', 'o'],
+	['\u00f9', 'u'],
+	['\u00fb', 'u'],
+	['\u00fc', 'u'],
+	['\u00ff', 'y'],
+	['\u00c0', 'A'],
+	['\u00c2', 'A'],
+	['\u00c4', 'A'],
+	['\u00c7', 'C'],
+	['\u00c9', 'E'],
+	['\u00c8', 'E'],
+	['\u00ca', 'E'],
+	['\u00cb', 'E'],
+	['\u00ce', 'I'],
+	['\u00cf', 'I'],
+	['\u00d4', 'O'],
+	['\u00d6', 'O'],
+	['\u00d9', 'U'],
+	['\u00db', 'U'],
+	['\u00dc', 'U'],
+	['\u0178', 'Y'],
+] as const;
+
 describe('matches', () => {
 	it.each([RELAXED, EXACT])(
 		'counts the same character ($typography)',
@@ -58,6 +97,9 @@ describe('matches', () => {
 
 	it.each([RELAXED, EXACT])('counts letter case ($typography)', (options) => {
 		expect(matches('a', 'A', options)).toBe(false);
+		// an accent left off doesn't change that (owner, 8.7b)
+		expect(matches('\u00c9', 'e', options)).toBe(false);
+		expect(matches('\u00e9', 'E', options)).toBe(false);
 		expect(matches('\u00c9', '\u00e9', options)).toBe(false);
 	});
 
@@ -109,6 +151,58 @@ describe('matches', () => {
 			expect(matches('\u2014', '"', options)).toBe(false);
 		}
 	);
+
+	describe('accents (owner, 8.7b)', () => {
+		it.each(FRENCH_ACCENTED)(
+			'relaxed: counts the plain letter for %s',
+			(accented, plain) => {
+				expect(matches(accented, plain, RELAXED)).toBe(true);
+			}
+		);
+
+		it.each(FRENCH_ACCENTED)(
+			'relaxed: counts %s typed where the text has the plain letter',
+			(accented, plain) => {
+				expect(matches(plain, accented, RELAXED)).toBe(true);
+			}
+		);
+
+		it.each(FRENCH_ACCENTED)(
+			'exact: refuses %s and %s for each other',
+			(accented, plain) => {
+				expect(matches(accented, plain, EXACT)).toBe(false);
+				expect(matches(plain, accented, EXACT)).toBe(false);
+			}
+		);
+
+		it("relaxed: counts the plain letter for other languages' accents", () => {
+			// Spanish n with a tilde, Czech r with a caron, Vietnamese e with two
+			expect(matches('\u00f1', 'n', RELAXED)).toBe(true);
+			expect(matches('\u0159', 'r', RELAXED)).toBe(true);
+			expect(matches('\u1ec7', 'e', RELAXED)).toBe(true);
+		});
+
+		// another accent is another word: pécher (to sin), pêcher (to fish)
+		it('relaxed: refuses another accent on the same letter', () => {
+			expect(matches('\u00e9', '\u00ea', RELAXED)).toBe(false);
+			expect(matches('\u00e9', '\u00e8', RELAXED)).toBe(false);
+			expect(matches('\u00ef', '\u00ee', RELAXED)).toBe(false);
+		});
+
+		it('relaxed: leaves letters of their own alone (o with a stroke, sharp s)', () => {
+			expect(matches('\u00f8', 'o', RELAXED)).toBe(false);
+			expect(matches('\u00df', 's', RELAXED)).toBe(false);
+		});
+
+		// only Latin accents: other marks are part of the character
+		it('relaxed: keeps the marks that are not Latin accents', () => {
+			// the keycap emoji "1" isn't a 1
+			expect(matches('1\ufe0f\u20e3', '1', RELAXED)).toBe(false);
+			expect(matches('1', '1\ufe0f\u20e3', RELAXED)).toBe(false);
+			// a Hindi syllable isn't its consonant alone
+			expect(matches('\u0915\u093f', '\u0915', RELAXED)).toBe(false);
+		});
+	});
 
 	describe('a break', () => {
 		it.each(['enter', 'space'] as const)(

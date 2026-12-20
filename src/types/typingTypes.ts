@@ -4,8 +4,8 @@
 /**
  * How strictly typography counts (plan §3.5): `relaxed`, the default, shows
  * what is typed for the characters no single key types (`…` as `...`, `œ` as
- * `oe`, plan 8.2c) and will accept equivalent glyphs (8.3); `exact` keeps the
- * text as written.
+ * `oe`, plan 8.2c), accepts equivalent glyphs (8.3) and a letter with its
+ * accents left off (8.7b); `exact` keeps the text as written.
  */
 export type Typography = 'relaxed' | 'exact';
 
