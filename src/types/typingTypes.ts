@@ -88,6 +88,25 @@ export type EngineEvent =
 	| { type: 'deleteWordBackward'; t: number };
 
 /**
+ * What `toEngineEvent` reads from a browser's `beforeinput` or
+ * `compositionend` event (plan 9.1a). A real `InputEvent` or
+ * `CompositionEvent` has these fields, so the input hook passes the event
+ * itself; tests can pass a plain object.
+ */
+export interface InputEventFields {
+	/** The event's name: `'beforeinput'` or `'compositionend'`. */
+	type: string;
+	/** What a `beforeinput` would do: `'insertText'`, `'deleteWordBackward'`… */
+	inputType?: string;
+	/** The text it carries, or `null` (a deletion, Enter). */
+	data: string | null;
+	/** Whether it's a step inside a composition (a dead key, an IME). */
+	isComposing?: boolean;
+	/** When the browser made it, on `performance.now()`'s clock, in ms. */
+	timeStamp: number;
+}
+
+/**
  * One typed character in the log: when, where in the text, what was
  * expected, what came, and whether it counted. What the metrics count
  * (plan 8.5).
