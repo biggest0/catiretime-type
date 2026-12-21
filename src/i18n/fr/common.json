@@ -235,5 +235,9 @@
       "TITLE": "Politique de confidentialité",
       "DESCRIPTION": "Ce que {{siteName}} recueille, ce qui reste sur votre appareil et comment faire supprimer vos données."
     }
+  },
+  "TYPING": {
+    "INPUT_LABEL": "Tapez le texte",
+    "FOCUS_HINT": "Cliquez ici ou commencez à taper"
   }
 }

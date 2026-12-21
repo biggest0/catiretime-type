@@ -235,5 +235,9 @@
       "TITLE": "Privacy policy",
       "DESCRIPTION": "What {{siteName}} collects, what stays on your device, and how to have your data deleted."
     }
+  },
+  "TYPING": {
+    "INPUT_LABEL": "Type the text",
+    "FOCUS_HINT": "Click here or start typing"
   }
 }
