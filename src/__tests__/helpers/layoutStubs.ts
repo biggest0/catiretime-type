@@ -40,6 +40,24 @@ export function stubLayout(layout: (element: HTMLElement) => Box) {
 }
 
 /**
+ * Makes every element's computed `line-height` the same number of pixels,
+ * as browsers give it (`39px` for 24 px text at 1.625, measured in plan
+ * 9.3b). The rest of the computed style is jsdom's.
+ *
+ * @param px - The line height.
+ */
+export function stubLineHeight(px: number) {
+	const computedStyle = window.getComputedStyle.bind(window);
+	vi.spyOn(window, 'getComputedStyle').mockImplementation(
+		(element, pseudo) =>
+			new Proxy(computedStyle(element, pseudo), {
+				get: (style, key) =>
+					key === 'lineHeight' ? `${px}px` : Reflect.get(style, key, style),
+			})
+	);
+}
+
+/**
  * Installs a `ResizeObserver` that never fires by itself: the test says
  * when something resized.
  *

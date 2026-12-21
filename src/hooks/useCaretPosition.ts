@@ -13,6 +13,28 @@ export interface CaretPosition {
 	top: number;
 	/** The character's height, for the caret's. */
 	height: number;
+	/**
+	 * Which line it's on, from 0: its character's middle in line heights
+	 * (exact in all three browsers, plan 9.3b), so every line must be as tall.
+	 * 0 when the container has no line height in pixels (jsdom).
+	 */
+	line: number;
+}
+
+/**
+ * The line a box is on: its middle divided by the line height. A character's
+ * box is shorter than its line and centred in it (Firefox's 24 px, the
+ * others' 28 px in a 39 px line, measured in plan 9.3b), so its middle is the
+ * line's.
+ *
+ * @param top - The box's top, from the container's.
+ * @param height - The box's height.
+ * @param lineHeight - The container's line height in px (`NaN` if unknown).
+ * @returns The line, from 0.
+ */
+function lineOf(top: number, height: number, lineHeight: number): number {
+	if (!(lineHeight > 0)) return 0;
+	return Math.floor((top + height / 2) / lineHeight);
 }
 
 /**
@@ -28,23 +50,29 @@ function measureCaret(
 	index: number
 ): CaretPosition | null {
 	const origin = container.getBoundingClientRect();
+	// computed in px by all three browsers (39px for 24 px at 1.625)
+	const lineHeight = parseFloat(getComputedStyle(container).lineHeight);
 	const next = container.querySelector(`[data-index="${index}"]`);
 	if (next) {
 		const box = next.getBoundingClientRect();
+		const top = box.top - origin.top;
 		return {
 			left: box.left - origin.left,
-			top: box.top - origin.top,
+			top,
 			height: box.height,
+			line: lineOf(top, box.height, lineHeight),
 		};
 	}
 	// the text is typed: after its last character
 	const last = container.querySelector(`[data-index="${index - 1}"]`);
 	if (last) {
 		const box = last.getBoundingClientRect();
+		const top = box.top - origin.top;
 		return {
 			left: box.right - origin.left,
-			top: box.top - origin.top,
+			top,
 			height: box.height,
+			line: lineOf(top, box.height, lineHeight),
 		};
 	}
 	return null;
@@ -59,7 +87,12 @@ function measureCaret(
  */
 function samePosition(a: CaretPosition | null, b: CaretPosition | null) {
 	if (a === null || b === null) return a === b;
-	return a.left === b.left && a.top === b.top && a.height === b.height;
+	return (
+		a.left === b.left &&
+		a.top === b.top &&
+		a.height === b.height &&
+		a.line === b.line
+	);
 }
 
 /**

@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { cleanup } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+	removeFontSet,
+	stubFontSet,
+	stubLayout,
+	stubLineHeight,
+	stubResizeObserver,
+} from '@/__tests__/helpers/layoutStubs';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import TypingSurface from '@/components/typing/surface/TypingSurface';
 import type { LineBreaks, RunState, TextSegment } from '@/types/typingTypes';
@@ -36,21 +44,82 @@ function runOf(
 	);
 }
 
+/** The fake layout: 5 characters to a line, each line 30 px tall. */
+const CHARS_PER_LINE = 5;
+const LINE_HEIGHT = 30;
+
 /**
- * Renders the surface and gives its characters.
+ * Where the fake layout puts an element: a character by its index, the
+ * rest at the corner.
+ *
+ * @param element - The element measured.
+ * @returns Its box.
+ */
+function boxOf(element: HTMLElement) {
+	if (element.dataset.index === undefined) {
+		return { left: 0, top: 0, width: 50, height: 90 };
+	}
+	const index = Number(element.dataset.index);
+	return {
+		left: (index % CHARS_PER_LINE) * 10,
+		top: Math.floor(index / CHARS_PER_LINE) * LINE_HEIGHT + 5,
+		width: 10,
+		height: 20,
+	};
+}
+
+/**
+ * Renders the surface and gives its parts.
  *
  * @param run - The run to draw.
- * @returns Each character's element, by index.
+ * @returns Its outer box, the moving text, each character by index, and
+ *   the caret (or `null`).
  */
 function renderSurface(run: RunState) {
 	const { container } = renderWithProviders(<TypingSurface run={run} />);
+	const surface = container.firstElementChild as HTMLElement;
 	const chars = [...container.querySelectorAll<HTMLElement>('[data-index]')];
-	return { container, chars };
+	return {
+		container,
+		surface,
+		text: surface.firstElementChild as HTMLElement,
+		chars,
+		caret: container.querySelector<HTMLElement>('.bg-typing-caret'),
+	};
+}
+
+/**
+ * A run of 25 characters with some keys typed (wrong ones: lenient mode
+ * moves on), to put the caret on a given line of the fake layout.
+ *
+ * @param keys - How many keys to type.
+ * @returns The run.
+ */
+function runTypedTo(keys: number) {
+	return runOf(
+		[{ text: 'abcdefghijklmnopqrstuvwxy', breakAfter: 'end' }],
+		Array.from({ length: keys }, () => ({ type: 'insert' as const, text: '#' }))
+	);
 }
 
 const ONE_LINE: TextSegment[] = [{ text: 'ab cd', breakAfter: 'end' }];
 
 describe('TypingSurface', () => {
+	beforeEach(() => {
+		stubLayout(boxOf);
+		stubLineHeight(LINE_HEIGHT);
+		stubResizeObserver();
+		stubFontSet();
+	});
+
+	afterEach(() => {
+		// unmount before the fakes go (see useCaretPosition.test.tsx)
+		cleanup();
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+		removeFontSet();
+	});
+
 	it('draws every character once, in order, with its index', () => {
 		const { chars } = renderSurface(runOf(ONE_LINE));
 
@@ -111,7 +180,7 @@ describe('TypingSurface', () => {
 		expect(chars[2].nextElementSibling?.tagName).toBe('BR');
 	});
 
-	it('leaves a gap after a paragraph', () => {
+	it('leaves a blank line after a paragraph: every line as tall', () => {
 		const { chars } = renderSurface(
 			runOf([
 				{ text: 'ab', breakAfter: 'paragraph' },
@@ -119,8 +188,13 @@ describe('TypingSurface', () => {
 			])
 		);
 
+		const lineEnd = chars[2].nextElementSibling;
 		expect(chars[2].textContent).toBe('\u21b5');
-		expect(chars[2].nextElementSibling).toHaveClass('block');
+		expect(lineEnd?.tagName).toBe('BR');
+		expect(lineEnd?.nextElementSibling?.tagName).toBe('BR');
+		expect(lineEnd?.nextElementSibling?.nextElementSibling).toBe(
+			chars[3].parentElement
+		);
 	});
 
 	it('shows no \u21b5 when a space types a break too', () => {
@@ -137,6 +211,45 @@ describe('TypingSurface', () => {
 
 		expect(chars[2].textContent).toBe(' ');
 		expect(chars[2].nextElementSibling?.tagName).toBe('BR');
+	});
+
+	it('shows three lines at a time', () => {
+		const { surface } = renderSurface(runOf(ONE_LINE));
+
+		expect(surface).toHaveClass('h-[3lh]', 'overflow-hidden');
+	});
+
+	it.each([
+		['on the first line', 3],
+		['on the second line', 7],
+	])("doesn't move the text with the caret %s", (_, keys) => {
+		const { text } = renderSurface(runTypedTo(keys));
+
+		expect(text.style.transform).toBe('translateY(0lh)');
+	});
+
+	it('moves the text up so the caret stays on the second line', () => {
+		// the 17th character is on line 3: two lines go above the window
+		const { text } = renderSurface(runTypedTo(16));
+
+		expect(text.style.transform).toBe('translateY(-2lh)');
+		expect(text).toHaveClass(
+			'transition-transform',
+			'motion-reduce:transition-none'
+		);
+	});
+
+	it('draws the caret at the character to type, inside the moving text', () => {
+		const { text, caret } = renderSurface(runTypedTo(7));
+
+		expect(caret?.parentElement).toBe(text);
+		expect(caret?.style.transform).toBe('translate(20px, 35px)');
+	});
+
+	it('hides the caret once the run is finished', () => {
+		const { caret } = renderSurface(runTypedTo(25));
+
+		expect(caret).toBeNull();
 	});
 
 	it('is hidden from screen readers: the typing field speaks for it', () => {

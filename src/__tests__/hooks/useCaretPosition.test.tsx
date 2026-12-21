@@ -6,6 +6,7 @@ import {
 	removeFontSet,
 	stubFontSet,
 	stubLayout,
+	stubLineHeight,
 	stubResizeObserver,
 } from '@/__tests__/helpers/layoutStubs';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
@@ -15,7 +16,13 @@ import { type CaretPosition, useCaretPosition } from '@/hooks/useCaretPosition';
 const CONTAINER = { left: 100, top: 50 };
 
 /** The text's layout, which a test changes to move the characters. */
-const layout = { charWidth: 10, charsPerLine: 10, lineHeight: 30 };
+const layout = {
+	charWidth: 10,
+	charsPerLine: 10,
+	lineHeight: 30,
+	/** Characters taller than their line, as an emoji can be. */
+	tall: new Set<number>(),
+};
 
 /**
  * Lays the characters out in lines inside the container, as a browser
@@ -31,6 +38,15 @@ function boxOf(element: HTMLElement) {
 	}
 	const line = Math.floor(Number(index) / layout.charsPerLine);
 	const column = Number(index) % layout.charsPerLine;
+	if (layout.tall.has(Number(index))) {
+		// starts above its line's top, and ends below its bottom
+		return {
+			left: CONTAINER.left + column * layout.charWidth,
+			top: CONTAINER.top + line * layout.lineHeight - 4,
+			width: layout.charWidth,
+			height: 38,
+		};
+	}
 	return {
 		left: CONTAINER.left + column * layout.charWidth,
 		top: CONTAINER.top + line * layout.lineHeight,
@@ -96,8 +112,9 @@ let fonts: ReturnType<typeof stubFontSet>;
 
 describe('useCaretPosition', () => {
 	beforeEach(() => {
-		Object.assign(layout, { charWidth: 10, charsPerLine: 10 });
+		Object.assign(layout, { charWidth: 10, charsPerLine: 10, tall: new Set() });
 		stubLayout(boxOf);
+		stubLineHeight(layout.lineHeight);
 		resize = stubResizeObserver();
 		fonts = stubFontSet();
 	});
@@ -114,7 +131,7 @@ describe('useCaretPosition', () => {
 	it("gives the character's place in the container", () => {
 		const { caret } = renderSurface(3);
 
-		expect(caret()).toEqual({ left: 30, top: 0, height: 20 });
+		expect(caret()).toEqual({ left: 30, top: 0, height: 20, line: 0 });
 	});
 
 	it('follows the index, onto the next line', () => {
@@ -122,14 +139,39 @@ describe('useCaretPosition', () => {
 
 		moveTo(12);
 
-		expect(caret()).toEqual({ left: 20, top: 30, height: 20 });
+		expect(caret()).toEqual({ left: 20, top: 30, height: 20, line: 1 });
 	});
 
 	it('goes after the last character once the text is typed', () => {
 		const { caret } = renderSurface(3, 'abc');
 
 		// after "c": its right edge
-		expect(caret()).toEqual({ left: 30, top: 0, height: 20 });
+		expect(caret()).toEqual({ left: 30, top: 0, height: 20, line: 0 });
+	});
+
+	it("says which line it's on: its character's middle in line heights", () => {
+		const { caret, moveTo } = renderSurface(3, 'x'.repeat(50));
+
+		// line 4's character: top 120, middle 130, a line 30 tall
+		moveTo(41);
+
+		expect(caret()?.line).toBe(4);
+	});
+
+	it('puts a character taller than its line on that line', () => {
+		layout.tall.add(12);
+		const { caret } = renderSurface(12);
+
+		// its top is above line 1's: only its middle is on line 1
+		expect(caret()).toMatchObject({ top: 26, line: 1 });
+	});
+
+	it('puts it on line 0 when there is no line height (jsdom)', () => {
+		vi.mocked(window.getComputedStyle).mockRestore();
+
+		const { caret } = renderSurface(12);
+
+		expect(caret()).toMatchObject({ top: 30, line: 0 });
 	});
 
 	it('gives null with nothing to measure', () => {
@@ -145,7 +187,7 @@ describe('useCaretPosition', () => {
 		layout.charsPerLine = 15;
 		act(() => resize.resizeAll());
 
-		expect(caret()).toEqual({ left: 120, top: 0, height: 20 });
+		expect(caret()).toEqual({ left: 120, top: 0, height: 20, line: 0 });
 	});
 
 	it('measures again when a font finishes loading', async () => {
@@ -157,7 +199,7 @@ describe('useCaretPosition', () => {
 		layout.charWidth = 12;
 		await act(() => fonts.finishLoading());
 
-		expect(caret()).toEqual({ left: 36, top: 0, height: 20 });
+		expect(caret()).toEqual({ left: 36, top: 0, height: 20, line: 0 });
 	});
 
 	it("doesn't draw again when the caret didn't move", () => {

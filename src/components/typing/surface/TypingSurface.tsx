@@ -1,10 +1,12 @@
-import { Fragment, useMemo } from 'react';
+import { Fragment, useMemo, useRef } from 'react';
 
+import Caret from '@/components/typing/surface/Caret';
 import {
 	CHAR_CLASSES,
 	surfaceItems,
 } from '@/components/typing/surface/surfaceText';
 import TypingWord from '@/components/typing/surface/TypingWord';
+import { useCaretPosition } from '@/hooks/useCaretPosition';
 import type { RunState } from '@/types/typingTypes';
 
 /** The mark drawn where Enter is typed. */
@@ -16,64 +18,76 @@ interface TypingSurfaceProps {
 }
 
 /**
- * The text being typed (plan 9.3a): each word in a `TypingWord`, then the
- * space or break after it, every character a `<span data-index>` coloured
- * by its state. A break where Enter is typed shows a return mark
- * (`BREAK_MARK`) and starts a new line; a paragraph break also leaves a
- * gap. `white-space: pre-wrap` keeps the spaces as they are (a no-break
+ * The text being typed (plans 9.3a, 9.3b): each word in a `TypingWord`, then
+ * the space or break after it, every character a `<span data-index>`
+ * coloured by its state. A break where Enter is typed shows a return mark
+ * (`BREAK_MARK`) and starts a new line; a paragraph break leaves a blank
+ * line (owner, 9.3b: every line as tall, so the window moves by whole
+ * lines). `white-space: pre-wrap` keeps the spaces as they are (a no-break
  * space holds French `mot :` together).
+ *
+ * Three lines show at a time (`3lh`): the text moves up by whole lines so
+ * the caret stays on the second, sliding as the caret does (owner, 9.3b).
  *
  * Hidden from screen readers: the typing field speaks for it (plan 9.3).
  *
  * @param props - The run.
- * @returns The text.
+ * @returns The text, its window and its caret.
  */
 export default function TypingSurface({ run }: TypingSurfaceProps) {
 	const { prepared, states, options } = run;
 	// the words and what's between them change only with the text
 	const items = useMemo(() => surfaceItems(prepared), [prepared]);
+	const textRef = useRef<HTMLDivElement>(null);
+	const caret = useCaretPosition(textRef, run.index);
+	// the lines above the caret's that go out of the window, at the top
+	const hiddenLines = Math.max(0, (caret?.line ?? 0) - 1);
 
 	return (
 		<div
 			aria-hidden="true"
-			className="font-typing text-2xl leading-relaxed whitespace-pre-wrap"
+			className="h-[3lh] overflow-hidden font-typing text-2xl leading-relaxed"
 		>
-			{items.map((item) => {
-				if (item.kind === 'word') {
+			<div
+				ref={textRef}
+				className="relative whitespace-pre-wrap transition-transform duration-100 ease-out motion-reduce:transition-none"
+				style={{ transform: `translateY(${-hiddenLines}lh)` }}
+			>
+				{items.map((item) => {
+					if (item.kind === 'word') {
+						return (
+							<TypingWord
+								key={item.start}
+								graphemes={prepared.graphemes}
+								states={states}
+								start={item.start}
+								end={item.end}
+							/>
+						);
+					}
+					const { index } = item;
+					const classes = CHAR_CLASSES[states[index]];
+					if (item.kind === 'space') {
+						return (
+							<span key={index} data-index={index} className={classes}>
+								{prepared.graphemes[index]}
+							</span>
+						);
+					}
+					// a break: the mark when Enter is expected, else a space (still
+					// a character, so the caret and a wrong key's colour show)
 					return (
-						<TypingWord
-							key={item.start}
-							graphemes={prepared.graphemes}
-							states={states}
-							start={item.start}
-							end={item.end}
-						/>
-					);
-				}
-				const { index } = item;
-				const classes = CHAR_CLASSES[states[index]];
-				if (item.kind === 'space') {
-					return (
-						<span key={index} data-index={index} className={classes}>
-							{prepared.graphemes[index]}
-						</span>
-					);
-				}
-				// a break: the mark when Enter is expected, else a space (still
-				// a character, so the caret and a wrong key's colour show)
-				return (
-					<Fragment key={index}>
-						<span data-index={index} className={classes}>
-							{options.lineBreaks === 'enter' ? BREAK_MARK : ' '}
-						</span>
-						{item.breakKind === 'paragraph' ? (
-							<span className="block h-3" />
-						) : (
+						<Fragment key={index}>
+							<span data-index={index} className={classes}>
+								{options.lineBreaks === 'enter' ? BREAK_MARK : ' '}
+							</span>
 							<br />
-						)}
-					</Fragment>
-				);
-			})}
+							{item.breakKind === 'paragraph' && <br />}
+						</Fragment>
+					);
+				})}
+				{run.status !== 'finished' && <Caret position={caret} />}
+			</div>
 		</div>
 	);
 }

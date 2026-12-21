@@ -383,6 +383,8 @@
 	--color-typing-corrected: var(--warning);
 	--color-typing-incorrect: var(--typing-incorrect);
 	--color-typing-incorrect-bg: var(--typing-incorrect-bg);
+	/* the caret: the link amber, a shape (3:1; it's 4.5:1 and more) */
+	--color-typing-caret: var(--brand);
 }
 
 /* Base styles: tokens switch automatically with the .dark class */
