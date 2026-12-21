@@ -127,6 +127,13 @@
 	--warning: #a16207; /* yellow-700 | warning text */
 	--warning-subtle: #fef9c3; /* yellow-100 | warning surface */
 	--warning-border: #eab308; /* yellow-500 | warning border */
+
+	/* typing (plan 9.3a): a wrong character, on its own background (so a
+	   wrong space shows). red-700, not --destructive's red-600, which can't
+	   reach 4.5:1 on any tinted background. The other states reuse tokens
+	   above: see @theme inline */
+	--typing-incorrect: #b91c1c; /* red-700 | 5.3:1 on red-100 */
+	--typing-incorrect-bg: #fee2e2; /* red-100 */
 }
 
 /* Dark mode: same variable names, dark values. Components need no changes. */
@@ -187,6 +194,11 @@
 	--warning: #facc15; /* yellow-400 */
 	--warning-subtle: rgba(113, 63, 18, 0.3); /* yellow-900 at 30% */
 	--warning-border: #ca8a04; /* yellow-600 */
+
+	/* typing: red-900 at 30% laid on the page's slate-900, written solid so
+	   its contrast can be checked */
+	--typing-incorrect: #f87171; /* red-400 */
+	--typing-incorrect-bg: #311926;
 }
 
 /*
@@ -304,9 +316,12 @@
  * everywhere without dark: prefixes in components.
  */
 @theme inline {
-	/* typography: font-body, font-heading */
+	/* typography: font-body, font-heading, font-typing */
 	--font-body: var(--typeface-body);
 	--font-heading: var(--typeface-heading);
+	/* the typed text: the style's text font, Tinos or Figtree (owner, plan
+	   9.3a; a monospace choice comes with the settings, Phase 10) */
+	--font-typing: var(--typeface-body);
 
 	/* page width: max-w-page */
 	--container-page: var(--page-width);
@@ -358,6 +373,16 @@
 	--color-warning: var(--warning);
 	--color-warning-subtle: var(--warning-subtle);
 	--color-warning-border: var(--warning-border);
+
+	/* the typed text's character states (plan 9.3a). Each role names an
+	   existing token until a style needs it different: a character to type
+	   reads like a caption, a right one like a heading, a corrected one in
+	   the warning yellow (owner's design notes); a wrong one has its own */
+	--color-typing-pending: var(--muted-foreground);
+	--color-typing-correct: var(--foreground);
+	--color-typing-corrected: var(--warning);
+	--color-typing-incorrect: var(--typing-incorrect);
+	--color-typing-incorrect-bg: var(--typing-incorrect-bg);
 }
 
 /* Base styles: tokens switch automatically with the .dark class */

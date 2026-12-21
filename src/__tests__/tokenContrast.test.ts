@@ -47,6 +47,9 @@ const PAIRS = [
 	// on Classic's amber-500 was 2.15:1)
 	{ token: 'primary-foreground', on: 'primary', min: TEXT },
 	{ token: 'primary-foreground', on: 'primary-hover', min: TEXT },
+	// a wrong typed character on its own background (plan 9.3a); the other
+	// character states reuse muted-foreground, foreground and warning, above
+	{ token: 'typing-incorrect', on: 'typing-incorrect-bg', min: TEXT },
 ];
 
 /**
