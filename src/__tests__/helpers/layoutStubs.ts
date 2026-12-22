@@ -1,7 +1,9 @@
 /**
  * Fakes for what jsdom doesn't have: layout (every box is at 0, 0, sized
  * 0), `ResizeObserver` and `document.fonts`. For code that measures the page
- * (`useCaretPosition`, plan 9.2c). Undo them after each test with
+ * (`useCaretPosition`, plan 9.2c). The setup file gives every test a still
+ * `ResizeObserver` and `document.fonts` (plan 9.3d); these replace them
+ * with ones a test controls. Undo them after each test with
  * `vi.restoreAllMocks()`, `vi.unstubAllGlobals()` and `removeFontSet()`.
  */
 import { vi } from 'vitest';
@@ -154,7 +156,10 @@ export function stubFontSet() {
 	};
 }
 
-/** Takes the fake `document.fonts` away again (jsdom has none). */
+/**
+ * Takes the fake `document.fonts` away again (jsdom has none; the setup
+ * file puts its still one back before the next test).
+ */
 export function removeFontSet() {
 	Reflect.deleteProperty(document, 'fonts');
 }
