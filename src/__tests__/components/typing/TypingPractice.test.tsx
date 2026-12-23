@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -143,6 +144,46 @@ describe('TypingPractice', () => {
 		);
 		// read by screen readers: outside the drawn text
 		expect(line.closest('[aria-hidden="true"]')).toBeNull();
+	});
+
+	it('starts again from the Restart button, focus back in the field', async () => {
+		const { field, char } = renderPractice();
+		type(field, 'insertText', 'x');
+
+		await userEvent.click(
+			screen.getByRole('button', { name: en.TYPING.RESTART })
+		);
+
+		expect(char(0)).toHaveClass('text-typing-pending');
+		expect(field).toHaveFocus();
+	});
+
+	it('starts again from the Restart button once the run is finished', async () => {
+		const { field, char } = renderPractice();
+		for (const key of ['é', 'a', ' ', 'b', 'c']) type(field, 'insertText', key);
+		expect(char(4)).toHaveClass('text-typing-correct');
+
+		await userEvent.click(
+			screen.getByRole('button', { name: en.TYPING.RESTART })
+		);
+
+		expect(char(4)).toHaveClass('text-typing-pending');
+	});
+
+	it('reaches Restart with Tab from the field, and Enter restarts', async () => {
+		const user = userEvent.setup();
+		const { field, char } = renderPractice();
+		act(() => field.focus());
+		type(field, 'insertText', 'x');
+
+		await user.tab();
+		expect(
+			screen.getByRole('button', { name: en.TYPING.RESTART })
+		).toHaveFocus();
+		await user.keyboard('{Enter}');
+
+		expect(char(0)).toHaveClass('text-typing-pending');
+		expect(field).toHaveFocus();
 	});
 
 	it('keeps the typing field out of what screen readers skip', () => {

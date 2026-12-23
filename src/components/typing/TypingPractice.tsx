@@ -3,6 +3,7 @@ import { useCallback, type MouseEvent } from 'react';
 import TextLength from '@/components/typing/stats/TextLength';
 import HiddenInput from '@/components/typing/surface/HiddenInput';
 import TypingSurface from '@/components/typing/surface/TypingSurface';
+import TypingToolbar from '@/components/typing/toolbar/TypingToolbar';
 import { useTypeToFocus } from '@/hooks/useTypeToFocus';
 import { useTypingInput } from '@/hooks/useTypingInput';
 import { useTypingSession } from '@/hooks/useTypingSession';
@@ -18,8 +19,9 @@ interface TypingPracticeProps {
 /**
  * One typing run (plan 9.3c, 9.3e, 9.3g): the run (`useTypingSession`), the
  * keyboard (`useTypingInput`, through `HiddenInput`), the text
- * (`TypingSurface`) and its length under it (`TextLength`). Esc starts
- * again.
+ * (`TypingSurface`), its length under it (`TextLength`) and the controls
+ * (`TypingToolbar`, plan 9.3h). Esc or Restart starts again; after
+ * Restart, focus goes back to the field so the next key types.
  *
  * Nothing ever covers the text, and typing needs no click first (owner,
  * 9.3e): a letter typed anywhere but a text field, a menu or a dialog goes
@@ -41,6 +43,12 @@ export default function TypingPractice({
 	const focusField = useCallback(() => fieldRef.current?.focus(), [fieldRef]);
 	useTypeToFocus(focusField);
 
+	/** Restart's click: a new run, then the keys go to it again. */
+	const restartFromButton = () => {
+		restart();
+		focusField();
+	};
+
 	return (
 		<div>
 			<div
@@ -53,6 +61,7 @@ export default function TypingPractice({
 			</div>
 			{/* outside the text's area: its words can be selected */}
 			<TextLength prepared={run.prepared} />
+			<TypingToolbar onRestart={restartFromButton} />
 		</div>
 	);
 }

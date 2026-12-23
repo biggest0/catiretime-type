@@ -258,6 +258,8 @@ for (const [path, signedIn, state] of [
 	// the new password on its way ("Réinitialisation en cours...": CF), the
 	// longest busy label
 	['/reset-password/token123', false, 'busy'],
+	// the typing page's Restart (plan 9.3h)
+	['/fr/', false, 'open'],
 ] as const) {
 	const when = {
 		open: ' (BZ)',

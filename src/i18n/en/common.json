@@ -238,6 +238,7 @@
   },
   "TYPING": {
     "INPUT_LABEL": "Type the text",
+    "RESTART": "Restart",
     "WORDS_one": "{{count, number}} word",
     "WORDS_other": "{{count, number}} words",
     "CHARACTERS_one": "{{count, number}} character",
