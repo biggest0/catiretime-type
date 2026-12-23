@@ -238,6 +238,10 @@
   },
   "TYPING": {
     "INPUT_LABEL": "Tapez le texte",
+    "LIVE_TIME": "Temps",
+    "LIVE_SPEED": "Vitesse",
+    "LIVE_PROGRESS": "Progression",
+    "WPM": "{{value}} mots/min",
     "RESTART": "Recommencer",
     "WORDS_one": "{{count, number}} mot",
     "WORDS_other": "{{count, number}} mots",

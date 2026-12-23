@@ -1,0 +1,146 @@
+import { act, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
+import LiveStats from '@/components/typing/stats/LiveStats';
+import i18n from '@/i18n/config';
+import en from '@/i18n/en/common.json';
+import fr from '@/i18n/fr/common.json';
+import type { RunState } from '@/types/typingTypes';
+import { applyEvent, createRun } from '@/utils/typing/engine';
+import { prepareText } from '@/utils/typing/prepareText';
+
+/** How often the fake timers run a frame, in ms. */
+const FRAME_MS = 16;
+
+/**
+ * Lets fake time pass one frame at a time, React drawing after each (see
+ * `useRunClock.test.ts`).
+ *
+ * @param ms - How long.
+ */
+function wait(ms: number) {
+	for (let passed = 0; passed < ms; passed += FRAME_MS) {
+		act(() => vi.advanceTimersByTime(Math.min(FRAME_MS, ms - passed)));
+	}
+}
+
+/**
+ * A lenient run of "abcdefghij", with keys typed now (the fake clock's
+ * time), so the on-screen clock runs from them.
+ *
+ * @param keys - What's typed.
+ * @returns The run.
+ */
+function runTypedNow(keys: string): RunState {
+	const start = createRun(
+		prepareText([{ text: 'abcdefghij', breakAfter: 'end' }], 'exact'),
+		{ errorMode: 'lenient', typography: 'exact', lineBreaks: 'enter' }
+	);
+	const t = performance.now();
+	return [...keys].reduce<RunState>(
+		(run, key) => applyEvent(run, { type: 'insert', text: key, t }),
+		start
+	);
+}
+
+/**
+ * A figure as the translation file writes it.
+ *
+ * @param form - The text, with `{{value}}` in it.
+ * @param value - What goes in.
+ * @returns The text shown.
+ */
+function filled(form: string, value: string) {
+	return form.replace('{{value}}', value);
+}
+
+/**
+ * The value shown under a label (the labels are for screen readers).
+ *
+ * @param label - The label's text.
+ * @returns The value's element.
+ */
+function valueOf(label: string) {
+	return screen.getByText(label).nextElementSibling as HTMLElement;
+}
+
+describe('LiveStats', () => {
+	beforeEach(() => {
+		// frames and performance.now() too
+		vi.useFakeTimers();
+	});
+
+	afterEach(async () => {
+		vi.useRealTimers();
+		await i18n.changeLanguage('en');
+		// after the language reset, which saves 'en' again
+		localStorage.clear();
+	});
+
+	it('starts at 0:00, a dash and 0% before the first key', () => {
+		renderWithProviders(<LiveStats run={runTypedNow('')} />);
+
+		expect(valueOf(en.TYPING.LIVE_TIME)).toHaveTextContent('0:00');
+		expect(valueOf(en.TYPING.LIVE_SPEED)).toHaveTextContent(
+			filled(en.TYPING.WPM, '–')
+		);
+		expect(valueOf(en.TYPING.LIVE_PROGRESS)).toHaveTextContent('0%');
+	});
+
+	it('runs the clock from the first key, and shows the speed after 2 seconds', () => {
+		renderWithProviders(<LiveStats run={runTypedNow('ab')} />);
+
+		wait(1500);
+		expect(valueOf(en.TYPING.LIVE_TIME)).toHaveTextContent('0:01');
+		expect(valueOf(en.TYPING.LIVE_SPEED)).toHaveTextContent(
+			filled(en.TYPING.WPM, '–')
+		);
+
+		// 2 right characters in 3 s: 2 × 60,000 ÷ 15,000 = 8 (a time shows at
+		// the first frame past it: wait a little more than 3 s)
+		wait(1600);
+		expect(valueOf(en.TYPING.LIVE_TIME)).toHaveTextContent('0:03');
+		expect(valueOf(en.TYPING.LIVE_SPEED)).toHaveTextContent(
+			filled(en.TYPING.WPM, '8')
+		);
+	});
+
+	it('says how far the caret has got, for screen readers only (the bar shows it)', () => {
+		renderWithProviders(<LiveStats run={runTypedNow('abc')} />);
+
+		expect(valueOf(en.TYPING.LIVE_PROGRESS)).toHaveTextContent('30%');
+		// the label and the figure together: the owner, 9.3i, a bar instead
+		expect(valueOf(en.TYPING.LIVE_PROGRESS).parentElement).toHaveClass(
+			'sr-only'
+		);
+	});
+
+	it('says it in French, the percentage written the French way', async () => {
+		await act(() => i18n.changeLanguage('fr'));
+		renderWithProviders(<LiveStats run={runTypedNow('abc')} />);
+
+		expect(valueOf(fr.TYPING.LIVE_PROGRESS).textContent).toBe(
+			new Intl.NumberFormat('fr', { style: 'percent' }).format(0.3)
+		);
+		expect(valueOf(fr.TYPING.LIVE_SPEED)).toHaveTextContent(
+			filled(fr.TYPING.WPM, '–')
+		);
+	});
+
+	it('names each figure for screen readers, without announcing every change', () => {
+		const { container } = renderWithProviders(
+			<LiveStats run={runTypedNow('')} />
+		);
+
+		for (const label of [
+			en.TYPING.LIVE_TIME,
+			en.TYPING.LIVE_SPEED,
+			en.TYPING.LIVE_PROGRESS,
+		]) {
+			// hidden itself, or with its figure (the progress)
+			expect(screen.getByText(label).closest('.sr-only')).not.toBeNull();
+		}
+		expect(container.querySelector('[aria-live]')).toBeNull();
+	});
+});

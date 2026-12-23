@@ -385,6 +385,10 @@
 	--color-typing-incorrect-bg: var(--typing-incorrect-bg);
 	/* the caret: the link amber, a shape (3:1; it's 4.5:1 and more) */
 	--color-typing-caret: var(--brand);
+	/* the progress bar (9.3i): the link amber on the muted grey; the fill is
+	   a shape, 3:1 on its track (tokenContrast: brand on muted) */
+	--color-typing-progress: var(--brand);
+	--color-typing-progress-track: var(--muted);
 }
 
 /* Base styles: tokens switch automatically with the .dark class */

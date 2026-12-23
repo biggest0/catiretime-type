@@ -28,7 +28,7 @@ export default function TextLength({ prepared }: TextLengthProps) {
 	const { words, characters } = useMemo(() => textLength(prepared), [prepared]);
 
 	return (
-		<p className="mt-4 text-sm text-muted-foreground">
+		<p className="text-sm text-muted-foreground">
 			{t('TYPING.WORDS', { count: words })}
 			<span aria-hidden="true"> · </span>
 			{t('TYPING.CHARACTERS', { count: characters })}

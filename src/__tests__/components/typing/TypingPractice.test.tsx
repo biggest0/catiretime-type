@@ -186,6 +186,47 @@ describe('TypingPractice', () => {
 		expect(field).toHaveFocus();
 	});
 
+	it('shows the live figures on the length’s row, under the text', () => {
+		const { container } = renderPractice();
+		const figures = screen.getByText(en.TYPING.LIVE_TIME).closest('dl');
+		const length = screen.getByText(
+			en.TYPING.CHARACTERS_other.replace('{{count, number}}', '5'),
+			{ exact: false }
+		);
+
+		expect(figures?.parentElement).toBe(length.parentElement);
+		// after the drawn text, outside what screen readers skip
+		const surface = container.querySelector('[aria-hidden="true"]')!;
+		expect(
+			surface.compareDocumentPosition(figures!) &
+				Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(figures?.closest('[aria-hidden="true"]')).toBeNull();
+	});
+
+	it('fills a bar between the text and its figures as the text is typed', () => {
+		const { field, container } = renderPractice();
+		const bar = container.querySelector<HTMLElement>('[data-progress]')!;
+		const figures = screen.getByText(en.TYPING.LIVE_TIME).closest('dl')!;
+		// the bar comes after the text and before the row of figures
+		const surface = container.querySelector('.h-\\[3lh\\]')!;
+		expect(
+			surface.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(
+			bar.compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(bar.dataset.progress).toBe('0');
+
+		// "éa bc": two of five characters
+		type(field, 'insertText', 'é');
+		type(field, 'insertText', 'a');
+		expect(bar.dataset.progress).toBe('0.4');
+
+		for (const key of [' ', 'b', 'c']) type(field, 'insertText', key);
+		expect(bar.dataset.progress).toBe('1');
+	});
+
 	it('keeps the typing field out of what screen readers skip', () => {
 		const { field } = renderPractice();
 

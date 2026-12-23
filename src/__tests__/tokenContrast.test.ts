@@ -43,6 +43,9 @@ const PAIRS = [
 	{ token: 'input', on: 'background', min: SHAPE },
 	{ token: 'input', on: 'card', min: SHAPE },
 	{ token: 'ring', on: 'background', min: SHAPE },
+	// the typing progress bar's fill (typing-progress) on its track
+	// (typing-progress-track): aliases of these two in @theme inline
+	{ token: 'brand', on: 'muted', min: SHAPE },
 	// the main button's text on its fill, and on its hover fill (K16: white
 	// on Classic's amber-500 was 2.15:1)
 	{ token: 'primary-foreground', on: 'primary', min: TEXT },
