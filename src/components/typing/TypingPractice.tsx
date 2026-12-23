@@ -1,5 +1,6 @@
 import { useCallback, type MouseEvent } from 'react';
 
+import TextLength from '@/components/typing/stats/TextLength';
 import HiddenInput from '@/components/typing/surface/HiddenInput';
 import TypingSurface from '@/components/typing/surface/TypingSurface';
 import { useTypeToFocus } from '@/hooks/useTypeToFocus';
@@ -15,9 +16,10 @@ interface TypingPracticeProps {
 }
 
 /**
- * One typing run (plan 9.3c, 9.3e): the run (`useTypingSession`), the
- * keyboard (`useTypingInput`, through `HiddenInput`) and the text
- * (`TypingSurface`). Esc starts again.
+ * One typing run (plan 9.3c, 9.3e, 9.3g): the run (`useTypingSession`), the
+ * keyboard (`useTypingInput`, through `HiddenInput`), the text
+ * (`TypingSurface`) and its length under it (`TextLength`). Esc starts
+ * again.
  *
  * Nothing ever covers the text, and typing needs no click first (owner,
  * 9.3e): a letter typed anywhere but a text field, a menu or a dialog goes
@@ -40,13 +42,17 @@ export default function TypingPractice({
 	useTypeToFocus(focusField);
 
 	return (
-		<div
-			className="relative"
-			onMouseDown={(event: MouseEvent) => event.preventDefault()}
-			onClick={focusField}
-		>
-			<TypingSurface run={run} />
-			<HiddenInput {...inputProps} />
+		<div>
+			<div
+				className="relative"
+				onMouseDown={(event: MouseEvent) => event.preventDefault()}
+				onClick={focusField}
+			>
+				<TypingSurface run={run} />
+				<HiddenInput {...inputProps} />
+			</div>
+			{/* outside the text's area: its words can be selected */}
+			<TextLength prepared={run.prepared} />
 		</div>
 	);
 }

@@ -237,6 +237,10 @@
     }
   },
   "TYPING": {
-    "INPUT_LABEL": "Tapez le texte"
+    "INPUT_LABEL": "Tapez le texte",
+    "WORDS_one": "{{count, number}} mot",
+    "WORDS_other": "{{count, number}} mots",
+    "CHARACTERS_one": "{{count, number}} caractère",
+    "CHARACTERS_other": "{{count, number}} caractères"
   }
 }

@@ -125,6 +125,26 @@ describe('TypingPractice', () => {
 		expect(char(0)).toHaveClass('text-typing-pending');
 	});
 
+	it('shows the text’s length under it, the same while typing', () => {
+		const { field } = renderPractice();
+		// "éa bc": two words, five characters
+		const line = screen.getByText(
+			en.TYPING.CHARACTERS_other.replace('{{count, number}}', '5'),
+			{ exact: false }
+		);
+		const shown = line.textContent;
+
+		type(field, 'insertText', 'é');
+		type(field, 'insertText', 'a');
+
+		expect(line.textContent).toBe(shown);
+		expect(line).toHaveTextContent(
+			en.TYPING.WORDS_other.replace('{{count, number}}', '2')
+		);
+		// read by screen readers: outside the drawn text
+		expect(line.closest('[aria-hidden="true"]')).toBeNull();
+	});
+
 	it('keeps the typing field out of what screen readers skip', () => {
 		const { field } = renderPractice();
 

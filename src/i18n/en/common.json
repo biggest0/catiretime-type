@@ -237,6 +237,10 @@
     }
   },
   "TYPING": {
-    "INPUT_LABEL": "Type the text"
+    "INPUT_LABEL": "Type the text",
+    "WORDS_one": "{{count, number}} word",
+    "WORDS_other": "{{count, number}} words",
+    "CHARACTERS_one": "{{count, number}} character",
+    "CHARACTERS_other": "{{count, number}} characters"
   }
 }
