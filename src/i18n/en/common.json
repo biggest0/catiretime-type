@@ -238,7 +238,6 @@
   },
   "TYPING": {
     "INPUT_LABEL": "Type the text",
-    "LIVE_TIME": "Time",
     "LIVE_SPEED": "Speed",
     "LIVE_PROGRESS": "Progress",
     "WPM": "{{value}} wpm",

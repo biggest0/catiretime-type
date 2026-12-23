@@ -188,7 +188,7 @@ describe('TypingPractice', () => {
 
 	it('shows the live figures on the length’s row, under the text', () => {
 		const { container } = renderPractice();
-		const figures = screen.getByText(en.TYPING.LIVE_TIME).closest('dl');
+		const figures = screen.getByText(en.TYPING.LIVE_SPEED).closest('dl');
 		const length = screen.getByText(
 			en.TYPING.CHARACTERS_other.replace('{{count, number}}', '5'),
 			{ exact: false }
@@ -207,7 +207,7 @@ describe('TypingPractice', () => {
 	it('fills a bar between the text and its figures as the text is typed', () => {
 		const { field, container } = renderPractice();
 		const bar = container.querySelector<HTMLElement>('[data-progress]')!;
-		const figures = screen.getByText(en.TYPING.LIVE_TIME).closest('dl')!;
+		const figures = screen.getByText(en.TYPING.LIVE_SPEED).closest('dl')!;
 		// the bar comes after the text and before the row of figures
 		const surface = container.querySelector('.h-\\[3lh\\]')!;
 		expect(

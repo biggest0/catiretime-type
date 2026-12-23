@@ -78,21 +78,28 @@ describe('LiveStats', () => {
 		localStorage.clear();
 	});
 
-	it('starts at 0:00, a dash and 0% before the first key', () => {
+	it('starts with a dash and 0% before the first key', () => {
 		renderWithProviders(<LiveStats run={runTypedNow('')} />);
 
-		expect(valueOf(en.TYPING.LIVE_TIME)).toHaveTextContent('0:00');
 		expect(valueOf(en.TYPING.LIVE_SPEED)).toHaveTextContent(
 			filled(en.TYPING.WPM, '–')
 		);
 		expect(valueOf(en.TYPING.LIVE_PROGRESS)).toHaveTextContent('0%');
 	});
 
-	it('runs the clock from the first key, and shows the speed after 2 seconds', () => {
+	it('shows no time while typing: the results do (owner, 9.3j)', () => {
+		const { container } = renderWithProviders(
+			<LiveStats run={runTypedNow('ab')} />
+		);
+		wait(3100);
+
+		expect(container).not.toHaveTextContent(/\d:\d\d/);
+	});
+
+	it('works the speed out from the time since the first key, after 2 seconds', () => {
 		renderWithProviders(<LiveStats run={runTypedNow('ab')} />);
 
 		wait(1500);
-		expect(valueOf(en.TYPING.LIVE_TIME)).toHaveTextContent('0:01');
 		expect(valueOf(en.TYPING.LIVE_SPEED)).toHaveTextContent(
 			filled(en.TYPING.WPM, '–')
 		);
@@ -100,7 +107,6 @@ describe('LiveStats', () => {
 		// 2 right characters in 3 s: 2 × 60,000 ÷ 15,000 = 8 (a time shows at
 		// the first frame past it: wait a little more than 3 s)
 		wait(1600);
-		expect(valueOf(en.TYPING.LIVE_TIME)).toHaveTextContent('0:03');
 		expect(valueOf(en.TYPING.LIVE_SPEED)).toHaveTextContent(
 			filled(en.TYPING.WPM, '8')
 		);
@@ -133,11 +139,7 @@ describe('LiveStats', () => {
 			<LiveStats run={runTypedNow('')} />
 		);
 
-		for (const label of [
-			en.TYPING.LIVE_TIME,
-			en.TYPING.LIVE_SPEED,
-			en.TYPING.LIVE_PROGRESS,
-		]) {
+		for (const label of [en.TYPING.LIVE_SPEED, en.TYPING.LIVE_PROGRESS]) {
 			// hidden itself, or with its figure (the progress)
 			expect(screen.getByText(label).closest('.sr-only')).not.toBeNull();
 		}
