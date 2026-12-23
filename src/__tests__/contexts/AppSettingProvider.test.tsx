@@ -108,7 +108,7 @@ describe('AppSettingProvider', () => {
 
 		act(() => result.current.setVisualStyle('modern'));
 
-		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toEqual({
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toMatchObject({
 			themeMode: 'system',
 			visualStyle: 'modern',
 		});
@@ -151,7 +151,7 @@ describe('AppSettingProvider', () => {
 
 		act(() => result.current.setThemeMode('dark'));
 
-		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toEqual({
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toMatchObject({
 			themeMode: 'dark',
 			visualStyle: 'classic',
 		});
@@ -181,6 +181,38 @@ describe('AppSettingProvider', () => {
 
 		expect(result.current.appSetting.themeMode).toBe('dark');
 		expect(pageIsDark()).toBe(true);
+	});
+
+	it('keeps the typing settings when the theme changes (plan 9.3f)', () => {
+		mockSystemTheme(false);
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { errorMode: 'strict' } })
+		);
+		const { result } = renderSettings();
+
+		act(() => result.current.setThemeMode('dark'));
+
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toEqual({
+			errorMode: 'strict',
+			typography: 'relaxed',
+			lineBreaks: 'enter',
+		});
+	});
+
+	it('picks up typing settings saved in another tab (plan 9.3f)', () => {
+		mockSystemTheme(false);
+		const { result } = renderSettings();
+
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { lineBreaks: 'space' } })
+		);
+		act(() => {
+			window.dispatchEvent(new StorageEvent('storage', { key: APP_SETTING }));
+		});
+
+		expect(result.current.appSetting.typing.lineBreaks).toBe('space');
 	});
 
 	it('ignores storage changes to other keys', () => {

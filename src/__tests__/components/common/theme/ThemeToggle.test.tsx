@@ -36,7 +36,7 @@ describe('ThemeToggle', () => {
 
 		expect(document.documentElement).toHaveClass('dark');
 		// the style is saved alongside, unchanged
-		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toEqual({
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toMatchObject({
 			themeMode: 'dark',
 			visualStyle: 'classic',
 		});
