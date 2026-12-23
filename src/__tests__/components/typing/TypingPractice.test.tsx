@@ -132,25 +132,35 @@ describe('TypingPractice', () => {
 		expect(field.closest('[aria-hidden="true"]')).toBeNull();
 	});
 
-	it('shows the overlay until the field has focus, and again when it leaves', () => {
-		const { field } = renderPractice();
-		const hint = () => screen.queryByText(en.TYPING.FOCUS_HINT);
-		expect(hint()).toBeInTheDocument();
+	it('draws nothing over the text, whether the field has focus or not', () => {
+		const { field, container } = renderPractice();
+		const drawn = container.innerHTML;
 
+		// the owner, 9.3e: the text always shows, typing needs no extra step
 		act(() => field.focus());
-		expect(hint()).toBeNull();
-
+		expect(container.innerHTML).toBe(drawn);
 		act(() => field.blur());
-		expect(hint()).toBeInTheDocument();
+		expect(container.innerHTML).toBe(drawn);
 	});
 
-	it('puts focus in the field when a character is typed with nothing focused', () => {
+	it('puts focus in the field when a letter is typed with nothing focused', () => {
 		const { field } = renderPractice();
 
 		fireEvent.keyDown(document.body, { key: 'a' });
 
 		expect(field).toHaveFocus();
-		expect(screen.queryByText(en.TYPING.FOCUS_HINT)).toBeNull();
+	});
+
+	it('puts focus in the field when a letter is typed on a focused button', () => {
+		const { field } = renderPractice();
+		const button = document.createElement('button');
+		document.body.append(button);
+		button.focus();
+
+		fireEvent.keyDown(button, { key: 'a' });
+
+		expect(field).toHaveFocus();
+		button.remove();
 	});
 
 	it('puts focus in the field on a click on the text', () => {

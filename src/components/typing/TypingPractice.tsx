@@ -1,8 +1,8 @@
-import { useCallback, useState, type MouseEvent } from 'react';
+import { useCallback, type MouseEvent } from 'react';
 
-import FocusOverlay from '@/components/typing/surface/FocusOverlay';
 import HiddenInput from '@/components/typing/surface/HiddenInput';
 import TypingSurface from '@/components/typing/surface/TypingSurface';
+import { useTypeToFocus } from '@/hooks/useTypeToFocus';
 import { useTypingInput } from '@/hooks/useTypingInput';
 import { useTypingSession } from '@/hooks/useTypingSession';
 import type { RunOptions, TextSegment } from '@/types/typingTypes';
@@ -15,13 +15,15 @@ interface TypingPracticeProps {
 }
 
 /**
- * One typing run (plan 9.3c): the run (`useTypingSession`), the keyboard
- * (`useTypingInput`, through `HiddenInput`), the text (`TypingSurface`) and,
- * while the field doesn't have focus, `FocusOverlay`. Esc starts again.
+ * One typing run (plan 9.3c, 9.3e): the run (`useTypingSession`), the
+ * keyboard (`useTypingInput`, through `HiddenInput`) and the text
+ * (`TypingSurface`). Esc starts again.
  *
- * A press on the text is cancelled, then a click puts focus in the field:
- * a press on text takes focus away from the field (measured in all three
- * browsers), so a click while typing would bring the overlay back.
+ * Nothing ever covers the text, and typing needs no click first (owner,
+ * 9.3e): a letter typed anywhere but a text field, a menu or a dialog goes
+ * to the field (`useTypeToFocus`). A press on the text is cancelled, then
+ * the click puts focus in the field: a press on text takes focus away from
+ * the field (measured in all three browsers).
  *
  * @param props - The text and the run's settings.
  * @returns The run on screen.
@@ -32,10 +34,10 @@ export default function TypingPractice({
 }: TypingPracticeProps) {
 	const { run, onEvent, restart } = useTypingSession(segments, options);
 	const inputProps = useTypingInput({ onEvent, onRestart: restart });
-	const [hasFocus, setHasFocus] = useState(false);
 
 	const fieldRef = inputProps.ref;
 	const focusField = useCallback(() => fieldRef.current?.focus(), [fieldRef]);
+	useTypeToFocus(focusField);
 
 	return (
 		<div
@@ -44,12 +46,7 @@ export default function TypingPractice({
 			onClick={focusField}
 		>
 			<TypingSurface run={run} />
-			<HiddenInput
-				{...inputProps}
-				onFocus={() => setHasFocus(true)}
-				onBlur={() => setHasFocus(false)}
-			/>
-			{!hasFocus && <FocusOverlay onFocusRequest={focusField} />}
+			<HiddenInput {...inputProps} />
 		</div>
 	);
 }

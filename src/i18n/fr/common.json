@@ -237,7 +237,6 @@
     }
   },
   "TYPING": {
-    "INPUT_LABEL": "Tapez le texte",
-    "FOCUS_HINT": "Cliquez ici ou commencez à taper"
+    "INPUT_LABEL": "Tapez le texte"
   }
 }

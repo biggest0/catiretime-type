@@ -237,7 +237,6 @@
     }
   },
   "TYPING": {
-    "INPUT_LABEL": "Type the text",
-    "FOCUS_HINT": "Click here or start typing"
+    "INPUT_LABEL": "Type the text"
   }
 }

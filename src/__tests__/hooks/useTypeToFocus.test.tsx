@@ -1,0 +1,119 @@
+import { fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
+import { useTypeToFocus } from '@/hooks/useTypeToFocus';
+
+interface TestPageProps {
+	focusField: () => void;
+}
+
+/**
+ * A page with the hook and something of each kind to put focus on: a
+ * heading, a link, a button, a text field, a menu, a dialog and an editable
+ * area.
+ *
+ * @param props - What the hook calls.
+ * @returns The page.
+ */
+function TestPage({ focusField }: TestPageProps) {
+	useTypeToFocus(focusField);
+
+	return (
+		<main>
+			<h1 tabIndex={-1}>Page</h1>
+			<a href="#somewhere">A link</a>
+			<button type="button">A button</button>
+			<input aria-label="Search" />
+			<div role="menu">
+				<div role="menuitem" tabIndex={-1}>
+					English
+				</div>
+			</div>
+			<div role="dialog" aria-label="Menu">
+				<button type="button">In the dialog</button>
+			</div>
+			<div contentEditable aria-label="Notes" role="textbox" tabIndex={0} />
+		</main>
+	);
+}
+
+/**
+ * Renders the test page with a fresh spy.
+ *
+ * @returns The spy and Testing Library's result.
+ */
+function renderPage() {
+	const focusField = vi.fn<() => void>();
+	const result = renderWithProviders(<TestPage focusField={focusField} />);
+	return { focusField, ...result };
+}
+
+describe('useTypeToFocus', () => {
+	it('puts focus in the field when a letter is typed with nothing focused', () => {
+		const { focusField } = renderPage();
+
+		fireEvent.keyDown(document.body, { key: 'a' });
+
+		expect(focusField).toHaveBeenCalledOnce();
+	});
+
+	it.each([
+		[
+			'the heading (where a navigation puts focus)',
+			() => screen.getByRole('heading'),
+		],
+		['a link', () => screen.getByRole('link')],
+		['a button', () => screen.getByRole('button', { name: 'A button' })],
+	])('does the same when focus is on %s, which uses no letters', (_, get) => {
+		const { focusField } = renderPage();
+		const element = get();
+		element.focus();
+
+		fireEvent.keyDown(element, { key: 'a' });
+
+		expect(focusField).toHaveBeenCalledOnce();
+	});
+
+	it.each([
+		['a text field', () => screen.getByRole('textbox', { name: 'Search' })],
+		[
+			'a menu (it jumps to an item by its letter)',
+			() => screen.getByRole('menuitem'),
+		],
+		['a dialog', () => screen.getByRole('button', { name: 'In the dialog' })],
+		['an editable area', () => screen.getByRole('textbox', { name: 'Notes' })],
+	])('leaves the letter to %s', (_, get) => {
+		const { focusField } = renderPage();
+		const element = get();
+		element.focus();
+
+		fireEvent.keyDown(element, { key: 'a' });
+
+		expect(focusField).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['Tab, which moves focus', { key: 'Tab' }],
+		['a space, which presses a button or scrolls', { key: ' ' }],
+		['Enter, which presses a button or follows a link', { key: 'Enter' }],
+		['an arrow, which scrolls the page', { key: 'ArrowDown' }],
+		['a Ctrl shortcut', { key: 'f', ctrlKey: true }],
+		['a Cmd shortcut', { key: 'f', metaKey: true }],
+	])('ignores %s', (_, key) => {
+		const { focusField } = renderPage();
+
+		fireEvent.keyDown(document.body, key);
+
+		expect(focusField).not.toHaveBeenCalled();
+	});
+
+	it('stops listening once the page is gone', () => {
+		const { focusField, unmount } = renderPage();
+		unmount();
+
+		fireEvent.keyDown(document.body, { key: 'a' });
+
+		expect(focusField).not.toHaveBeenCalled();
+	});
+});
