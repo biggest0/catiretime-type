@@ -46,6 +46,9 @@ const PAIRS = [
 	// the typing progress bar's fill (typing-progress) on its track
 	// (typing-progress-track): aliases of these two in @theme inline
 	{ token: 'brand', on: 'muted', min: SHAPE },
+	// the charts' lines (chart-main, chart-second: brand and muted-foreground
+	// in @theme inline, 9.3l) need SHAPE on the page: the text pairs above
+	// hold them to TEXT there. A line given its own colour gets a pair here
 	// the main button's text on its fill, and on its hover fill (K16: white
 	// on Classic's amber-500 was 2.15:1)
 	{ token: 'primary-foreground', on: 'primary', min: TEXT },

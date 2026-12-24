@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { LineChart } from '@/components/common/charts/LineChart';
 import { useLanguage } from '@/hooks/useLanguage';
 import type { RunMetrics } from '@/types/typingTypes';
 import { clockText } from '@/utils/typing/liveFigures';
@@ -116,7 +117,9 @@ function MissedChar({ char }: MissedCharProps) {
  * 1a): the speed and the accuracy first, large; then the raw speed, the
  * consistency and the time (owner, 9.3j: the time shows here, not while
  * typing); the characters by how they ended; the characters that got the
- * most wrong keys and the slowest words (owner, 9.3k: 2a). A run under a
+ * most wrong keys and the slowest words (owner, 9.3k: 2a). Under the two
+ * main figures, the speed and the raw speed second by second (`LineChart`,
+ * plan 9.3l; owner: 1a both lines, 2a no hover, 3a here). A run under a
  * second has no figures: it says so.
  *
  * Its own file (`lazy` in `TypingPractice`, loaded at the run's first
@@ -164,6 +167,26 @@ export default function ResultsPanel({ metrics }: ResultsPanelProps) {
 					{percent(metrics.accuracy)}
 				</MainFigure>
 			</dl>
+			{/* under the speed it explains (owner, 9.3l: 3a); none for a
+			    one-second run (one point makes no line) */}
+			<LineChart
+				className="mt-6"
+				label={t('TYPING.CHART_LABEL')}
+				yUnit={t('TYPING.CHART_WPM')}
+				xUnit={t('TYPING.CHART_SECONDS')}
+				lines={[
+					{
+						label: t('TYPING.RESULT_SPEED'),
+						values: metrics.wpmSeries.net,
+						look: 'main',
+					},
+					{
+						label: t('TYPING.RESULT_RAW'),
+						values: metrics.wpmSeries.raw,
+						look: 'second',
+					},
+				]}
+			/>
 			<dl className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm tabular-nums">
 				<Detail label={t('TYPING.RESULT_RAW')}>
 					{t('TYPING.WPM', { value: Math.round(metrics.rawWpm) })}

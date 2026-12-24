@@ -7,21 +7,27 @@ import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
 import type { RunMetrics, RunState } from '@/types/typingTypes';
+import { axisTicks, linePoints } from '@/utils/charts/chartScale';
 import { applyEvent, createRun } from '@/utils/typing/engine';
 import { runMetrics } from '@/utils/typing/metrics';
 import { prepareText } from '@/utils/typing/prepareText';
 
 /**
- * The metrics of a lenient run, one key a second.
+ * The metrics of a lenient run, one key a second unless told otherwise.
  *
  * @param text - The text.
  * @param keys - What's typed, one key each, to the end.
+ * @param times - Each key's time in ms (one a second by default).
  * @returns The finished run's metrics.
  */
-function metricsOf(text: string, keys: string[]): RunMetrics {
+function metricsOf(
+	text: string,
+	keys: string[],
+	times = keys.map((_, i) => i * 1000)
+): RunMetrics {
 	const run = keys.reduce<RunState>(
 		(state, key, i) =>
-			applyEvent(state, { type: 'insert', text: key, t: i * 1000 }),
+			applyEvent(state, { type: 'insert', text: key, t: times[i] }),
 		createRun(prepareText([{ text, breakAfter: 'end' }], 'exact'), {
 			errorMode: 'lenient',
 			typography: 'exact',
@@ -41,7 +47,9 @@ const ONE_MISTAKE = () => metricsOf('ab cd', ['a', 'x', ' ', 'c', 'd']);
  * @returns The value's element.
  */
 function valueOf(label: string) {
-	return screen.getByText(label).nextElementSibling as HTMLElement;
+	// the label's term: the chart's legend names "Speed" too
+	return screen.getByText(label, { selector: 'dt' })
+		.nextElementSibling as HTMLElement;
 }
 
 /**
@@ -109,6 +117,50 @@ describe('ResultsPanel', () => {
 		expect(valueOf(en.TYPING.RESULT_SLOWEST).textContent).toMatch(
 			/^(ab|cd) \u00b7 (ab|cd)$/
 		);
+	});
+
+	it('draws the speed and the raw speed, second by second', () => {
+		// 4 seconds: 4 points a line
+		renderWithProviders(<ResultsPanel metrics={ONE_MISTAKE()} />);
+
+		const chart = screen.getByRole('img', { name: en.TYPING.CHART_LABEL });
+		expect(chart).toHaveTextContent(en.TYPING.RESULT_SPEED);
+		expect(chart).toHaveTextContent(en.TYPING.RESULT_RAW);
+		const lines = chart.querySelectorAll('polyline');
+		expect(lines).toHaveLength(2);
+		for (const line of lines) {
+			expect(line.getAttribute('points')?.split(' ')).toHaveLength(4);
+		}
+	});
+
+	it('draws the speed as the main line, the raw speed as the second', () => {
+		// three keys in the first second, then one a second: the two lines
+		// differ (net 48, 30, 24; raw 36, 12, 12)
+		const metrics = metricsOf(
+			'abcdef',
+			['a', 'b', 'c', 'd', 'e', 'f'],
+			[0, 300, 600, 900, 2000, 3000]
+		);
+		const { net, raw } = metrics.wpmSeries;
+		renderWithProviders(<ResultsPanel metrics={metrics} />);
+
+		const top = axisTicks(Math.max(...net, ...raw)).at(-1)!;
+		const chart = screen.getByRole('img', { name: en.TYPING.CHART_LABEL });
+		const [main, second] = chart.querySelectorAll('polyline');
+		expect(main).toHaveAttribute('points', linePoints(net, top));
+		expect(second).toHaveAttribute('points', linePoints(raw, top));
+		expect(main).toHaveClass('stroke-chart-main');
+		expect(second).toHaveClass('stroke-chart-second');
+		// the two differ here, or this would prove nothing
+		expect(linePoints(net, top)).not.toBe(linePoints(raw, top));
+	});
+
+	it('draws no chart for a one-second run: one point makes no line', () => {
+		renderWithProviders(<ResultsPanel metrics={metricsOf('ab', ['a', 'b'])} />);
+
+		expect(
+			screen.queryByRole('img', { name: en.TYPING.CHART_LABEL })
+		).toBeNull();
 	});
 
 	it('names a missed space or line break, for screen readers too', () => {

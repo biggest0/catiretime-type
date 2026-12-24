@@ -389,6 +389,14 @@
 	   a shape, 3:1 on its track (tokenContrast: brand on muted) */
 	--color-typing-progress: var(--brand);
 	--color-typing-progress-track: var(--muted);
+
+	/* the charts (9.3l, LineChart): the main line in the link amber, a
+	   second line in the caption grey, the grid in the light divider grey.
+	   A line is a shape (3:1 on the page): both are text colours already
+	   held to 4.5:1 on it (tokenContrast); the grid only helps to read */
+	--color-chart-main: var(--brand);
+	--color-chart-second: var(--muted-foreground);
+	--color-chart-grid: var(--border-subtle);
 }
 
 /* Base styles: tokens switch automatically with the .dark class */
