@@ -1,0 +1,58 @@
+import { useEffect } from 'react';
+
+/**
+ * Where focus keeps its letters: a text field, an editable area, a menu (it
+ * jumps to an item by its letter) or a dialog. A link or a button uses no
+ * letters.
+ */
+const TAKES_TYPING =
+	'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="menu"], [role="listbox"], [role="combobox"], [role="dialog"], [role="alertdialog"]';
+
+/**
+ * Whether a key types a letter (or a digit, or a sign): one character
+ * (named keys such as `ArrowDown` or `Tab` are words), not a space, without
+ * Ctrl or Cmd. A space presses a button or scrolls the page, and Ctrl or
+ * Cmd make a browser shortcut.
+ *
+ * @param event - The key.
+ * @returns `true` for a key that types a character.
+ */
+function typesCharacter(event: KeyboardEvent): boolean {
+	return (
+		event.key.length === 1 &&
+		event.key !== ' ' &&
+		!event.ctrlKey &&
+		!event.metaKey
+	);
+}
+
+/**
+ * Whether focus is somewhere that keeps its letters (`TAKES_TYPING`), the
+ * typing field itself included.
+ *
+ * @returns `true` when a letter typed now belongs where focus is.
+ */
+function focusTakesTyping(): boolean {
+	return document.activeElement?.closest(TAKES_TYPING) != null;
+}
+
+/**
+ * Sends typing to the typing field wherever focus is, unless it's somewhere
+ * that keeps its letters (plan 9.3e; owner: the text always shows, and
+ * typing needs no click first). A letter typed with nothing focused, or on
+ * a link or a button, moves focus to the field, and the browser then types
+ * that same key there (measured in all three browsers, 9.3c and 9.3e).
+ *
+ * @param focusField - Puts focus in the typing field. Keep it stable
+ *   (`useCallback`): a new function adds the listener again.
+ */
+export function useTypeToFocus(focusField: () => void) {
+	useEffect(() => {
+		/** @param event - Any key, anywhere on the page. */
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (typesCharacter(event) && !focusTakesTyping()) focusField();
+		};
+		document.addEventListener('keydown', onKeyDown);
+		return () => document.removeEventListener('keydown', onKeyDown);
+	}, [focusField]);
+}

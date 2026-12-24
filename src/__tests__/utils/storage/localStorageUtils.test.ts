@@ -6,8 +6,19 @@ import {
 	setAppSetting,
 } from '@/utils/storage/localStorageUtils';
 
+/** The typing settings a first-time visitor gets (plan §3.5, 9.3f). */
+const TYPING_DEFAULTS = {
+	errorMode: 'lenient',
+	typography: 'relaxed',
+	lineBreaks: 'enter',
+};
+
 /** What a first-time visitor gets. */
-const DEFAULTS = { themeMode: 'system', visualStyle: 'classic' };
+const DEFAULTS = {
+	themeMode: 'system',
+	visualStyle: 'classic',
+	typing: TYPING_DEFAULTS,
+};
 
 beforeEach(() => {
 	// the readers log what they recover from; keep the test output clean
@@ -30,6 +41,7 @@ describe('getAppSetting', () => {
 		expect(getAppSetting()).toEqual({
 			themeMode: mode,
 			visualStyle: 'classic',
+			typing: TYPING_DEFAULTS,
 		});
 	});
 
@@ -44,6 +56,7 @@ describe('getAppSetting', () => {
 			expect(getAppSetting()).toEqual({
 				themeMode: 'dark',
 				visualStyle: style,
+				typing: TYPING_DEFAULTS,
 			});
 		}
 	);
@@ -55,6 +68,7 @@ describe('getAppSetting', () => {
 		expect(getAppSetting()).toEqual({
 			themeMode: 'dark',
 			visualStyle: 'classic',
+			typing: TYPING_DEFAULTS,
 		});
 	});
 
@@ -69,6 +83,7 @@ describe('getAppSetting', () => {
 			expect(getAppSetting()).toEqual({
 				themeMode: 'light',
 				visualStyle: 'classic',
+				typing: TYPING_DEFAULTS,
 			});
 		}
 	);
@@ -107,6 +122,7 @@ describe('getAppSetting', () => {
 		expect(getAppSetting()).toEqual({
 			themeMode: 'dark',
 			visualStyle: 'classic',
+			typing: TYPING_DEFAULTS,
 		});
 	});
 
@@ -126,18 +142,114 @@ describe('getAppSetting', () => {
 	});
 });
 
-describe('setAppSetting', () => {
-	it('saves under APP_SETTING, where getAppSetting reads it', () => {
-		setAppSetting({ themeMode: 'dark', visualStyle: 'modern' });
+describe('getAppSetting: the typing settings (plan 9.3f)', () => {
+	/**
+	 * Saves a setting with the given `typing` group, as another version of
+	 * the app (or a hand edit) could have left it.
+	 *
+	 * @param typing - Whatever is saved under `typing`.
+	 */
+	function saveTyping(typing: unknown) {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ themeMode: 'dark', visualStyle: 'modern', typing })
+		);
+	}
 
-		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toEqual({
-			themeMode: 'dark',
-			visualStyle: 'modern',
-		});
+	it('reads a setting saved before they existed, with their defaults', () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ themeMode: 'dark', visualStyle: 'modern' })
+		);
+
 		expect(getAppSetting()).toEqual({
 			themeMode: 'dark',
 			visualStyle: 'modern',
+			typing: TYPING_DEFAULTS,
 		});
+	});
+
+	it.each([
+		['errorMode', 'strict'],
+		['typography', 'exact'],
+		['lineBreaks', 'space'],
+	])('keeps a saved %s (%s), the others at their defaults', (field, value) => {
+		saveTyping({ [field]: value });
+
+		expect(getAppSetting().typing).toEqual({
+			...TYPING_DEFAULTS,
+			[field]: value,
+		});
+	});
+
+	it.each([
+		['errorMode', 'harsh'],
+		['typography', 42],
+		['lineBreaks', null],
+	])(
+		'gives an invalid %s (%s) its default, keeping the others',
+		(field, value) => {
+			saveTyping({ typography: 'exact', lineBreaks: 'space', [field]: value });
+
+			expect(getAppSetting().typing).toEqual({
+				errorMode: 'lenient',
+				typography: field === 'typography' ? 'relaxed' : 'exact',
+				lineBreaks: field === 'lineBreaks' ? 'enter' : 'space',
+			});
+		}
+	);
+
+	it.each([['strict'], [42], [null], [['strict']]])(
+		'gives the defaults when the saved group (%s) is not an object',
+		(typing) => {
+			saveTyping(typing);
+
+			expect(getAppSetting()).toEqual({
+				themeMode: 'dark',
+				visualStyle: 'modern',
+				typing: TYPING_DEFAULTS,
+			});
+		}
+	);
+
+	it('drops keys it does not know', () => {
+		saveTyping({ errorMode: 'strict', soundOn: true });
+
+		expect(getAppSetting().typing).toEqual({
+			...TYPING_DEFAULTS,
+			errorMode: 'strict',
+		});
+	});
+
+	it.each([
+		['nothing is saved', () => {}],
+		['the saved group is broken', () => saveTyping(null)],
+	])(
+		'returns a new group each time, so changing one leaves the next (%s)',
+		(_, save) => {
+			save();
+			getAppSetting().typing.errorMode = 'strict';
+
+			expect(getAppSetting().typing).toEqual(TYPING_DEFAULTS);
+		}
+	);
+});
+
+describe('setAppSetting', () => {
+	it('saves under APP_SETTING, where getAppSetting reads it', () => {
+		setAppSetting({
+			themeMode: 'dark',
+			visualStyle: 'modern',
+			typing: { errorMode: 'strict', typography: 'exact', lineBreaks: 'space' },
+		});
+
+		const saved = {
+			themeMode: 'dark',
+			visualStyle: 'modern',
+			typing: { errorMode: 'strict', typography: 'exact', lineBreaks: 'space' },
+		};
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toEqual(saved);
+		expect(getAppSetting()).toEqual(saved);
 	});
 
 	it('logs instead of throwing when storage is full', () => {
@@ -146,7 +258,15 @@ describe('setAppSetting', () => {
 		});
 
 		expect(() =>
-			setAppSetting({ themeMode: 'dark', visualStyle: 'classic' })
+			setAppSetting({
+				themeMode: 'dark',
+				visualStyle: 'classic',
+				typing: {
+					errorMode: 'lenient',
+					typography: 'relaxed',
+					lineBreaks: 'enter',
+				},
+			})
 		).not.toThrow();
 		expect(console.error).toHaveBeenCalled();
 	});

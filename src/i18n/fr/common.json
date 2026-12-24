@@ -235,5 +235,38 @@
       "TITLE": "Politique de confidentialité",
       "DESCRIPTION": "Ce que {{siteName}} recueille, ce qui reste sur votre appareil et comment faire supprimer vos données."
     }
+  },
+  "TYPING": {
+    "INPUT_LABEL": "Tapez le texte",
+    "LIVE_SPEED": "Vitesse",
+    "LIVE_PROGRESS": "Progression",
+    "WPM": "{{value}} mots/min",
+    "RESTART": "Recommencer",
+    "WORDS_one": "{{count, number}} mot",
+    "WORDS_other": "{{count, number}} mots",
+    "CHARACTERS_one": "{{count, number}} caractère",
+    "CHARACTERS_other": "{{count, number}} caractères",
+    "RESULTS": "Résultats",
+    "RESULT_SPEED": "Vitesse",
+    "RESULT_ACCURACY": "Précision",
+    "RESULT_RAW": "Vitesse brute",
+    "RESULT_CONSISTENCY": "Régularité",
+    "RESULT_TIME": "Temps",
+    "RESULT_CHARACTERS": "Caractères",
+    "CHARS_CORRECT_one": "{{count, number}} correct",
+    "CHARS_CORRECT_other": "{{count, number}} corrects",
+    "CHARS_CORRECTED_one": "{{count, number}} corrigé",
+    "CHARS_CORRECTED_other": "{{count, number}} corrigés",
+    "CHARS_INCORRECT_one": "{{count, number}} incorrect",
+    "CHARS_INCORRECT_other": "{{count, number}} incorrects",
+    "RESULT_MISSED": "Caractères manqués",
+    "RESULT_SLOWEST": "Mots les plus lents",
+    "CHART_LABEL": "Vitesse et vitesse brute, seconde par seconde",
+    "CHART_WPM": "mots/min",
+    "CHART_SECONDS": "secondes",
+    "KEY_SPACE": "espace",
+    "KEY_ENTER": "Entrée",
+    "TOO_SHORT": "Trop court pour être mesuré. Il faut taper au moins une seconde.",
+    "FINISHED": "Terminé. {{wpm}} mots/min, précision de {{accuracy}}."
   }
 }

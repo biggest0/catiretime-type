@@ -1,0 +1,125 @@
+import { lazy, Suspense, useCallback, useEffect, type MouseEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import LiveStats from '@/components/typing/stats/LiveStats';
+import ProgressBar from '@/components/typing/stats/ProgressBar';
+import TextLength from '@/components/typing/stats/TextLength';
+import HiddenInput from '@/components/typing/surface/HiddenInput';
+import TypingSurface from '@/components/typing/surface/TypingSurface';
+import TypingToolbar from '@/components/typing/toolbar/TypingToolbar';
+import { useLanguage } from '@/hooks/useLanguage';
+import { useTypeToFocus } from '@/hooks/useTypeToFocus';
+import { useTypingInput } from '@/hooks/useTypingInput';
+import { useTypingSession } from '@/hooks/useTypingSession';
+import type { RunOptions, TextSegment } from '@/types/typingTypes';
+import { progressFraction } from '@/utils/typing/liveFigures';
+import { percentText, wholePercent } from '@/utils/typing/resultFigures';
+
+/**
+ * The results' file: its own, as only a finished run needs it (owner,
+ * 9.3d: 1a). Started at the run's first key, so it's there by the finish.
+ */
+const loadResults = () => import('@/components/typing/stats/ResultsPanel');
+const ResultsPanel = lazy(loadResults);
+
+interface TypingPracticeProps {
+	/** The text, kept stable by the caller: a new array starts a new run. */
+	segments: readonly TextSegment[];
+	/** How the run is typed; new settings start a new run. */
+	options: RunOptions;
+}
+
+/**
+ * One typing run (plan 9.3c, 9.3e, 9.3g–9.3k): the run (`useTypingSession`),
+ * the keyboard (`useTypingInput`, through `HiddenInput`), the text
+ * (`TypingSurface`), a bar that fills as it's typed (`ProgressBar`), its
+ * length and the live figures under that (`TextLength`, `LiveStats`: one
+ * row, 9.3i) and the controls (`TypingToolbar`, 9.3h). Once the run is
+ * finished, its results take the text's place (`ResultsPanel`; owner,
+ * 9.3k: 1a), above the bar, full; the field stays, so focus keeps its
+ * place and Esc still restarts. Esc or Restart starts again; after
+ * Restart, focus goes back to the field so the next key types.
+ *
+ * Screen readers hear the result once: a status line, always on the page
+ * (a live region must exist before its text changes), says it at the
+ * finish and is emptied by the next run.
+ *
+ * Nothing ever covers the text, and typing needs no click first (owner,
+ * 9.3e): a letter typed anywhere but a text field, a menu or a dialog goes
+ * to the field (`useTypeToFocus`). A press on the text is cancelled, then
+ * the click puts focus in the field: a press on text takes focus away from
+ * the field (measured in all three browsers).
+ *
+ * @param props - The text and the run's settings.
+ * @returns The run on screen.
+ */
+export default function TypingPractice({
+	segments,
+	options,
+}: TypingPracticeProps) {
+	const { t } = useTranslation();
+	const language = useLanguage();
+	const { run, metrics, onEvent, restart } = useTypingSession(
+		segments,
+		options
+	);
+	const inputProps = useTypingInput({ onEvent, onRestart: restart });
+	const finished = run.status === 'finished';
+
+	const fieldRef = inputProps.ref;
+	const focusField = useCallback(() => fieldRef.current?.focus(), [fieldRef]);
+	useTypeToFocus(focusField);
+
+	// the results' file starts loading at the first key
+	useEffect(() => {
+		if (run.status === 'running') void loadResults();
+	}, [run.status]);
+
+	/** Restart's click: a new run, then the keys go to it again. */
+	const restartFromButton = () => {
+		restart();
+		focusField();
+	};
+
+	// what screen readers hear at the finish, once
+	let summary = '';
+	if (finished) {
+		summary = metrics
+			? t('TYPING.FINISHED', {
+					wpm: Math.round(metrics.netWpm),
+					accuracy: percentText(wholePercent(metrics.accuracy), language),
+				})
+			: t('TYPING.TOO_SHORT');
+	}
+
+	return (
+		<div>
+			<div
+				className="relative"
+				onMouseDown={(event: MouseEvent) => event.preventDefault()}
+				onClick={focusField}
+			>
+				{!finished && <TypingSurface run={run} />}
+				<HiddenInput {...inputProps} />
+			</div>
+			{finished && (
+				<Suspense fallback={null}>
+					<ResultsPanel metrics={metrics} />
+				</Suspense>
+			)}
+			{/* outside the text's area: their words can be selected; the
+			    figures go under the length when the row is too narrow */}
+			<ProgressBar fraction={progressFraction(run)} />
+			{!finished && (
+				<div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+					<TextLength prepared={run.prepared} />
+					<LiveStats run={run} />
+				</div>
+			)}
+			<p role="status" className="sr-only">
+				{summary}
+			</p>
+			<TypingToolbar onRestart={restartFromButton} />
+		</div>
+	);
+}

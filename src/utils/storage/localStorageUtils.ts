@@ -2,17 +2,37 @@ import { APP_SETTING } from '@/constants/keys';
 import type {
 	AppSetting,
 	ThemeMode,
+	TypingSetting,
 	VisualStyle,
 } from '@/types/localStorageTypes';
+import type { ErrorMode, LineBreaks, Typography } from '@/types/typingTypes';
+
+/** The typing settings a first-time visitor gets (plan §3.5). */
+const DEFAULT_TYPING: TypingSetting = {
+	errorMode: 'lenient',
+	typography: 'relaxed',
+	lineBreaks: 'enter',
+};
 
 /**
  * What a first-time visitor gets. The theme script in index.html repeats
- * both defaults: change them together.
+ * the theme's and the style's defaults: change them together.
  */
 const DEFAULT_APP_SETTING: AppSetting = {
 	themeMode: 'system',
 	visualStyle: 'classic',
+	typing: DEFAULT_TYPING,
 };
+
+/**
+ * The defaults, as a new object: its `typing` group is new too, so a caller
+ * that changes what it got never changes the defaults.
+ *
+ * @returns A copy of `DEFAULT_APP_SETTING`.
+ */
+function defaultSetting(): AppSetting {
+	return { ...DEFAULT_APP_SETTING, typing: { ...DEFAULT_TYPING } };
+}
 
 /**
  * Checks that a stored value is one of the theme modes.
@@ -35,6 +55,63 @@ function isVisualStyle(value: unknown): value is VisualStyle {
 }
 
 /**
+ * Checks that a stored value is one of the error modes.
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `'lenient'` or `'strict'`.
+ */
+function isErrorMode(value: unknown): value is ErrorMode {
+	return value === 'lenient' || value === 'strict';
+}
+
+/**
+ * Checks that a stored value is one of the typographies.
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `'relaxed'` or `'exact'`.
+ */
+function isTypography(value: unknown): value is Typography {
+	return value === 'relaxed' || value === 'exact';
+}
+
+/**
+ * Checks that a stored value is one of the ways to type a line break.
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `'enter'` or `'space'`.
+ */
+function isLineBreaks(value: unknown): value is LineBreaks {
+	return value === 'enter' || value === 'space';
+}
+
+/**
+ * Reads the stored typing group, field by field, as `getAppSetting()` reads
+ * the rest (plan 9.3f).
+ *
+ * @param stored - Whatever was found under `typing`.
+ * @returns A new group: each valid field kept, the rest their defaults
+ *   (all of them when there's no group, or it isn't an object).
+ */
+function readTyping(stored: unknown): TypingSetting {
+	if (typeof stored !== 'object' || stored === null) {
+		return { ...DEFAULT_TYPING };
+	}
+	const { errorMode, typography, lineBreaks } = stored as Record<
+		string,
+		unknown
+	>;
+	return {
+		errorMode: isErrorMode(errorMode) ? errorMode : DEFAULT_TYPING.errorMode,
+		typography: isTypography(typography)
+			? typography
+			: DEFAULT_TYPING.typography,
+		lineBreaks: isLineBreaks(lineBreaks)
+			? lineBreaks
+			: DEFAULT_TYPING.lineBreaks,
+	};
+}
+
+/**
  * Reads the saved settings. Never throws: missing, corrupt or unreadable
  * storage gives the defaults, and a field that is missing or invalid gets
  * its own default.
@@ -44,18 +121,22 @@ function isVisualStyle(value: unknown): value is VisualStyle {
 export function getAppSetting(): AppSetting {
 	try {
 		const raw = localStorage.getItem(APP_SETTING);
-		if (raw === null) return { ...DEFAULT_APP_SETTING };
+		if (raw === null) return defaultSetting();
 
 		// a bare string, number or null has no fields to read
 		const stored: unknown = JSON.parse(raw);
 		if (typeof stored !== 'object' || stored === null) {
-			return { ...DEFAULT_APP_SETTING };
+			return defaultSetting();
 		}
 
 		// keep each stored field only if it's valid; unknown keys are dropped,
 		// so they aren't saved back forever
-		// (a setting saved before the style existed has none: Classic)
-		const { themeMode, visualStyle } = stored as Record<string, unknown>;
+		// (a setting saved before the style existed has none: Classic; one
+		// saved before the typing settings, the typing defaults)
+		const { themeMode, visualStyle, typing } = stored as Record<
+			string,
+			unknown
+		>;
 		return {
 			themeMode: isThemeMode(themeMode)
 				? themeMode
@@ -63,11 +144,12 @@ export function getAppSetting(): AppSetting {
 			visualStyle: isVisualStyle(visualStyle)
 				? visualStyle
 				: DEFAULT_APP_SETTING.visualStyle,
+			typing: readTyping(typing),
 		};
 	} catch (error) {
 		// corrupt JSON, or storage the browser blocks (cookies disabled)
 		console.error('Could not read the app settings:', error);
-		return { ...DEFAULT_APP_SETTING };
+		return defaultSetting();
 	}
 }
 

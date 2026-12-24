@@ -57,7 +57,7 @@ describe('StyleSelector', () => {
 
 		await userEvent.click(styleButton(en.THEME.MODERN));
 
-		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toEqual({
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toMatchObject({
 			themeMode: 'dark',
 			visualStyle: 'modern',
 		});
