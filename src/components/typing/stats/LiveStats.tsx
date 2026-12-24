@@ -4,6 +4,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useRunClock } from '@/hooks/useRunClock';
 import type { RunState } from '@/types/typingTypes';
 import { liveWpm, progressPercent } from '@/utils/typing/liveFigures';
+import { percentText } from '@/utils/typing/resultFigures';
 
 /** What shows while the WPM is held back (the first 2 seconds): a dash. */
 const NO_FIGURE = '–';
@@ -36,9 +37,7 @@ export default function LiveStats({ run }: LiveStatsProps) {
 	const language = useLanguage();
 	const elapsedMs = useRunClock(run);
 	const wpm = liveWpm(run, elapsedMs);
-	const progress = new Intl.NumberFormat(language, {
-		style: 'percent',
-	}).format(progressPercent(run) / 100);
+	const progress = percentText(progressPercent(run), language);
 
 	return (
 		// tabular figures: each digit as wide, so the row doesn't jiggle; the

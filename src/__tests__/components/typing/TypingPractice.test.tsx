@@ -1,4 +1,10 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import {
+	act,
+	cleanup,
+	fireEvent,
+	screen,
+	within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -51,17 +57,55 @@ function renderPractice() {
  * @param field - The typing field.
  * @param inputType - What the input does (`insertText`, …).
  * @param data - The text it carries.
+ * @param t - When it happened, in ms (the event's `timeStamp`, which the
+ *   engine reads); jsdom's own otherwise, all within a millisecond or so.
  */
-function type(field: HTMLElement, inputType: string, data: string | null) {
-	fireEvent(
-		field,
-		new InputEvent('beforeinput', {
-			inputType,
-			data,
-			bubbles: true,
-			cancelable: true,
-		})
+function type(
+	field: HTMLElement,
+	inputType: string,
+	data: string | null,
+	t?: number
+) {
+	const event = new InputEvent('beforeinput', {
+		inputType,
+		data,
+		bubbles: true,
+		cancelable: true,
+	});
+	if (t !== undefined) Object.defineProperty(event, 'timeStamp', { value: t });
+	fireEvent(field, event);
+}
+
+/**
+ * Types the whole of `TEXT` ("éa bc") right, one key a second, so the run
+ * lasts long enough to measure (4 s).
+ *
+ * @param field - The typing field.
+ */
+function typeAllRight(field: HTMLElement) {
+	['é', 'a', ' ', 'b', 'c'].forEach((key, i) =>
+		type(field, 'insertText', key, i * 1000)
 	);
+}
+
+/**
+ * Waits for the results (their file loads after the first key).
+ *
+ * @returns The results' section.
+ */
+function findResults() {
+	return screen.findByRole('region', { name: en.TYPING.RESULTS });
+}
+
+/**
+ * The value shown with a label in the results.
+ *
+ * @param label - The label's text.
+ * @returns The value's element.
+ */
+function resultOf(label: string) {
+	const results = screen.getByRole('region', { name: en.TYPING.RESULTS });
+	return within(results).getByText(label).nextElementSibling as HTMLElement;
 }
 
 describe('TypingPractice', () => {
@@ -160,14 +204,74 @@ describe('TypingPractice', () => {
 
 	it('starts again from the Restart button once the run is finished', async () => {
 		const { field, char } = renderPractice();
-		for (const key of ['é', 'a', ' ', 'b', 'c']) type(field, 'insertText', key);
-		expect(char(4)).toHaveClass('text-typing-correct');
+		typeAllRight(field);
+		await findResults();
 
 		await userEvent.click(
 			screen.getByRole('button', { name: en.TYPING.RESTART })
 		);
 
 		expect(char(4)).toHaveClass('text-typing-pending');
+		expect(
+			screen.queryByRole('region', { name: en.TYPING.RESULTS })
+		).toBeNull();
+	});
+
+	it('shows the results in place of the text once the run is finished', async () => {
+		const { field, container } = renderPractice();
+		typeAllRight(field);
+
+		expect(await findResults()).toBeVisible();
+		expect(container.querySelector('[data-index]')).toBeNull();
+		// the field stays, so Esc still restarts and focus has a place
+		expect(field).toBeInTheDocument();
+	});
+
+	it('shows 100% for a run without a mistake', async () => {
+		const { field } = renderPractice();
+		typeAllRight(field);
+		await findResults();
+
+		expect(resultOf(en.TYPING.RESULT_ACCURACY)).toHaveTextContent('100%');
+	});
+
+	it('tells screen readers the result once, in a status line', async () => {
+		const { field } = renderPractice();
+		const status = screen.getByRole('status');
+		expect(status).toHaveTextContent('');
+
+		typeAllRight(field);
+
+		// 5 right characters in 4 s: 5 × 60,000 ÷ 20,000 = 15
+		expect(status).toHaveTextContent(
+			en.TYPING.FINISHED.replace('{{wpm}}', '15').replace(
+				'{{accuracy}}',
+				'100%'
+			)
+		);
+		await findResults();
+	});
+
+	it('brings the text back on Esc after the finish, the status line cleared', async () => {
+		const { field, char } = renderPractice();
+		typeAllRight(field);
+		await findResults();
+
+		fireEvent.keyDown(field, { key: 'Escape' });
+
+		expect(char(0)).toHaveClass('text-typing-pending');
+		expect(screen.getByRole('status')).toHaveTextContent('');
+	});
+
+	it('says a run under a second is too short to measure', async () => {
+		const { field } = renderPractice();
+		['é', 'a', ' ', 'b', 'c'].forEach((key, i) =>
+			type(field, 'insertText', key, i * 100)
+		);
+
+		const results = await findResults();
+		expect(within(results).getByText(en.TYPING.TOO_SHORT)).toBeVisible();
+		expect(screen.getByRole('status')).toHaveTextContent(en.TYPING.TOO_SHORT);
 	});
 
 	it('reaches Restart with Tab from the field, and Enter restarts', async () => {

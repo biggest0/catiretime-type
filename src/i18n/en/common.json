@@ -245,6 +245,25 @@
     "WORDS_one": "{{count, number}} word",
     "WORDS_other": "{{count, number}} words",
     "CHARACTERS_one": "{{count, number}} character",
-    "CHARACTERS_other": "{{count, number}} characters"
+    "CHARACTERS_other": "{{count, number}} characters",
+    "RESULTS": "Results",
+    "RESULT_SPEED": "Speed",
+    "RESULT_ACCURACY": "Accuracy",
+    "RESULT_RAW": "Raw speed",
+    "RESULT_CONSISTENCY": "Consistency",
+    "RESULT_TIME": "Time",
+    "RESULT_CHARACTERS": "Characters",
+    "CHARS_CORRECT_one": "{{count, number}} correct",
+    "CHARS_CORRECT_other": "{{count, number}} correct",
+    "CHARS_CORRECTED_one": "{{count, number}} corrected",
+    "CHARS_CORRECTED_other": "{{count, number}} corrected",
+    "CHARS_INCORRECT_one": "{{count, number}} incorrect",
+    "CHARS_INCORRECT_other": "{{count, number}} incorrect",
+    "RESULT_MISSED": "Missed characters",
+    "RESULT_SLOWEST": "Slowest words",
+    "KEY_SPACE": "space",
+    "KEY_ENTER": "Enter",
+    "TOO_SHORT": "Too short to measure. A run needs at least a second.",
+    "FINISHED": "Finished: {{wpm}} wpm, {{accuracy}} accuracy."
   }
 }
