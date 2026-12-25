@@ -6,12 +6,12 @@ import {
 	surfaceItems,
 } from '@/components/typing/surface/surfaceText';
 import TypingWord from '@/components/typing/surface/TypingWord';
+import { TYPING_FONT_CLASS } from '@/constants/typingFonts';
 import { useCaretPosition } from '@/hooks/useCaretPosition';
 import { cn } from '@/lib/utils';
 import type {
 	FontSize,
 	TypingDisplay,
-	TypingFont,
 	VisibleLines,
 } from '@/types/localStorageTypes';
 import type { RunState } from '@/types/typingTypes';
@@ -32,16 +32,6 @@ const TEXT_SIZE: Record<FontSize, string> = {
 	md: 'text-xl',
 	lg: 'text-2xl',
 	xl: 'text-3xl',
-};
-
-/**
- * Each typing font's class (plan 10g): the style's own text font, or IBM
- * Plex Mono (owner, 10g: b3). A new font is a line here and its `--font-*`
- * in index.css.
- */
-const TYPEFACE: Record<TypingFont, string> = {
-	style: 'font-typing',
-	'plex-mono': 'font-plex-mono',
 };
 
 interface TypingSurfaceProps {
@@ -89,7 +79,7 @@ export default function TypingSurface({ run, display }: TypingSurfaceProps) {
 			aria-hidden="true"
 			className={cn(
 				'overflow-hidden',
-				TYPEFACE[display.font],
+				TYPING_FONT_CLASS[display.font],
 				WINDOW_HEIGHT[display.visibleLines],
 				TEXT_SIZE[display.fontSize],
 				// the size and the line height here, so `lh` is the text's line;

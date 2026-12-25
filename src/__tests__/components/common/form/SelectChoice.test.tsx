@@ -9,10 +9,12 @@ import { SelectChoice } from '@/components/common/form/SelectChoice';
 type Font = 'serif' | 'mono' | 'sans';
 
 const OPTIONS = [
-	{ value: 'serif', label: 'Tinos', description: 'The style’s own.' },
-	{ value: 'mono', label: 'IBM Plex Mono', description: 'All as wide.' },
-	{ value: 'sans', label: 'Figtree', description: 'Rounder.' },
+	{ value: 'serif', label: 'Tinos', className: 'font-typing' },
+	{ value: 'mono', label: 'IBM Plex Mono', className: 'font-plex-mono' },
+	{ value: 'sans', label: 'Figtree' },
 ] as const;
+
+const DESCRIPTION = 'The font of the text you type.';
 
 interface ChoiceProps {
 	/** Told of each choice, after it's shown. */
@@ -30,6 +32,7 @@ function Choice({ onChange }: ChoiceProps) {
 	return (
 		<SelectChoice
 			label="Font"
+			description={DESCRIPTION}
 			options={OPTIONS}
 			value={value}
 			onChange={(next) => {
@@ -69,21 +72,39 @@ describe('SelectChoice', () => {
 		).toEqual(['Tinos', 'IBM Plex Mono', 'Figtree']);
 	});
 
-	it("shows the chosen option's explanation beside its name, and is described by it", () => {
-		const { select } = renderChoice();
-
-		expect(screen.getByText('The style’s own.')).toBeVisible();
-		expect(select).toHaveAccessibleDescription('The style’s own.');
-	});
-
-	it('tells the option picked, and then explains it', async () => {
+	it('tells the option picked', async () => {
 		const { onChange, select } = renderChoice();
 
 		await userEvent.selectOptions(select, 'IBM Plex Mono');
 
 		expect(onChange).toHaveBeenCalledExactlyOnceWith('mono');
 		expect(select).toHaveDisplayValue('IBM Plex Mono');
-		expect(select).toHaveAccessibleDescription('All as wide.');
+	});
+
+	it('shows one explanation beside its name, the same whatever is picked (owner, 10g)', async () => {
+		const { select } = renderChoice();
+
+		expect(screen.getByText(DESCRIPTION)).toBeVisible();
+		expect(select).toHaveAccessibleDescription(DESCRIPTION);
+
+		await userEvent.selectOptions(select, 'IBM Plex Mono');
+
+		expect(screen.getByText(DESCRIPTION)).toBeVisible();
+		expect(select).toHaveAccessibleDescription(DESCRIPTION);
+	});
+
+	it('draws the chosen option in its own classes: a font shows in itself (owner, 10g)', async () => {
+		const { select } = renderChoice();
+		expect(select).toHaveClass('font-typing');
+
+		await userEvent.selectOptions(select, 'IBM Plex Mono');
+		expect(select).toHaveClass('font-plex-mono');
+		expect(select).not.toHaveClass('font-typing');
+
+		// an option with no classes of its own: the row's font
+		await userEvent.selectOptions(select, 'Figtree');
+		expect(select).not.toHaveClass('font-typing');
+		expect(select).not.toHaveClass('font-plex-mono');
 	});
 
 	it('draws its arrow for the eye only, and keeps its edge in forced colours', () => {

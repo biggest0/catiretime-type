@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { APP_SETTING } from '../src/constants/keys';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
+import fr from '../src/i18n/fr/common.json' with { type: 'json' };
 import { stubAnonymousVisitor } from './support/stubApi';
 
 // A whole run on the home page (plan 9.3k, 9.3l, 9.6): the sample typed to
@@ -403,9 +404,12 @@ test('the font from the settings: IBM Plex Mono, downloaded only once chosen, th
 
 	// a display setting (plan 10g): applied at once, never a new run
 	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
-	await page
-		.getByRole('combobox', { name: en.TYPING.SETTING_FONT })
-		.selectOption({ label: 'IBM Plex Mono' });
+	const fontChoice = page.getByRole('combobox', {
+		name: en.TYPING.SETTING_FONT,
+	});
+	await fontChoice.selectOption({ label: 'IBM Plex Mono' });
+	// the dropdown shows the chosen font's name in that font (owner, 10g)
+	await expect(fontChoice).toHaveCSS('font-family', /^"?IBM Plex Mono/);
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('dialog')).toBeHidden();
 	await expect(chars.nth(0)).toHaveClass(/text-typing-correct/);
@@ -469,4 +473,54 @@ for (const style of ['classic', 'modern'] as const) {
 		);
 		expect(family.replace(/^"/, '').startsWith(shown!)).toBe(true);
 	});
+}
+
+// The shortcuts in the settings (owner, 10g): each description beside its
+// keys where the panel has room (a 360 px phone, the commonest Android
+// width, in English and French), under them where it hasn't (320 px)
+for (const [width, beside] of [
+	[360, true],
+	[320, false],
+] as const) {
+	for (const [address, name] of [
+		['/', en.TYPING.SETTINGS],
+		['/fr/', fr.TYPING.SETTINGS],
+	] as const) {
+		test(`the shortcuts at ${width} px (${address}): each description ${beside ? 'beside' : 'under'} its keys`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 900 });
+			await page.goto(address);
+			await page.getByRole('button', { name }).click();
+			const list = page.getByRole('dialog').locator('dl');
+			await expect(list).toBeVisible();
+			await page.evaluate(() => document.fonts.ready);
+
+			const pairs = await list.evaluate((dl) =>
+				[...dl.querySelectorAll('dt')].map((term) => {
+					const keys = term.getBoundingClientRect();
+					const said = term.nextElementSibling!.getBoundingClientRect();
+					return {
+						keysRight: keys.right,
+						keysTop: keys.top,
+						keysBottom: keys.bottom,
+						saidLeft: said.left,
+						saidTop: said.top,
+					};
+				})
+			);
+			for (const pair of pairs) {
+				if (beside) {
+					expect(pair.saidLeft).toBeGreaterThan(pair.keysRight);
+					expect(Math.abs(pair.saidTop - pair.keysTop)).toBeLessThan(8);
+				} else {
+					expect(pair.saidTop).toBeGreaterThanOrEqual(pair.keysBottom);
+				}
+			}
+			// nothing past the screen's edge
+			expect(
+				await page.evaluate(() => document.documentElement.scrollWidth)
+			).toBeLessThanOrEqual(width);
+		});
+	}
 }

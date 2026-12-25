@@ -80,6 +80,31 @@ describe('TypingSettingsDialog', () => {
 		]);
 	});
 
+	it('puts each description beside its keys where the panel has room, under them where it has not (owner, 10g)', async () => {
+		await userEvent.click(renderSettings());
+
+		const shortcuts = screen
+			.getByRole('heading', { name: en.TYPING.SHORTCUTS })
+			.closest('section')!;
+		const list = shortcuts.querySelector('dl')!;
+		// the panel's width decides, not the screen's: a container query
+		expect(shortcuts).toHaveClass('@container');
+		expect(list).toHaveClass('@2xs:grid', '@2xs:grid-cols-[auto_1fr]');
+	});
+
+	it("puts a Mac's keys with the word's description, so the keys' column stays narrow", async () => {
+		await userEvent.click(renderSettings());
+
+		const option = within(screen.getByRole('dialog')).getByText(
+			en.TYPING.KEY_OPTION,
+			{ selector: 'kbd' }
+		);
+		expect(option.closest('dd')).toHaveTextContent(
+			en.TYPING.SHORTCUT_DELETE_WORD
+		);
+		expect(option.closest('dt')).toBeNull();
+	});
+
 	it('names the keys in French on a French page', async () => {
 		await i18n.changeLanguage('fr');
 		renderWithProviders(<TypingSettingsDialog />);
@@ -271,14 +296,18 @@ describe('TypingSettingsDialog', () => {
 				.getAllByRole('option')
 				.map((option) => option.textContent)
 		).toEqual([STYLE_FONT_NAME.classic, TYPING_FONT_NAME['plex-mono']]);
-		expect(font).toHaveAccessibleDescription(en.TYPING.FONT_STYLE_HINT);
+		// one explanation for the row, whatever is picked (owner, 10g)
+		expect(font).toHaveAccessibleDescription(en.TYPING.FONT_HINT);
+		// each font's name drawn in that font (owner, 10g)
+		expect(font).toHaveClass('font-typing');
 
 		await userEvent.selectOptions(font, TYPING_FONT_NAME['plex-mono']);
 
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
 			{ font: 'plex-mono' }
 		);
-		expect(font).toHaveAccessibleDescription(en.TYPING.FONT_PLEX_MONO_HINT);
+		expect(font).toHaveAccessibleDescription(en.TYPING.FONT_HINT);
+		expect(font).toHaveClass('font-plex-mono');
 	});
 
 	it("names Modern's own font in the Modern style", async () => {

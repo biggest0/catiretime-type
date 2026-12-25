@@ -19,3 +19,14 @@ export const STYLE_FONT_NAME: Record<VisualStyle, string> = {
 export const TYPING_FONT_NAME: Record<Exclude<TypingFont, 'style'>, string> = {
 	'plex-mono': 'IBM Plex Mono',
 };
+
+/**
+ * Each typing font's class (plan 10g): the style's own text font
+ * (`font-typing`), or one the visitor chooses (its `--font-*` in
+ * index.css). The text is drawn in it, and the settings' dropdown shows
+ * the chosen font's name in it (owner, 10g). A new font is a line here.
+ */
+export const TYPING_FONT_CLASS: Record<TypingFont, string> = {
+	style: 'font-typing',
+	'plex-mono': 'font-plex-mono',
+};

@@ -12,7 +12,11 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from '@/components/ui/Dialog';
-import { STYLE_FONT_NAME, TYPING_FONT_NAME } from '@/constants/typingFonts';
+import {
+	STYLE_FONT_NAME,
+	TYPING_FONT_CLASS,
+	TYPING_FONT_NAME,
+} from '@/constants/typingFonts';
 import { useAppSettings } from '@/hooks/useAppSettings';
 
 interface KeysProps {
@@ -273,21 +277,24 @@ export default function TypingSettingsDialog() {
 						/>
 						{/* 10g: a dropdown, as more fonts will join (owner), each
 						    by its name: the style's own first, named for the
-						    style shown (Tinos or Figtree), never "Default" */}
+						    style shown (Tinos or Figtree), never "Default"; one
+						    explanation for the row, and the chosen font's name
+						    shown in that font (owner) */}
 						<SelectChoice
 							label={t('TYPING.SETTING_FONT')}
+							description={t('TYPING.FONT_HINT')}
 							value={typing.font}
 							onChange={(font) => updateTyping({ font })}
 							options={[
 								{
 									value: 'style',
 									label: STYLE_FONT_NAME[appSetting.visualStyle],
-									description: t('TYPING.FONT_STYLE_HINT'),
+									className: TYPING_FONT_CLASS.style,
 								},
 								{
 									value: 'plex-mono',
 									label: TYPING_FONT_NAME['plex-mono'],
-									description: t('TYPING.FONT_PLEX_MONO_HINT'),
+									className: TYPING_FONT_CLASS['plex-mono'],
 								},
 							]}
 						/>
@@ -315,10 +322,11 @@ export default function TypingSettingsDialog() {
 						/>
 					</div>
 				</section>
-				{/* a line between the settings and the shortcuts */}
+				{/* a line between the settings and the shortcuts; the panel's
+				    own width decides their layout (@container) */}
 				<section
 					aria-labelledby={shortcutsId}
-					className="border-t border-border-subtle p-6"
+					className="@container border-t border-border-subtle p-6"
 				>
 					<h3
 						id={shortcutsId}
@@ -326,45 +334,50 @@ export default function TypingSettingsDialog() {
 					>
 						{t('TYPING.SHORTCUTS')}
 					</h3>
-					{/* each shortcut: its keys, then what they do; on phones one
-					    under the other, from sm in two columns (each pair's div
-					    then gives way to the grid: `contents`) */}
-					<dl className="mt-3 space-y-4 text-foreground-secondary sm:grid sm:grid-cols-[auto_1fr] sm:items-baseline sm:gap-x-6 sm:gap-y-3 sm:space-y-0">
-						<div className="sm:contents">
+					{/* each shortcut: its keys, then what they do: in two columns
+					    where the panel has room (18rem, from a 360 px phone: owner,
+					    10g), one under the other where it hasn't (320 px); each
+					    pair's div gives way to the grid there (`contents`) */}
+					<dl className="mt-3 space-y-4 text-foreground-secondary @2xs:grid @2xs:grid-cols-[auto_1fr] @2xs:items-baseline @2xs:gap-x-6 @2xs:gap-y-3 @2xs:space-y-0">
+						<div className="@2xs:contents">
 							<dt>
 								<Keys keys={[t('TYPING.KEY_ESC')]} />
 							</dt>
-							<dd className="mt-1 sm:mt-0">{t('TYPING.SHORTCUT_RESTART')}</dd>
+							<dd className="mt-1 @2xs:mt-0">{t('TYPING.SHORTCUT_RESTART')}</dd>
 						</div>
-						<div className="sm:contents">
+						<div className="@2xs:contents">
 							<dt>
 								<Keys keys={[t('TYPING.KEY_TAB')]} />{' '}
 								{t('TYPING.SHORTCUT_THEN')}{' '}
 								<Keys keys={[t('TYPING.KEY_ENTER')]} />
 							</dt>
-							<dd className="mt-1 sm:mt-0">
+							<dd className="mt-1 @2xs:mt-0">
 								{t('TYPING.SHORTCUT_RESTART_BUTTON')}
 							</dd>
 						</div>
-						<div className="sm:contents">
+						<div className="@2xs:contents">
 							<dt>
 								<Keys keys={[backspace]} />
 							</dt>
-							<dd className="mt-1 sm:mt-0">
+							<dd className="mt-1 @2xs:mt-0">
 								{t('TYPING.SHORTCUT_DELETE_CHARACTER')}
 							</dd>
 						</div>
-						<div className="sm:contents">
+						<div className="@2xs:contents">
 							<dt>
 								<Keys keys={[t('TYPING.KEY_ALT'), backspace]} />
-								{/* a Mac's Alt key is called Option */}
-								<span className="mt-2 block text-muted-foreground">
+							</dt>
+							<dd className="mt-1 @2xs:mt-0">
+								<span className="block">
+									{t('TYPING.SHORTCUT_DELETE_WORD')}
+								</span>
+								{/* a Mac's Alt key is called Option: with the
+								    description, where a line can wrap, so the keys'
+								    column stays as narrow as its widest keys */}
+								<span className="mt-1 block text-muted-foreground">
 									<Keys keys={[t('TYPING.KEY_OPTION'), backspace]} />{' '}
 									{t('TYPING.SHORTCUT_ON_MAC')}
 								</span>
-							</dt>
-							<dd className="mt-1 sm:mt-0">
-								{t('TYPING.SHORTCUT_DELETE_WORD')}
 							</dd>
 						</div>
 					</dl>
