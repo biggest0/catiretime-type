@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuSettings } from 'react-icons/lu';
 
+import { SegmentedChoice } from '@/components/common/form/SegmentedChoice';
 import { Button } from '@/components/ui/Button';
 import {
 	Dialog,
@@ -10,6 +11,7 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from '@/components/ui/Dialog';
+import { useAppSettings } from '@/hooks/useAppSettings';
 
 interface KeysProps {
 	/** The keys pressed together, by their names on the keyboard. */
@@ -38,8 +40,11 @@ function Keys({ keys }: KeysProps) {
  * The typing settings (plan 10a): a gear above the text, on the right
  * (owner, 10a: the settings do another job than Restart, which stays alone
  * under the text; the text's filters and search join this row on its left
- * in Phase 11), opening a dialog. Its first part is the keyboard shortcuts;
- * the settings themselves join it from 10b.
+ * in Phase 11), opening a dialog: the accuracy settings first (10b), each a
+ * `SegmentedChoice` saved at once (owner, 10b: 2a, no Save button, as the
+ * theme), then the keyboard shortcuts (10a). A change starts a new run: the
+ * home page passes the saved settings to the run, which restarts on new
+ * ones (9.3f); asking first, mid-run, comes in 10c.
  *
  * The gear has no visible word: its name is for screen readers, and the
  * same words are its tooltip, as for the theme button. While the dialog is
@@ -52,6 +57,9 @@ function Keys({ keys }: KeysProps) {
  */
 export default function TypingSettingsDialog() {
 	const { t } = useTranslation();
+	const { appSetting, updateTyping } = useAppSettings();
+	const { typing } = appSetting;
+	const accuracyId = useId();
 	const shortcutsId = useId();
 	const name = t('TYPING.SETTINGS');
 	const backspace = t('TYPING.KEY_BACKSPACE');
@@ -75,7 +83,72 @@ export default function TypingSettingsDialog() {
 				<DialogHeader>
 					<DialogTitle>{name}</DialogTitle>
 				</DialogHeader>
-				<section aria-labelledby={shortcutsId} className="px-6 pb-6">
+				<section aria-labelledby={accuracyId} className="px-6 pb-6">
+					<h3
+						id={accuracyId}
+						className="label-size label-case label-tracking font-semibold text-foreground"
+					>
+						{t('TYPING.SETTING_ACCURACY')}
+					</h3>
+					<div className="mt-4 space-y-5">
+						<SegmentedChoice
+							label={t('TYPING.SETTING_ERROR_MODE')}
+							value={typing.errorMode}
+							onChange={(errorMode) => updateTyping({ errorMode })}
+							options={[
+								{
+									value: 'lenient',
+									label: t('TYPING.ERROR_LENIENT'),
+									description: t('TYPING.ERROR_LENIENT_HINT'),
+								},
+								{
+									value: 'strict',
+									label: t('TYPING.ERROR_STRICT'),
+									description: t('TYPING.ERROR_STRICT_HINT'),
+								},
+							]}
+						/>
+						<SegmentedChoice
+							label={t('TYPING.SETTING_TYPOGRAPHY')}
+							value={typing.typography}
+							onChange={(typography) => updateTyping({ typography })}
+							options={[
+								{
+									value: 'relaxed',
+									label: t('TYPING.TYPOGRAPHY_RELAXED'),
+									description: t('TYPING.TYPOGRAPHY_RELAXED_HINT'),
+								},
+								{
+									value: 'exact',
+									label: t('TYPING.TYPOGRAPHY_EXACT'),
+									description: t('TYPING.TYPOGRAPHY_EXACT_HINT'),
+								},
+							]}
+						/>
+						<SegmentedChoice
+							label={t('TYPING.SETTING_LINE_BREAKS')}
+							value={typing.lineBreaks}
+							onChange={(lineBreaks) => updateTyping({ lineBreaks })}
+							options={[
+								{
+									value: 'enter',
+									label: t('TYPING.BREAKS_ENTER'),
+									description: t('TYPING.BREAKS_ENTER_HINT'),
+								},
+								{
+									value: 'space',
+									label: t('TYPING.BREAKS_SPACE'),
+									description: t('TYPING.BREAKS_SPACE_HINT'),
+								},
+							]}
+						/>
+					</div>
+				</section>
+				{/* a line between the settings and the shortcuts */}
+				<section
+					aria-labelledby={shortcutsId}
+					className="border-t border-border-subtle p-6"
+				>
 					<h3
 						id={shortcutsId}
 						className="label-size label-case label-tracking font-semibold text-foreground"

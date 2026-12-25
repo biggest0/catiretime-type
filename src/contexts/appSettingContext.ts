@@ -3,6 +3,7 @@ import { createContext } from 'react';
 import type {
 	AppSetting,
 	ThemeMode,
+	TypingSetting,
 	VisualStyle,
 } from '@/types/localStorageTypes';
 
@@ -18,6 +19,12 @@ export interface AppSettingContextValue {
 	toggleDarkMode: () => void;
 	/** Picks a visual style, Classic or Modern; the theme stays as it is. */
 	setVisualStyle: (style: VisualStyle) => void;
+	/**
+	 * Changes some typing settings (plan 10b), keeping the others: the
+	 * settings dialog's writer. Saved and followed by other tabs like the
+	 * theme.
+	 */
+	updateTyping: (change: Partial<TypingSetting>) => void;
 }
 
 /**

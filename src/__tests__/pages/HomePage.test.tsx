@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
@@ -138,6 +139,26 @@ describe('HomePage', () => {
 		});
 		expect(first()).toHaveClass('text-typing-pending');
 
+		insert(field, 'x');
+		insert(field, SAMPLE_TEXT.en[0].text[0]);
+		expect(first()).toHaveClass('text-typing-corrected');
+	});
+
+	it('starts a new run with a setting chosen in its settings (plan 10b)', async () => {
+		const user = userEvent.setup();
+		const { field, container } = renderHome();
+		const first = () => container.querySelector('[data-index="0"]');
+		insert(field, 'x');
+		expect(first()).toHaveClass('text-typing-incorrect');
+
+		await user.click(screen.getByRole('button', { name: en.TYPING.SETTINGS }));
+		await user.click(
+			await screen.findByRole('radio', { name: en.TYPING.ERROR_STRICT })
+		);
+		await user.keyboard('{Escape}');
+
+		// a new run, and a strict one: a wrong key holds the caret
+		expect(first()).toHaveClass('text-typing-pending');
 		insert(field, 'x');
 		insert(field, SAMPLE_TEXT.en[0].text[0]);
 		expect(first()).toHaveClass('text-typing-corrected');

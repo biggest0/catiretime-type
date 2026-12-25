@@ -16,7 +16,12 @@ import { cn } from '@/lib/utils';
  * Below `md` it's a panel that slides up from the bottom (full width); from
  * `md` it's a card in the middle (owner, 10a: 2a). It sits in base-ui's
  * Viewport, a scrolling layer, rather than being placed with transforms, so
- * a dialog taller than the screen scrolls instead of running off it.
+ * a dialog taller than the screen scrolls instead of running off it. It's
+ * pushed down (or to the middle) by auto margins, not by aligning the
+ * layer's items to its end: an item aligned to the end that's taller than
+ * the layer runs off its top, where scrolling can't reach (Çatire's did:
+ * the title and ✕ above a phone's screen, measured, plan 10b; K91). An
+ * auto margin is 0 when there's no room, so a tall panel starts at the top.
  */
 
 /**
@@ -113,7 +118,7 @@ function DialogContent({
 			<DialogPrimitive.Viewport
 				data-slot="dialog-viewport"
 				className={cn(
-					'fixed inset-0 z-50 flex items-end justify-center overflow-y-auto overscroll-contain md:items-center md:p-6',
+					'fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain md:p-6',
 					viewportClassName
 				)}
 			>
@@ -121,12 +126,13 @@ function DialogContent({
 					data-slot="dialog-content"
 					className={cn(
 						// a panel along the bottom on phones (full width, top corners
-						// rounded, sliding up); a card in the middle from md (capped
-						// width, every corner rounded, fading and growing in). The
-						// data attributes that start and end the motion are base-ui's
-						'relative flex w-full flex-col rounded-t-xl border-t border-border-subtle bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition-all duration-200 ease-out',
+						// rounded, sliding up: mt-auto); a card in the middle from md
+						// (capped width, every corner rounded, fading and growing in:
+						// m-auto). The data attributes that start and end the motion
+						// are base-ui's
+						'relative mt-auto flex w-full flex-col rounded-t-xl border-t border-border-subtle bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition-all duration-200 ease-out',
 						'data-ending-style:translate-y-6 data-ending-style:opacity-0 data-starting-style:translate-y-6 data-starting-style:opacity-0',
-						'md:max-w-lg md:rounded-xl md:border',
+						'md:m-auto md:max-w-lg md:rounded-xl md:border',
 						'md:data-ending-style:translate-y-0 md:data-ending-style:scale-95 md:data-starting-style:translate-y-0 md:data-starting-style:scale-95',
 						// reduced motion: no slide, growth or fade, it just appears
 						'motion-reduce:transition-none motion-reduce:data-ending-style:translate-y-0 motion-reduce:data-ending-style:opacity-100 motion-reduce:data-starting-style:translate-y-0 motion-reduce:data-starting-style:opacity-100',

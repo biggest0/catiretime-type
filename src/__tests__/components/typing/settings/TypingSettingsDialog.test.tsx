@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
+import { APP_SETTING } from '@/constants/keys';
 import TypingSettingsDialog from '@/components/typing/settings/TypingSettingsDialog';
 import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
@@ -87,6 +88,54 @@ describe('TypingSettingsDialog', () => {
 
 		expect(keysShown()).toContain(fr.TYPING.KEY_ESC);
 		expect(keysShown()).toContain(fr.TYPING.KEY_BACKSPACE);
+	});
+
+	it('shows the accuracy settings with the saved choices (plan 10b)', async () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { errorMode: 'strict' } })
+		);
+		await userEvent.click(renderSettings());
+
+		const dialog = screen.getByRole('dialog');
+		expect(
+			within(dialog).getByRole('heading', {
+				name: en.TYPING.SETTING_ACCURACY,
+				level: 3,
+			})
+		).toBeInTheDocument();
+		// each setting a group of its own, the saved choice checked, the
+		// others their defaults
+		const checked = (group: string) =>
+			within(within(dialog).getByRole('radiogroup', { name: group })).getByRole(
+				'radio',
+				{ checked: true }
+			);
+		expect(checked(en.TYPING.SETTING_ERROR_MODE)).toHaveAccessibleName(
+			en.TYPING.ERROR_STRICT
+		);
+		expect(checked(en.TYPING.SETTING_TYPOGRAPHY)).toHaveAccessibleName(
+			en.TYPING.TYPOGRAPHY_RELAXED
+		);
+		expect(checked(en.TYPING.SETTING_LINE_BREAKS)).toHaveAccessibleName(
+			en.TYPING.BREAKS_ENTER
+		);
+	});
+
+	it('saves a choice at once, keeping the others (owner, 10b: 2a)', async () => {
+		await userEvent.click(renderSettings());
+
+		await userEvent.click(
+			screen.getByRole('radio', { name: en.TYPING.BREAKS_SPACE })
+		);
+
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toEqual({
+			errorMode: 'lenient',
+			typography: 'relaxed',
+			lineBreaks: 'space',
+		});
+		// still open: a choice doesn't close it
+		expect(screen.getByRole('dialog')).toBeInTheDocument();
 	});
 
 	it('closes on Escape, focus back on the gear', async () => {

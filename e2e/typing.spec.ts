@@ -135,3 +135,107 @@ test('the settings: opened from the gear, closed with Esc, the run kept', async 
 	await page.keyboard.type(firstLine[1]);
 	await expect(chars.nth(1)).toHaveClass(/text-typing-correct/);
 });
+
+test('a setting chosen with the keyboard: a new run with it, kept after a reload', async ({
+	page,
+}) => {
+	await page.goto('/');
+	const chars = page.locator('main [data-index]');
+	await expect(chars.first()).toBeVisible();
+	const [firstLine] = await textToType(page);
+
+	// the dialog opens on the first choice's chosen option (a radio group's
+	// one Tab stop); the arrow keys move and choose (plan 10b)
+	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+	const lenient = page.getByRole('radio', { name: en.TYPING.ERROR_LENIENT });
+	await expect(lenient).toBeFocused();
+	await page.keyboard.press('ArrowRight');
+	const strict = page.getByRole('radio', { name: en.TYPING.ERROR_STRICT });
+	await expect(strict).toBeFocused();
+	await expect(strict).toBeChecked();
+	await page.keyboard.press('Escape');
+
+	// strict: a wrong key holds the caret, the right one corrects it
+	await page.keyboard.type('#');
+	await expect(chars.nth(0)).toHaveClass(/text-typing-incorrect/);
+	await page.keyboard.type(firstLine[0]);
+	await expect(chars.nth(0)).toHaveClass(/text-typing-corrected/);
+
+	await page.reload();
+	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+	await expect(
+		page.getByRole('radio', { name: en.TYPING.ERROR_STRICT })
+	).toBeChecked();
+});
+
+test('a setting chosen in one tab reaches the run in another', async ({
+	page,
+}) => {
+	const other = await page.context().newPage();
+	await stubAnonymousVisitor(other);
+	await other.goto('/');
+	await expect(other.locator('main [data-index]').first()).toBeVisible();
+	// line ends typed with Enter show the return mark
+	await expect(other.locator('main')).toContainText(BREAK_MARK);
+
+	await page.goto('/');
+	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+	await page.getByRole('radio', { name: en.TYPING.BREAKS_SPACE }).click();
+
+	await expect(other.locator('main')).not.toContainText(BREAK_MARK);
+});
+
+test('the settings on a short phone: the top of a tall panel scrolls into view', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 375, height: 667 });
+	await page.goto('/');
+	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+	const dialog = page.getByRole('dialog', { name: en.TYPING.SETTINGS });
+	await expect(dialog).toBeVisible();
+
+	// the panel is taller than the screen: scrolled to its top, its title
+	// and close button show (they were above the screen, out of reach)
+	const top = await page.evaluate(async () => {
+		const layer = document.querySelector('[data-slot="dialog-viewport"]')!;
+		layer.scrollTo(0, 0);
+		await new Promise((done) => requestAnimationFrame(done));
+		const title = document.querySelector('[role="dialog"] h2')!;
+		const close = document.querySelector('[data-slot="dialog-close"]')!;
+		return {
+			panelTaller: layer.scrollHeight > layer.clientHeight,
+			title: title.getBoundingClientRect().top,
+			close: close.getBoundingClientRect().top,
+		};
+	});
+	expect(top.panelTaller).toBe(true);
+	expect(top.title).toBeGreaterThanOrEqual(0);
+	expect(top.close).toBeGreaterThanOrEqual(0);
+});
+
+test('the settings in forced colours: the chosen option readable on the highlight', async ({
+	page,
+	browserName,
+}) => {
+	await page.emulateMedia({ forcedColors: 'active' });
+	await page.goto('/');
+	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+	const chosen = page.getByRole('radio', { name: en.TYPING.ERROR_LENIENT });
+	await expect(chosen).toBeChecked();
+
+	// the system's highlight pair, and none of the browser's own changes:
+	// it puts a plate of the page's colour behind text, which hid the
+	// highlight's text (seen in Chromium, plan 10b)
+	await expect(chosen).toHaveCSS(
+		'background-color',
+		await computedColour(page, 'Highlight')
+	);
+	await expect(chosen).toHaveCSS(
+		'color',
+		await computedColour(page, 'HighlightText')
+	);
+	// Safari has no forced colours, nor the property
+	if (browserName !== 'webkit') {
+		await expect(chosen).toHaveCSS('forced-color-adjust', 'none');
+	}
+});
