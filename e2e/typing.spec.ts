@@ -35,20 +35,22 @@ async function textToType(page: Page): Promise<string[]> {
 }
 
 /**
- * The visitor's text colour in forced colours, as the browser computes it.
+ * A colour as the browser computes it, read off a probe: a token
+ * (`var(--chart-main)`) or a system colour (`CanvasText`).
  *
- * @param page - The page, in forced colours.
+ * @param page - The page.
+ * @param value - Any CSS colour.
  * @returns The colour (`rgb(…)`).
  */
-async function canvasText(page: Page): Promise<string> {
-	return page.evaluate(() => {
+async function computedColour(page: Page, value: string): Promise<string> {
+	return page.evaluate((colour) => {
 		const probe = document.createElement('span');
-		probe.style.color = 'CanvasText';
+		probe.style.color = colour;
 		document.body.append(probe);
-		const colour = getComputedStyle(probe).color;
+		const computed = getComputedStyle(probe).color;
 		probe.remove();
-		return colour;
-	});
+		return computed;
+	}, value);
 }
 
 test('a whole run: the sample typed to its end, its results, then Restart', async ({
@@ -79,8 +81,18 @@ test('a whole run: the sample typed to its end, its results, then Restart', asyn
 	await expect(results.getByRole('img')).toHaveCount(1);
 	const chartLines = chart.locator('polyline');
 	await expect(chartLines).toHaveCount(2);
+	// the speed line and the bar in their own colours (9.4a: the green and
+	// the deep amber), not the link amber they once shared
+	await expect(chartLines.first()).toHaveCSS(
+		'stroke',
+		await computedColour(page, 'var(--chart-main)')
+	);
+	await expect(page.locator('[data-progress] > div')).toHaveCSS(
+		'background-color',
+		await computedColour(page, 'var(--typing-progress)')
+	);
 	await page.emulateMedia({ forcedColors: 'active' });
-	const textColour = await canvasText(page);
+	const textColour = await computedColour(page, 'CanvasText');
 	for (const line of await chartLines.all()) {
 		await expect(line).toHaveCSS('stroke', textColour);
 	}

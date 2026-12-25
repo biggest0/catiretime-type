@@ -14,7 +14,7 @@ import {
  * dashed so the two differ by more than colour (WCAG 1.4.1), which also
  * keeps them apart in forced colours, where both take the visitor's text
  * colour: measured (9.3l), forced colours leave an SVG's strokes as
- * written, so an amber or grey line could vanish into their background.
+ * written, so a green or grey line could vanish into their background.
  */
 const LOOK_CLASSES: Record<LineLook, string> = {
 	main: 'stroke-chart-main stroke-2 forced-colors:stroke-[CanvasText]',
