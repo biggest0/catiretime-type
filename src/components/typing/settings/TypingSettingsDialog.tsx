@@ -43,8 +43,9 @@ function Keys({ keys }: KeysProps) {
  * in Phase 11), opening a dialog: the accuracy settings first (10b), each a
  * `SegmentedChoice` saved at once (owner, 10b: 2a, no Save button, as the
  * theme), the display settings (10d: the caret's look and motion; 10e:
- * the live speed and accuracy, on or off; applied at once, never a new
- * run), then the keyboard shortcuts (10a). A change starts a new run: the
+ * the live speed and accuracy, on or off; 10f: the lines and the text's
+ * size; applied at once, never a new run), then the keyboard shortcuts
+ * (10a). A change starts a new run: the
  * home page passes the saved settings to the run, which restarts on new
  * ones (9.3f); asking first, mid-run, comes in 10c.
  *
@@ -245,6 +246,48 @@ export default function TypingSettingsDialog() {
 									value: 'off',
 									label: t('TYPING.SETTING_OFF'),
 									description: t('TYPING.LIVE_ACCURACY_OFF_HINT'),
+								},
+							]}
+						/>
+						{/* 10f: the window's lines and the text's size */}
+						<SegmentedChoice
+							label={t('TYPING.SETTING_LINES')}
+							value={String(typing.visibleLines)}
+							onChange={(lines) =>
+								updateTyping({ visibleLines: lines === '5' ? 5 : 3 })
+							}
+							options={[
+								{
+									value: '3',
+									label: t('TYPING.LINES_3'),
+									description: t('TYPING.LINES_3_HINT'),
+								},
+								{
+									value: '5',
+									label: t('TYPING.LINES_5'),
+									description: t('TYPING.LINES_5_HINT'),
+								},
+							]}
+						/>
+						<SegmentedChoice
+							label={t('TYPING.SETTING_FONT_SIZE')}
+							value={typing.fontSize}
+							onChange={(fontSize) => updateTyping({ fontSize })}
+							options={[
+								{
+									value: 'md',
+									label: t('TYPING.SIZE_MD'),
+									description: t('TYPING.SIZE_MD_HINT'),
+								},
+								{
+									value: 'lg',
+									label: t('TYPING.SIZE_LG'),
+									description: t('TYPING.SIZE_LG_HINT'),
+								},
+								{
+									value: 'xl',
+									label: t('TYPING.SIZE_XL'),
+									description: t('TYPING.SIZE_XL_HINT'),
 								},
 							]}
 						/>

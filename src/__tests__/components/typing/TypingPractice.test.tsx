@@ -35,6 +35,8 @@ const DISPLAY: TypingDisplay = {
 	smoothCaret: true,
 	showLiveWpm: true,
 	showLiveAccuracy: false,
+	visibleLines: 3,
+	fontSize: 'md',
 };
 
 /**

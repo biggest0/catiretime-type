@@ -208,6 +208,26 @@ describe('HomePage', () => {
 		expect(screen.queryByText(en.TYPING.LIVE_SPEED)).toBeNull();
 	});
 
+	it('draws the text with the saved lines and size, the run kept on a change (plan 10f)', () => {
+		const { field, container } = renderHome();
+		insert(field, 'x');
+		const surface = () =>
+			container.querySelector('[aria-hidden="true"].overflow-hidden');
+
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { visibleLines: 5, fontSize: 'xl' } })
+		);
+		act(() => {
+			window.dispatchEvent(new StorageEvent('storage', { key: APP_SETTING }));
+		});
+
+		expect(surface()).toHaveClass('h-[5lh]', 'text-3xl');
+		expect(container.querySelector('[data-index="0"]')).toHaveClass(
+			'text-typing-incorrect'
+		);
+	});
+
 	it('names the page for screen readers only: the text is the page', () => {
 		renderHome();
 

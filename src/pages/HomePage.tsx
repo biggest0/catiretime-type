@@ -13,7 +13,8 @@ import { useLanguage } from '@/hooks/useLanguage';
  * new run, unless the run is finished: 10c) and drawn with the display
  * ones (10d: a change never starts a new run). The text is the page
  * (owner, 9.3d): its title is for screen readers only, and the text
- * sits in a 48rem column (about 70 to 80 characters a line, WCAG 1.4.8),
+ * sits in a 48rem column (about 80 to 90 characters a line at the usual
+ * 20 px, 55 to 78 at the bigger sizes: plan 10f; WCAG 1.4.8 suggests 80),
  * centred in the screen from tablet width. On a phone it stays near the
  * top, where the keyboard leaves room.
  *
@@ -32,6 +33,8 @@ export default function HomePage() {
 		smoothCaret,
 		showLiveWpm,
 		showLiveAccuracy,
+		visibleLines,
+		fontSize,
 	} = useAppSettings().appSetting.typing;
 
 	return (
@@ -45,7 +48,14 @@ export default function HomePage() {
 				<TypingPractice
 					segments={SAMPLE_TEXT[language]}
 					options={{ errorMode, typography, lineBreaks }}
-					display={{ caretStyle, smoothCaret, showLiveWpm, showLiveAccuracy }}
+					display={{
+						caretStyle,
+						smoothCaret,
+						showLiveWpm,
+						showLiveAccuracy,
+						visibleLines,
+						fontSize,
+					}}
 				/>
 			</div>
 		</section>

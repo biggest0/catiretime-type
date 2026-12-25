@@ -75,6 +75,8 @@ const DISPLAY: TypingDisplay = {
 	smoothCaret: true,
 	showLiveWpm: true,
 	showLiveAccuracy: false,
+	visibleLines: 3,
+	fontSize: 'md',
 };
 
 /**
@@ -225,10 +227,48 @@ describe('TypingSurface', () => {
 		expect(chars[2].nextElementSibling?.tagName).toBe('BR');
 	});
 
-	it('shows three lines at a time', () => {
+	it('shows three lines at a time, at the medium size, by default', () => {
 		const { surface } = renderSurface(runOf(ONE_LINE));
 
-		expect(surface).toHaveClass('h-[3lh]', 'overflow-hidden');
+		expect(surface).toHaveClass('h-[3lh]', 'overflow-hidden', 'text-xl');
+	});
+
+	it.each([
+		[5, 'h-[5lh]'],
+		[3, 'h-[3lh]'],
+	] as const)(
+		'shows %s lines when asked (plan 10f)',
+		(visibleLines, height) => {
+			const { surface } = renderSurface(runOf(ONE_LINE), {
+				...DISPLAY,
+				visibleLines,
+			});
+
+			expect(surface).toHaveClass(height);
+		}
+	);
+
+	it.each([
+		['md', 'text-xl'],
+		['lg', 'text-2xl'],
+		['xl', 'text-3xl'],
+	] as const)('draws the text at the %s size (plan 10f)', (fontSize, size) => {
+		const { surface } = renderSurface(runOf(ONE_LINE), {
+			...DISPLAY,
+			fontSize,
+		});
+
+		// the size and the line height on the window, so `lh` is the text's
+		expect(surface).toHaveClass(size, 'leading-relaxed');
+	});
+
+	it('keeps the caret on the second line with five lines too (owner, 10f: 1a)', () => {
+		const { text } = renderSurface(runTypedTo(16), {
+			...DISPLAY,
+			visibleLines: 5,
+		});
+
+		expect(text.style.transform).toBe('translateY(-2lh)');
 	});
 
 	it.each([

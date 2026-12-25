@@ -400,15 +400,23 @@ test(`the typing settings fit at ${NARROWEST} px in French Classic`, async ({
 		const keysBroken = [...panel.querySelectorAll('kbd')]
 			.filter((key) => key.getClientRects().length > 1)
 			.map((key) => key.textContent);
+		// each setting's options inside the panel's padding (plan 10f: the
+		// longest row, "Moyenne · Grande · Très grande")
+		const inner = panel.getBoundingClientRect().right - 24;
+		const optionsPast = [...panel.querySelectorAll('[role="radio"]')]
+			.filter((option) => option.getBoundingClientRect().right > inner + 0.5)
+			.map((option) => option.textContent);
 		return {
 			titleRight: Math.round(text.getBoundingClientRect().right),
 			closeLeft: Math.round(close.getBoundingClientRect().left),
 			keysBroken,
+			optionsPast,
 		};
 	});
 
 	expect(layout.titleRight).toBeLessThanOrEqual(layout.closeLeft);
 	expect(layout.keysBroken).toEqual([]);
+	expect(layout.optionsPast).toEqual([]);
 	expect(
 		await page.evaluate(() => document.documentElement.scrollWidth)
 	).toBeLessThanOrEqual(NARROWEST);

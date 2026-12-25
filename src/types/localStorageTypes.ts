@@ -20,11 +20,19 @@ export type VisualStyle = 'classic' | 'modern';
  */
 export type CaretStyle = 'line' | 'block' | 'underline';
 
+/** How many lines of the text show at a time (plan 10f). */
+export type VisibleLines = 3 | 5;
+
+/**
+ * The typing text's size (plan 10f)
+ */
+export type FontSize = 'md' | 'lg' | 'xl';
+
 /**
  * The typing settings (plan §3.5): the three a run reads (9.3f) and the
  * display ones, each joining with the component that reads it (Phase 10:
- * the caret's in 10d, the live figures' in 10e); the drill ones in Phase
- * 12 (D22).
+ * the caret's in 10d, the live figures' in 10e, the lines and size in
+ * 10f); the drill ones in Phase 12 (D22).
  */
 export interface TypingSetting {
 	/** Whether a wrong key holds the caret (`strict`) or moves on. */
@@ -44,6 +52,10 @@ export interface TypingSetting {
 	showLiveWpm: boolean;
 	/** Whether the accuracy shows while typing (display, plan 10e). */
 	showLiveAccuracy: boolean;
+	/** How many lines show at a time (display, plan 10f). */
+	visibleLines: VisibleLines;
+	/** The text's size (display, plan 10f). */
+	fontSize: FontSize;
 }
 
 /**
@@ -52,7 +64,12 @@ export interface TypingSetting {
  */
 export type TypingDisplay = Pick<
 	TypingSetting,
-	'caretStyle' | 'smoothCaret' | 'showLiveWpm' | 'showLiveAccuracy'
+	| 'caretStyle'
+	| 'smoothCaret'
+	| 'showLiveWpm'
+	| 'showLiveAccuracy'
+	| 'visibleLines'
+	| 'fontSize'
 >;
 
 /**

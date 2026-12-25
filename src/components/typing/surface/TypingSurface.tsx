@@ -7,11 +7,31 @@ import {
 } from '@/components/typing/surface/surfaceText';
 import TypingWord from '@/components/typing/surface/TypingWord';
 import { useCaretPosition } from '@/hooks/useCaretPosition';
-import type { TypingDisplay } from '@/types/localStorageTypes';
+import { cn } from '@/lib/utils';
+import type {
+	FontSize,
+	TypingDisplay,
+	VisibleLines,
+} from '@/types/localStorageTypes';
 import type { RunState } from '@/types/typingTypes';
 
 /** The mark drawn where Enter is typed. */
 const BREAK_MARK = '\u21b5';
+
+/** The window's height for each line count (plan 10f), in the text's lines. */
+const WINDOW_HEIGHT: Record<VisibleLines, string> = {
+	3: 'h-[3lh]',
+	5: 'h-[5lh]',
+};
+
+/**
+ * Each text size (plan 10f): 20 px, 24 and 30 px.
+ */
+const TEXT_SIZE: Record<FontSize, string> = {
+	md: 'text-xl',
+	lg: 'text-2xl',
+	xl: 'text-3xl',
+};
 
 interface TypingSurfaceProps {
 	/** The run to draw: its text, its characters' states, its settings. */
@@ -29,8 +49,9 @@ interface TypingSurfaceProps {
  * lines). `white-space: pre-wrap` keeps the spaces as they are (a no-break
  * space holds French `mot :` together).
  *
- * Three lines show at a time (`3lh`): the text moves up by whole lines so
- * the caret stays on the second, sliding (owner, 9.3b), also when the caret
+ * Three lines show at a time (`3lh`), or five (plan 10f), at the chosen
+ * size: the text moves up by whole lines so the caret stays on the second
+ * (with five too: owner, 10f: 1a, more of the text ahead), sliding (owner, 9.3b), also when the caret
  * jumps (owner, 10d: 2a): the slide keeps a reader's place.
  * The caret is drawn in the `display` settings' look (10d).
  *
@@ -51,7 +72,15 @@ export default function TypingSurface({ run, display }: TypingSurfaceProps) {
 	return (
 		<div
 			aria-hidden="true"
-			className="h-[3lh] overflow-hidden font-typing text-2xl leading-relaxed"
+			className={cn(
+				'overflow-hidden font-typing',
+				WINDOW_HEIGHT[display.visibleLines],
+				TEXT_SIZE[display.fontSize],
+				// the size and the line height here, so `lh` is the text's line;
+				// the line height after the size: a size class sets its own
+				// line height, and cn() drops a `leading-*` put before it
+				'leading-relaxed'
+			)}
 		>
 			<div
 				ref={textRef}

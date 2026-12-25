@@ -15,6 +15,9 @@ const TYPING_DEFAULTS = {
 	smoothCaret: true,
 	showLiveWpm: true,
 	showLiveAccuracy: false,
+	visibleLines: 3,
+	// owner, after 10f: Medium the default
+	fontSize: 'md',
 };
 
 /** What a first-time visitor gets. */
@@ -182,6 +185,9 @@ describe('getAppSetting: the typing settings (plan 9.3f)', () => {
 		['smoothCaret', false],
 		['showLiveWpm', false],
 		['showLiveAccuracy', true],
+		['visibleLines', 5],
+		['fontSize', 'lg'],
+		['fontSize', 'xl'],
 	])('keeps a saved %s (%s), the others at their defaults', (field, value) => {
 		saveTyping({ [field]: value });
 
@@ -201,6 +207,10 @@ describe('getAppSetting: the typing settings (plan 9.3f)', () => {
 		['smoothCaret', 0],
 		['showLiveWpm', 'no'],
 		['showLiveAccuracy', 1],
+		// only the two counts offered, and as numbers
+		['visibleLines', 4],
+		['visibleLines', '5'],
+		['fontSize', 'huge'],
 	])(
 		'gives an invalid %s (%s) its default, keeping the others',
 		(field, value) => {
@@ -263,6 +273,8 @@ describe('setAppSetting', () => {
 				smoothCaret: false,
 				showLiveWpm: false,
 				showLiveAccuracy: true,
+				visibleLines: 5,
+				fontSize: 'xl',
 			},
 		});
 
@@ -277,6 +289,8 @@ describe('setAppSetting', () => {
 				smoothCaret: false,
 				showLiveWpm: false,
 				showLiveAccuracy: true,
+				visibleLines: 5,
+				fontSize: 'xl',
 			},
 		};
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toEqual(saved);
@@ -300,6 +314,8 @@ describe('setAppSetting', () => {
 					smoothCaret: true,
 					showLiveWpm: true,
 					showLiveAccuracy: false,
+					visibleLines: 3,
+					fontSize: 'lg',
 				},
 			})
 		).not.toThrow();

@@ -138,6 +138,8 @@ describe('TypingSettingsDialog', () => {
 			smoothCaret: true,
 			showLiveWpm: true,
 			showLiveAccuracy: false,
+			visibleLines: 3,
+			fontSize: 'md',
 		});
 		// still open: a choice doesn't close it
 		expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -223,6 +225,34 @@ describe('TypingSettingsDialog', () => {
 
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
 			{ showLiveWpm: false, showLiveAccuracy: true }
+		);
+	});
+
+	it('shows the lines and text size, 3 and medium by default, and saves a choice (plan 10f)', async () => {
+		await userEvent.click(renderSettings());
+		const group = (name: string) =>
+			within(screen.getByRole('radiogroup', { name }));
+
+		expect(
+			group(en.TYPING.SETTING_LINES).getByRole('radio', { checked: true })
+		).toHaveAccessibleName(en.TYPING.LINES_3);
+		expect(
+			group(en.TYPING.SETTING_FONT_SIZE).getByRole('radio', { checked: true })
+		).toHaveAccessibleName(en.TYPING.SIZE_MD);
+
+		await userEvent.click(
+			group(en.TYPING.SETTING_LINES).getByRole('radio', {
+				name: en.TYPING.LINES_5,
+			})
+		);
+		await userEvent.click(
+			group(en.TYPING.SETTING_FONT_SIZE).getByRole('radio', {
+				name: en.TYPING.SIZE_XL,
+			})
+		);
+
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
+			{ visibleLines: 5, fontSize: 'xl' }
 		);
 	});
 

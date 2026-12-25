@@ -201,6 +201,8 @@ describe('AppSettingProvider', () => {
 			smoothCaret: true,
 			showLiveWpm: true,
 			showLiveAccuracy: false,
+			visibleLines: 3,
+			fontSize: 'md',
 		});
 	});
 
@@ -222,6 +224,8 @@ describe('AppSettingProvider', () => {
 			smoothCaret: true,
 			showLiveWpm: true,
 			showLiveAccuracy: false,
+			visibleLines: 3,
+			fontSize: 'md',
 		};
 		expect(result.current.appSetting.typing).toEqual(expected);
 		const saved = JSON.parse(localStorage.getItem(APP_SETTING)!);

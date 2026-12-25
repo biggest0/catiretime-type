@@ -339,3 +339,46 @@ test('the live figures from the settings: accuracy shown, speed hidden, the run 
 	);
 	await expect(row).not.toContainText('wpm');
 });
+
+test('the lines and text size from the settings: a taller window, bigger text, the run kept', async ({
+	page,
+}) => {
+	await page.goto('/');
+	const chars = page.locator('main [data-index]');
+	await expect(chars.first()).toBeVisible();
+	const [firstLine] = await textToType(page);
+	await page.keyboard.type(firstLine[0]);
+
+	// display settings (plan 10f): applied at once, never a new run
+	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+	await page
+		.getByRole('radiogroup', { name: en.TYPING.SETTING_LINES })
+		.getByRole('radio', { name: en.TYPING.LINES_5 })
+		.click();
+	await page
+		.getByRole('radiogroup', { name: en.TYPING.SETTING_FONT_SIZE })
+		.getByRole('radio', { name: en.TYPING.SIZE_XL })
+		.click();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toBeHidden();
+	await expect(chars.nth(0)).toHaveClass(/text-typing-correct/);
+
+	// 30 px text, and a window five of its lines tall
+	await expect(chars.nth(0)).toHaveCSS('font-size', '30px');
+	const window = chars
+		.nth(0)
+		.locator('xpath=ancestor::*[contains(@class, "overflow-hidden")][1]');
+	const [height, lineHeight] = await window.evaluate((box) => [
+		box.getBoundingClientRect().height,
+		parseFloat(getComputedStyle(box).lineHeight),
+	]);
+	expect(Math.abs(height - 5 * lineHeight)).toBeLessThanOrEqual(1);
+
+	// the caret still on the next character, in the new size
+	const [caret, next] = await Promise.all([
+		page.locator('main [data-caret]').boundingBox(),
+		chars.nth(1).boundingBox(),
+	]);
+	expect(Math.abs(caret!.x - next!.x)).toBeLessThanOrEqual(1);
+	expect(Math.abs(caret!.height - next!.height)).toBeLessThanOrEqual(1);
+});

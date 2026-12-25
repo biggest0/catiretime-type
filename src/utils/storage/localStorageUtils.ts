@@ -2,8 +2,10 @@ import { APP_SETTING } from '@/constants/keys';
 import type {
 	AppSetting,
 	CaretStyle,
+	FontSize,
 	ThemeMode,
 	TypingSetting,
+	VisibleLines,
 	VisualStyle,
 } from '@/types/localStorageTypes';
 import type { ErrorMode, LineBreaks, Typography } from '@/types/typingTypes';
@@ -17,6 +19,8 @@ const DEFAULT_TYPING: TypingSetting = {
 	smoothCaret: true,
 	showLiveWpm: true,
 	showLiveAccuracy: false,
+	visibleLines: 3,
+	fontSize: 'md',
 };
 
 /**
@@ -100,6 +104,27 @@ function isCaretStyle(value: unknown): value is CaretStyle {
 }
 
 /**
+ * Checks that a stored value is one of the line counts (plan 10f): the
+ * numbers 3 or 5 only.
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `3` or `5`.
+ */
+function isVisibleLines(value: unknown): value is VisibleLines {
+	return value === 3 || value === 5;
+}
+
+/**
+ * Checks that a stored value is one of the text sizes (plan 10f).
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `'md'`, `'lg'` or `'xl'`.
+ */
+function isFontSize(value: unknown): value is FontSize {
+	return value === 'md' || value === 'lg' || value === 'xl';
+}
+
+/**
  * A stored on/off setting: a real boolean only, so `"false"` or `0` isn't
  * taken for one.
  *
@@ -131,6 +156,8 @@ function readTyping(stored: unknown): TypingSetting {
 		smoothCaret,
 		showLiveWpm,
 		showLiveAccuracy,
+		visibleLines,
+		fontSize,
 	} = stored as Record<string, unknown>;
 	return {
 		errorMode: isErrorMode(errorMode) ? errorMode : DEFAULT_TYPING.errorMode,
@@ -149,6 +176,10 @@ function readTyping(stored: unknown): TypingSetting {
 			showLiveAccuracy,
 			DEFAULT_TYPING.showLiveAccuracy
 		),
+		visibleLines: isVisibleLines(visibleLines)
+			? visibleLines
+			: DEFAULT_TYPING.visibleLines,
+		fontSize: isFontSize(fontSize) ? fontSize : DEFAULT_TYPING.fontSize,
 	};
 }
 
