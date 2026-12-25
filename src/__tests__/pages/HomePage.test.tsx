@@ -124,6 +124,32 @@ describe('HomePage', () => {
 		);
 	});
 
+	it.each([
+		['relaxed', 'text-typing-correct'],
+		['exact', 'text-typing-incorrect'],
+	] as const)(
+		'types in the saved typography, %s: a plain apostrophe for a curly one (plan 9.3f)',
+		(typography, state) => {
+			localStorage.setItem(
+				APP_SETTING,
+				JSON.stringify({ typing: { typography } })
+			);
+			const { field, container } = renderHome();
+			// the sample's first curly apostrophe ("baker’s"), found in the text
+			const curly = () =>
+				[...container.querySelectorAll('[data-index]')].find(
+					(char) => char.textContent === '\u2019'
+				)!;
+			const index = Number(curly().getAttribute('data-index'));
+
+			// lenient (the default): the caret moves on past the wrong keys
+			insert(field, 'x'.repeat(index));
+			insert(field, "'");
+
+			expect(curly()).toHaveClass(state);
+		}
+	);
+
 	it('starts a new run in strict mode when another tab saves it', () => {
 		const { field, container } = renderHome();
 		const first = () => container.querySelector('[data-index="0"]');
