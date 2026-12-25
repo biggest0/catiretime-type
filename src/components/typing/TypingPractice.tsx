@@ -12,6 +12,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useTypeToFocus } from '@/hooks/useTypeToFocus';
 import { useTypingInput } from '@/hooks/useTypingInput';
 import { useTypingSession } from '@/hooks/useTypingSession';
+import type { TypingDisplay } from '@/types/localStorageTypes';
 import type { RunOptions, TextSegment } from '@/types/typingTypes';
 import { progressFraction } from '@/utils/typing/liveFigures';
 import { percentText, wholePercent } from '@/utils/typing/resultFigures';
@@ -28,6 +29,8 @@ interface TypingPracticeProps {
 	segments: readonly TextSegment[];
 	/** How the run is typed; new settings start a new run. */
 	options: RunOptions;
+	/** How the text is drawn (plan 10d); a change never starts a new run. */
+	display: TypingDisplay;
 }
 
 /**
@@ -53,12 +56,13 @@ interface TypingPracticeProps {
  * the click puts focus in the field: a press on text takes focus away from
  * the field (measured in all three browsers).
  *
- * @param props - The text and the run's settings.
+ * @param props - The text, the run's settings and the display settings.
  * @returns The run on screen.
  */
 export default function TypingPractice({
 	segments,
 	options,
+	display,
 }: TypingPracticeProps) {
 	const { t } = useTranslation();
 	const language = useLanguage();
@@ -107,7 +111,7 @@ export default function TypingPractice({
 				onMouseDown={(event: MouseEvent) => event.preventDefault()}
 				onClick={focusField}
 			>
-				{!finished && <TypingSurface run={run} />}
+				{!finished && <TypingSurface run={run} display={display} />}
 				<HiddenInput {...inputProps} />
 			</div>
 			{finished && (

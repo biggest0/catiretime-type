@@ -10,6 +10,7 @@ import {
 } from '@/__tests__/helpers/layoutStubs';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import TypingSurface from '@/components/typing/surface/TypingSurface';
+import type { TypingDisplay } from '@/types/localStorageTypes';
 import type { LineBreaks, RunState, TextSegment } from '@/types/typingTypes';
 import { applyEvent, createRun } from '@/utils/typing/engine';
 import { prepareText } from '@/utils/typing/prepareText';
@@ -68,15 +69,21 @@ function boxOf(element: HTMLElement) {
 	};
 }
 
+/** The display settings' defaults (plan 10d). */
+const DISPLAY: TypingDisplay = { caretStyle: 'line', smoothCaret: true };
+
 /**
  * Renders the surface and gives its parts.
  *
  * @param run - The run to draw.
+ * @param display - How to draw it (the defaults otherwise).
  * @returns Its outer box, the moving text, each character by index, and
  *   the caret (or `null`).
  */
-function renderSurface(run: RunState) {
-	const { container } = renderWithProviders(<TypingSurface run={run} />);
+function renderSurface(run: RunState, display = DISPLAY) {
+	const { container } = renderWithProviders(
+		<TypingSurface run={run} display={display} />
+	);
 	const surface = container.firstElementChild as HTMLElement;
 	const chars = [...container.querySelectorAll<HTMLElement>('[data-index]')];
 	return {
@@ -84,7 +91,7 @@ function renderSurface(run: RunState) {
 		surface,
 		text: surface.firstElementChild as HTMLElement,
 		chars,
-		caret: container.querySelector<HTMLElement>('.bg-typing-caret'),
+		caret: container.querySelector<HTMLElement>('[data-caret]'),
 	};
 }
 
@@ -237,6 +244,25 @@ describe('TypingSurface', () => {
 			'transition-transform',
 			'motion-reduce:transition-none'
 		);
+	});
+
+	it('draws the caret in the chosen look, jumping when not smooth (plan 10d)', () => {
+		const { caret } = renderSurface(runTypedTo(7), {
+			caretStyle: 'block',
+			smoothCaret: false,
+		});
+
+		expect(caret).toHaveAttribute('data-caret', 'block');
+		expect(caret?.className).not.toMatch(/transition/);
+	});
+
+	it('keeps sliding the text a line at a time when the caret jumps (owner, 10d: 2a)', () => {
+		const { text } = renderSurface(runTypedTo(12), {
+			caretStyle: 'line',
+			smoothCaret: false,
+		});
+
+		expect(text).toHaveClass('transition-transform');
 	});
 
 	it('draws the caret at the character to type, inside the moving text', () => {

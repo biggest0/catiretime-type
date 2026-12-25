@@ -11,6 +11,8 @@ import {
 export interface CaretPosition {
 	left: number;
 	top: number;
+	/** The character's width, for a block or underline caret (plan 10d). */
+	width: number;
 	/** The character's height, for the caret's. */
 	height: number;
 	/**
@@ -59,6 +61,7 @@ function measureCaret(
 		return {
 			left: box.left - origin.left,
 			top,
+			width: box.width,
 			height: box.height,
 			line: lineOf(top, box.height, lineHeight),
 		};
@@ -71,6 +74,8 @@ function measureCaret(
 		return {
 			left: box.right - origin.left,
 			top,
+			// as wide as the last character (a finished run draws no caret)
+			width: box.width,
 			height: box.height,
 			line: lineOf(top, box.height, lineHeight),
 		};
@@ -90,6 +95,7 @@ function samePosition(a: CaretPosition | null, b: CaretPosition | null) {
 	return (
 		a.left === b.left &&
 		a.top === b.top &&
+		a.width === b.width &&
 		a.height === b.height &&
 		a.line === b.line
 	);

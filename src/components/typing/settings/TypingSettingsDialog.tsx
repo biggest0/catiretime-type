@@ -42,7 +42,8 @@ function Keys({ keys }: KeysProps) {
  * under the text; the text's filters and search join this row on its left
  * in Phase 11), opening a dialog: the accuracy settings first (10b), each a
  * `SegmentedChoice` saved at once (owner, 10b: 2a, no Save button, as the
- * theme), then the keyboard shortcuts (10a). A change starts a new run: the
+ * theme), the display settings (10d: the caret's look and motion, applied
+ * at once, never a new run), then the keyboard shortcuts (10a). A change starts a new run: the
  * home page passes the saved settings to the run, which restarts on new
  * ones (9.3f); asking first, mid-run, comes in 10c.
  *
@@ -60,6 +61,11 @@ export default function TypingSettingsDialog() {
 	const { appSetting, updateTyping } = useAppSettings();
 	const { typing } = appSetting;
 	const accuracyId = useId();
+	const displayId = useId();
+	// read as the dialog draws: it's drawn afresh each time it opens
+	const reducedMotion = window.matchMedia(
+		'(prefers-reduced-motion: reduce)'
+	).matches;
 	const shortcutsId = useId();
 	const name = t('TYPING.SETTINGS');
 	const backspace = t('TYPING.KEY_BACKSPACE');
@@ -139,6 +145,67 @@ export default function TypingSettingsDialog() {
 									value: 'space',
 									label: t('TYPING.BREAKS_SPACE'),
 									description: t('TYPING.BREAKS_SPACE_HINT'),
+								},
+							]}
+						/>
+					</div>
+				</section>
+				{/* the display settings (10d): they apply at once and never
+				    start a new run */}
+				<section
+					aria-labelledby={displayId}
+					className="border-t border-border-subtle p-6"
+				>
+					<h3
+						id={displayId}
+						className="label-size label-case label-tracking font-semibold text-foreground"
+					>
+						{t('TYPING.SETTING_DISPLAY')}
+					</h3>
+					<div className="mt-4 space-y-5">
+						<SegmentedChoice
+							label={t('TYPING.SETTING_CARET')}
+							value={typing.caretStyle}
+							onChange={(caretStyle) => updateTyping({ caretStyle })}
+							options={[
+								{
+									value: 'line',
+									label: t('TYPING.CARET_LINE'),
+									description: t('TYPING.CARET_LINE_HINT'),
+								},
+								{
+									value: 'block',
+									label: t('TYPING.CARET_BLOCK'),
+									description: t('TYPING.CARET_BLOCK_HINT'),
+								},
+								{
+									value: 'underline',
+									label: t('TYPING.CARET_UNDERLINE'),
+									description: t('TYPING.CARET_UNDERLINE_HINT'),
+								},
+							]}
+						/>
+						{/* on or off as two segments, like every row (owner,
+						    10d: 3a, left to Claude) */}
+						<SegmentedChoice
+							label={t('TYPING.SETTING_SMOOTH_CARET')}
+							value={typing.smoothCaret ? 'on' : 'off'}
+							onChange={(choice) =>
+								updateTyping({ smoothCaret: choice === 'on' })
+							}
+							options={[
+								{
+									value: 'on',
+									label: t('TYPING.SMOOTH_ON'),
+									// the device's setting wins: say so where it shows
+									description: reducedMotion
+										? t('TYPING.SMOOTH_REDUCED_MOTION')
+										: t('TYPING.SMOOTH_ON_HINT'),
+								},
+								{
+									value: 'off',
+									label: t('TYPING.SMOOTH_OFF'),
+									description: t('TYPING.SMOOTH_OFF_HINT'),
 								},
 							]}
 						/>

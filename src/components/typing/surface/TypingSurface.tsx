@@ -7,6 +7,7 @@ import {
 } from '@/components/typing/surface/surfaceText';
 import TypingWord from '@/components/typing/surface/TypingWord';
 import { useCaretPosition } from '@/hooks/useCaretPosition';
+import type { TypingDisplay } from '@/types/localStorageTypes';
 import type { RunState } from '@/types/typingTypes';
 
 /** The mark drawn where Enter is typed. */
@@ -15,6 +16,8 @@ const BREAK_MARK = '\u21b5';
 interface TypingSurfaceProps {
 	/** The run to draw: its text, its characters' states, its settings. */
 	run: RunState;
+	/** How to draw it: the caret's look and motion (plan 10d). */
+	display: TypingDisplay;
 }
 
 /**
@@ -27,14 +30,16 @@ interface TypingSurfaceProps {
  * space holds French `mot :` together).
  *
  * Three lines show at a time (`3lh`): the text moves up by whole lines so
- * the caret stays on the second, sliding as the caret does (owner, 9.3b).
+ * the caret stays on the second, sliding (owner, 9.3b), also when the caret
+ * jumps (owner, 10d: 2a): the slide keeps a reader's place.
+ * The caret is drawn in the `display` settings' look (10d).
  *
  * Hidden from screen readers: the typing field speaks for it (plan 9.3).
  *
- * @param props - The run.
+ * @param props - The run and how to draw it.
  * @returns The text, its window and its caret.
  */
-export default function TypingSurface({ run }: TypingSurfaceProps) {
+export default function TypingSurface({ run, display }: TypingSurfaceProps) {
 	const { prepared, states, options } = run;
 	// the words and what's between them change only with the text
 	const items = useMemo(() => surfaceItems(prepared), [prepared]);
@@ -86,7 +91,13 @@ export default function TypingSurface({ run }: TypingSurfaceProps) {
 						</Fragment>
 					);
 				})}
-				{run.status !== 'finished' && <Caret position={caret} />}
+				{run.status !== 'finished' && (
+					<Caret
+						position={caret}
+						caretStyle={display.caretStyle}
+						smooth={display.smoothCaret}
+					/>
+				)}
 			</div>
 		</div>
 	);

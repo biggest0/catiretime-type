@@ -1,6 +1,7 @@
 import { APP_SETTING } from '@/constants/keys';
 import type {
 	AppSetting,
+	CaretStyle,
 	ThemeMode,
 	TypingSetting,
 	VisualStyle,
@@ -12,6 +13,8 @@ const DEFAULT_TYPING: TypingSetting = {
 	errorMode: 'lenient',
 	typography: 'relaxed',
 	lineBreaks: 'enter',
+	caretStyle: 'line',
+	smoothCaret: true,
 };
 
 /**
@@ -85,6 +88,16 @@ function isLineBreaks(value: unknown): value is LineBreaks {
 }
 
 /**
+ * Checks that a stored value is one of the caret's looks (plan 10d).
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `'line'`, `'block'` or `'underline'`.
+ */
+function isCaretStyle(value: unknown): value is CaretStyle {
+	return value === 'line' || value === 'block' || value === 'underline';
+}
+
+/**
  * Reads the stored typing group, field by field, as `getAppSetting()` reads
  * the rest (plan 9.3f).
  *
@@ -96,10 +109,8 @@ function readTyping(stored: unknown): TypingSetting {
 	if (typeof stored !== 'object' || stored === null) {
 		return { ...DEFAULT_TYPING };
 	}
-	const { errorMode, typography, lineBreaks } = stored as Record<
-		string,
-		unknown
-	>;
+	const { errorMode, typography, lineBreaks, caretStyle, smoothCaret } =
+		stored as Record<string, unknown>;
 	return {
 		errorMode: isErrorMode(errorMode) ? errorMode : DEFAULT_TYPING.errorMode,
 		typography: isTypography(typography)
@@ -108,6 +119,14 @@ function readTyping(stored: unknown): TypingSetting {
 		lineBreaks: isLineBreaks(lineBreaks)
 			? lineBreaks
 			: DEFAULT_TYPING.lineBreaks,
+		caretStyle: isCaretStyle(caretStyle)
+			? caretStyle
+			: DEFAULT_TYPING.caretStyle,
+		// a real boolean only: "false" or 0 isn't one
+		smoothCaret:
+			typeof smoothCaret === 'boolean'
+				? smoothCaret
+				: DEFAULT_TYPING.smoothCaret,
 	};
 }
 

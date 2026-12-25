@@ -14,9 +14,16 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 export type VisualStyle = 'classic' | 'modern';
 
 /**
- * The typing settings (plan §3.5). So far the three a run reads (9.3f);
- * the display ones join with the components that read them (Phase 10), the
- * drill ones in Phase 12 (D22).
+ * How the typing caret looks (plan 10d): a line before the character to
+ * type, a line under it, or a box around it (owner, 10d: an outline, not a
+ * fill, left to Claude).
+ */
+export type CaretStyle = 'line' | 'block' | 'underline';
+
+/**
+ * The typing settings (plan §3.5): the three a run reads (9.3f) and the
+ * display ones, each joining with the component that reads it (Phase 10:
+ * the caret's in 10d); the drill ones in Phase 12 (D22).
  */
 export interface TypingSetting {
 	/** Whether a wrong key holds the caret (`strict`) or moves on. */
@@ -25,7 +32,20 @@ export interface TypingSetting {
 	typography: Typography;
 	/** Whether a line break is typed with Enter only, or a space too. */
 	lineBreaks: LineBreaks;
+	/** The caret's look (display). */
+	caretStyle: CaretStyle;
+	/**
+	 * Whether the caret slides to the next character (display); never under
+	 * reduced motion.
+	 */
+	smoothCaret: boolean;
 }
+
+/**
+ * The display settings the typing surface draws with: never part of the
+ * run's settings, so changing one never starts a new run.
+ */
+export type TypingDisplay = Pick<TypingSetting, 'caretStyle' | 'smoothCaret'>;
 
 /**
  * Display and typing settings, saved under `APP_SETTING`. A new field needs a default

@@ -6,11 +6,13 @@ import {
 	setAppSetting,
 } from '@/utils/storage/localStorageUtils';
 
-/** The typing settings a first-time visitor gets (plan §3.5, 9.3f). */
+/** The typing settings a first-time visitor gets (plan §3.5, 9.3f, 10d). */
 const TYPING_DEFAULTS = {
 	errorMode: 'lenient',
 	typography: 'relaxed',
 	lineBreaks: 'enter',
+	caretStyle: 'line',
+	smoothCaret: true,
 };
 
 /** What a first-time visitor gets. */
@@ -173,6 +175,9 @@ describe('getAppSetting: the typing settings (plan 9.3f)', () => {
 		['errorMode', 'strict'],
 		['typography', 'exact'],
 		['lineBreaks', 'space'],
+		['caretStyle', 'block'],
+		['caretStyle', 'underline'],
+		['smoothCaret', false],
 	])('keeps a saved %s (%s), the others at their defaults', (field, value) => {
 		saveTyping({ [field]: value });
 
@@ -186,13 +191,17 @@ describe('getAppSetting: the typing settings (plan 9.3f)', () => {
 		['errorMode', 'harsh'],
 		['typography', 42],
 		['lineBreaks', null],
+		['caretStyle', 'bar'],
+		// only a real boolean: a string or a number isn't one
+		['smoothCaret', 'false'],
+		['smoothCaret', 0],
 	])(
 		'gives an invalid %s (%s) its default, keeping the others',
 		(field, value) => {
 			saveTyping({ typography: 'exact', lineBreaks: 'space', [field]: value });
 
 			expect(getAppSetting().typing).toEqual({
-				errorMode: 'lenient',
+				...TYPING_DEFAULTS,
 				typography: field === 'typography' ? 'relaxed' : 'exact',
 				lineBreaks: field === 'lineBreaks' ? 'enter' : 'space',
 			});
@@ -240,13 +249,25 @@ describe('setAppSetting', () => {
 		setAppSetting({
 			themeMode: 'dark',
 			visualStyle: 'modern',
-			typing: { errorMode: 'strict', typography: 'exact', lineBreaks: 'space' },
+			typing: {
+				errorMode: 'strict',
+				typography: 'exact',
+				lineBreaks: 'space',
+				caretStyle: 'block',
+				smoothCaret: false,
+			},
 		});
 
 		const saved = {
 			themeMode: 'dark',
 			visualStyle: 'modern',
-			typing: { errorMode: 'strict', typography: 'exact', lineBreaks: 'space' },
+			typing: {
+				errorMode: 'strict',
+				typography: 'exact',
+				lineBreaks: 'space',
+				caretStyle: 'block',
+				smoothCaret: false,
+			},
 		};
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toEqual(saved);
 		expect(getAppSetting()).toEqual(saved);
@@ -265,6 +286,8 @@ describe('setAppSetting', () => {
 					errorMode: 'lenient',
 					typography: 'relaxed',
 					lineBreaks: 'enter',
+					caretStyle: 'line',
+					smoothCaret: true,
 				},
 			})
 		).not.toThrow();

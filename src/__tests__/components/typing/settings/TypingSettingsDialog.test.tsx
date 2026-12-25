@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { APP_SETTING } from '@/constants/keys';
@@ -31,6 +31,7 @@ function keysShown() {
 }
 
 afterEach(async () => {
+	vi.restoreAllMocks();
 	await i18n.changeLanguage('en');
 	// after the language reset, which saves 'en' again
 	localStorage.clear();
@@ -133,9 +134,71 @@ describe('TypingSettingsDialog', () => {
 			errorMode: 'lenient',
 			typography: 'relaxed',
 			lineBreaks: 'space',
+			caretStyle: 'line',
+			smoothCaret: true,
 		});
 		// still open: a choice doesn't close it
 		expect(screen.getByRole('dialog')).toBeInTheDocument();
+	});
+
+	it('shows the display settings with the saved choices (plan 10d)', async () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { caretStyle: 'block', smoothCaret: false } })
+		);
+		await userEvent.click(renderSettings());
+
+		const dialog = screen.getByRole('dialog');
+		expect(
+			within(dialog).getByRole('heading', {
+				name: en.TYPING.SETTING_DISPLAY,
+				level: 3,
+			})
+		).toBeInTheDocument();
+		const checked = (group: string) =>
+			within(within(dialog).getByRole('radiogroup', { name: group })).getByRole(
+				'radio',
+				{ checked: true }
+			);
+		expect(checked(en.TYPING.SETTING_CARET)).toHaveAccessibleName(
+			en.TYPING.CARET_BLOCK
+		);
+		expect(checked(en.TYPING.SETTING_SMOOTH_CARET)).toHaveAccessibleName(
+			en.TYPING.SMOOTH_OFF
+		);
+	});
+
+	it('saves a display choice at once: the caret, smooth or not', async () => {
+		await userEvent.click(renderSettings());
+
+		await userEvent.click(
+			screen.getByRole('radio', { name: en.TYPING.CARET_UNDERLINE })
+		);
+		await userEvent.click(
+			screen.getByRole('radio', { name: en.TYPING.SMOOTH_OFF })
+		);
+
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
+			{ caretStyle: 'underline', smoothCaret: false }
+		);
+	});
+
+	it('says the caret jumps anyway when the device asks for less motion', async () => {
+		vi.spyOn(window, 'matchMedia').mockImplementation(
+			(query: string) =>
+				({
+					matches: query === '(prefers-reduced-motion: reduce)',
+					media: query,
+					addEventListener: () => {},
+					removeEventListener: () => {},
+				}) as unknown as MediaQueryList
+		);
+		await userEvent.click(renderSettings());
+
+		// smooth is on (the default), but the device's setting wins
+		expect(
+			screen.getByText(en.TYPING.SMOOTH_REDUCED_MOTION, { selector: 'p' })
+		).toBeVisible();
 	});
 
 	it('closes on Escape, focus back on the gear', async () => {

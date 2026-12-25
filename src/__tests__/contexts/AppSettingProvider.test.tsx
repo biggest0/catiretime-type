@@ -197,6 +197,8 @@ describe('AppSettingProvider', () => {
 			errorMode: 'strict',
 			typography: 'relaxed',
 			lineBreaks: 'enter',
+			caretStyle: 'line',
+			smoothCaret: true,
 		});
 	});
 
@@ -214,6 +216,8 @@ describe('AppSettingProvider', () => {
 			errorMode: 'strict',
 			typography: 'relaxed',
 			lineBreaks: 'space',
+			caretStyle: 'line',
+			smoothCaret: true,
 		};
 		expect(result.current.appSetting.typing).toEqual(expected);
 		const saved = JSON.parse(localStorage.getItem(APP_SETTING)!);

@@ -164,6 +164,39 @@ describe('HomePage', () => {
 		expect(first()).toHaveClass('text-typing-corrected');
 	});
 
+	it('draws the caret in the saved look (plan 10d)', () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { caretStyle: 'underline' } })
+		);
+		const { container } = renderHome();
+
+		expect(container.querySelector('[data-caret]')).toHaveAttribute(
+			'data-caret',
+			'underline'
+		);
+	});
+
+	it('keeps the run when a display setting changes: no new run (plan 10d)', () => {
+		const { field, container } = renderHome();
+		const first = () => container.querySelector('[data-index="0"]');
+		insert(field, 'x');
+
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { caretStyle: 'block', smoothCaret: false } })
+		);
+		act(() => {
+			window.dispatchEvent(new StorageEvent('storage', { key: APP_SETTING }));
+		});
+
+		expect(first()).toHaveClass('text-typing-incorrect');
+		expect(container.querySelector('[data-caret]')).toHaveAttribute(
+			'data-caret',
+			'block'
+		);
+	});
+
 	it('names the page for screen readers only: the text is the page', () => {
 		renderHome();
 

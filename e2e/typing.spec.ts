@@ -268,3 +268,39 @@ test('a setting changed after the finish: the results stay, the next run takes i
 	await page.keyboard.type(lines[0][0]);
 	await expect(chars.nth(0)).toHaveClass(/text-typing-corrected/);
 });
+
+test("the caret's look from the settings: a box around the next character, jumping, the run kept", async ({
+	page,
+}) => {
+	await page.goto('/');
+	const chars = page.locator('main [data-index]');
+	await expect(chars.first()).toBeVisible();
+	const [firstLine] = await textToType(page);
+	await page.keyboard.type(firstLine[0]);
+
+	// display settings (plan 10d): applied at once, never a new run
+	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+	await page.getByRole('radio', { name: en.TYPING.CARET_BLOCK }).click();
+	await page.getByRole('radio', { name: en.TYPING.SMOOTH_OFF }).click();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toBeHidden();
+	await expect(chars.nth(0)).toHaveClass(/text-typing-correct/);
+
+	// the box is the next character's, and it doesn't slide
+	const caret = page.locator('main [data-caret="block"]');
+	await expect(caret).toBeVisible();
+	const [box, next] = await Promise.all([
+		caret.boundingBox(),
+		chars.nth(1).boundingBox(),
+	]);
+	expect(Math.abs(box!.x - next!.x)).toBeLessThanOrEqual(1);
+	expect(Math.abs(box!.width - next!.width)).toBeLessThanOrEqual(1);
+	await expect(caret).toHaveCSS('transition-duration', '0s');
+
+	// in forced colours the outline takes the visitor's text colour
+	await page.emulateMedia({ forcedColors: 'active' });
+	await expect(caret).toHaveCSS(
+		'outline-color',
+		await computedColour(page, 'CanvasText')
+	);
+});

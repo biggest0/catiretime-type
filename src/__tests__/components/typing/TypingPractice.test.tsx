@@ -17,6 +17,7 @@ import {
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import TypingPractice from '@/components/typing/TypingPractice';
 import en from '@/i18n/en/common.json';
+import type { TypingDisplay } from '@/types/localStorageTypes';
 import type { RunOptions, TextSegment } from '@/types/typingTypes';
 
 /** "é" first, so a composition can type it. */
@@ -28,6 +29,9 @@ const OPTIONS: RunOptions = {
 	lineBreaks: 'enter',
 };
 
+/** The display settings' defaults (plan 10d). */
+const DISPLAY: TypingDisplay = { caretStyle: 'line', smoothCaret: true };
+
 /**
  * Renders a run of `TEXT` and gives its parts.
  *
@@ -36,7 +40,7 @@ const OPTIONS: RunOptions = {
  */
 function renderPractice() {
 	const result = renderWithProviders(
-		<TypingPractice segments={TEXT} options={OPTIONS} />
+		<TypingPractice segments={TEXT} options={OPTIONS} display={DISPLAY} />
 	);
 	const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
 		name: en.TYPING.INPUT_LABEL,
@@ -227,6 +231,7 @@ describe('TypingPractice', () => {
 			<TypingPractice
 				segments={TEXT}
 				options={{ ...OPTIONS, errorMode: 'strict' }}
+				display={DISPLAY}
 			/>
 		);
 		expect(
