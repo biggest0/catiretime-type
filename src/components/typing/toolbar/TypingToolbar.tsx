@@ -13,8 +13,9 @@ interface TypingToolbarProps {
  * the text and its length, centred, with room above it so it's easy to
  * spot and not taken for part of the text (owner, 9.3h); an outline button,
  * whose border shows it's a control. After the field in the page's order:
- * Tab from the field lands on it, then Enter restarts (plan 9.1b). The
- * settings button comes with the settings (Phase 10; owner, 9.3h: 2a).
+ * Tab from the field lands on it, then Enter restarts (plan 9.1b). Alone
+ * here: the settings are a gear above the text (owner, 10a), and no
+ * setting gets its own button on the page (owner, 10h).
  *
  * @param props - What Restart calls.
  * @returns The controls.
