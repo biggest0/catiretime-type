@@ -24,8 +24,15 @@ export default function HomePage() {
 	const language = useLanguage();
 	// by name: the display settings must not reach the run, where any
 	// change of its settings starts it again; they go to the drawing
-	const { errorMode, typography, lineBreaks, caretStyle, smoothCaret } =
-		useAppSettings().appSetting.typing;
+	const {
+		errorMode,
+		typography,
+		lineBreaks,
+		caretStyle,
+		smoothCaret,
+		showLiveWpm,
+		showLiveAccuracy,
+	} = useAppSettings().appSetting.typing;
 
 	return (
 		// the screen less the header (its clearance, 7.25rem: a few px more
@@ -38,7 +45,7 @@ export default function HomePage() {
 				<TypingPractice
 					segments={SAMPLE_TEXT[language]}
 					options={{ errorMode, typography, lineBreaks }}
-					display={{ caretStyle, smoothCaret }}
+					display={{ caretStyle, smoothCaret, showLiveWpm, showLiveAccuracy }}
 				/>
 			</div>
 		</section>

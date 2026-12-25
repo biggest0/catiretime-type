@@ -199,6 +199,8 @@ describe('AppSettingProvider', () => {
 			lineBreaks: 'enter',
 			caretStyle: 'line',
 			smoothCaret: true,
+			showLiveWpm: true,
+			showLiveAccuracy: false,
 		});
 	});
 
@@ -218,6 +220,8 @@ describe('AppSettingProvider', () => {
 			lineBreaks: 'space',
 			caretStyle: 'line',
 			smoothCaret: true,
+			showLiveWpm: true,
+			showLiveAccuracy: false,
 		};
 		expect(result.current.appSetting.typing).toEqual(expected);
 		const saved = JSON.parse(localStorage.getItem(APP_SETTING)!);

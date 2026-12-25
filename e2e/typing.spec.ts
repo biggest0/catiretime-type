@@ -281,7 +281,10 @@ test("the caret's look from the settings: a box around the next character, jumpi
 	// display settings (plan 10d): applied at once, never a new run
 	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
 	await page.getByRole('radio', { name: en.TYPING.CARET_BLOCK }).click();
-	await page.getByRole('radio', { name: en.TYPING.SMOOTH_OFF }).click();
+	await page
+		.getByRole('radiogroup', { name: en.TYPING.SETTING_SMOOTH_CARET })
+		.getByRole('radio', { name: en.TYPING.SETTING_OFF })
+		.click();
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('dialog')).toBeHidden();
 	await expect(chars.nth(0)).toHaveClass(/text-typing-correct/);
@@ -303,4 +306,36 @@ test("the caret's look from the settings: a box around the next character, jumpi
 		'outline-color',
 		await computedColour(page, 'CanvasText')
 	);
+});
+
+test('the live figures from the settings: accuracy shown, speed hidden, the run kept', async ({
+	page,
+}) => {
+	await page.goto('/');
+	const chars = page.locator('main [data-index]');
+	await expect(chars.first()).toBeVisible();
+	const [firstLine] = await textToType(page);
+	// one right key, one wrong one
+	await page.keyboard.type(firstLine[0]);
+	await page.keyboard.type('#');
+
+	// display settings (plan 10e): applied at once, never a new run
+	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+	await page
+		.getByRole('radiogroup', { name: en.TYPING.SETTING_LIVE_ACCURACY })
+		.getByRole('radio', { name: en.TYPING.SETTING_ON })
+		.click();
+	await page
+		.getByRole('radiogroup', { name: en.TYPING.SETTING_LIVE_SPEED })
+		.getByRole('radio', { name: en.TYPING.SETTING_OFF })
+		.click();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toBeHidden();
+
+	await expect(chars.nth(1)).toHaveClass(/text-typing-incorrect/);
+	const row = page.locator('main dl').first();
+	await expect(row).toContainText(
+		en.TYPING.ACCURACY_VALUE.replace('{{value}}', '50%')
+	);
+	await expect(row).not.toContainText('wpm');
 });

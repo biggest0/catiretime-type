@@ -1,4 +1,5 @@
 import type { RunState } from '@/types/typingTypes';
+import { accuracyPercent, isTyped } from '@/utils/typing/metrics';
 
 /**
  * How long the run must have lasted before its WPM shows (owner, 9.3i: 1a).
@@ -28,6 +29,21 @@ export function liveWpm(run: RunState, elapsedMs: number): number | null {
 		if (state === 'correct' || state === 'corrected') right += 1;
 	}
 	return Math.round((right * 60_000) / (5 * elapsedMs));
+}
+
+/**
+ * The accuracy so far, for the screen while typing (plan 10e): the
+ * result's own formula (`accuracyPercent`) on the keys typed yet, so at
+ * the finish it's the result's accuracy. A deletion counts in nothing, and
+ * a key fixed later still counts as wrong once. No waiting time, unlike the
+ * WPM: it's a count of keys, not a rate, so it doesn't swing.
+ *
+ * @param run - The run.
+ * @returns The percentage, unrounded (the screen rounds it down, as the
+ *   results do); `null` before the first key.
+ */
+export function liveAccuracy(run: RunState): number | null {
+	return accuracyPercent(run.keystrokes.filter(isTyped));
 }
 
 /**

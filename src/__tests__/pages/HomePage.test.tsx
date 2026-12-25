@@ -197,6 +197,17 @@ describe('HomePage', () => {
 		);
 	});
 
+	it('shows the live accuracy when it is saved on (plan 10e)', () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { showLiveAccuracy: true, showLiveWpm: false } })
+		);
+		renderHome();
+
+		expect(screen.getByText(en.TYPING.LIVE_ACCURACY)).toBeInTheDocument();
+		expect(screen.queryByText(en.TYPING.LIVE_SPEED)).toBeNull();
+	});
+
 	it('names the page for screen readers only: the text is the page', () => {
 		renderHome();
 

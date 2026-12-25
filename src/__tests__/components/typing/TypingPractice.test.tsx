@@ -30,7 +30,12 @@ const OPTIONS: RunOptions = {
 };
 
 /** The display settings' defaults (plan 10d). */
-const DISPLAY: TypingDisplay = { caretStyle: 'line', smoothCaret: true };
+const DISPLAY: TypingDisplay = {
+	caretStyle: 'line',
+	smoothCaret: true,
+	showLiveWpm: true,
+	showLiveAccuracy: false,
+};
 
 /**
  * Renders a run of `TEXT` and gives its parts.

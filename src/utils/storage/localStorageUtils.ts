@@ -15,6 +15,8 @@ const DEFAULT_TYPING: TypingSetting = {
 	lineBreaks: 'enter',
 	caretStyle: 'line',
 	smoothCaret: true,
+	showLiveWpm: true,
+	showLiveAccuracy: false,
 };
 
 /**
@@ -98,6 +100,18 @@ function isCaretStyle(value: unknown): value is CaretStyle {
 }
 
 /**
+ * A stored on/off setting: a real boolean only, so `"false"` or `0` isn't
+ * taken for one.
+ *
+ * @param value - Whatever was found in storage.
+ * @param fallback - The default.
+ * @returns The stored boolean, or the default.
+ */
+function readBoolean(value: unknown, fallback: boolean): boolean {
+	return typeof value === 'boolean' ? value : fallback;
+}
+
+/**
  * Reads the stored typing group, field by field, as `getAppSetting()` reads
  * the rest (plan 9.3f).
  *
@@ -109,8 +123,15 @@ function readTyping(stored: unknown): TypingSetting {
 	if (typeof stored !== 'object' || stored === null) {
 		return { ...DEFAULT_TYPING };
 	}
-	const { errorMode, typography, lineBreaks, caretStyle, smoothCaret } =
-		stored as Record<string, unknown>;
+	const {
+		errorMode,
+		typography,
+		lineBreaks,
+		caretStyle,
+		smoothCaret,
+		showLiveWpm,
+		showLiveAccuracy,
+	} = stored as Record<string, unknown>;
 	return {
 		errorMode: isErrorMode(errorMode) ? errorMode : DEFAULT_TYPING.errorMode,
 		typography: isTypography(typography)
@@ -122,11 +143,12 @@ function readTyping(stored: unknown): TypingSetting {
 		caretStyle: isCaretStyle(caretStyle)
 			? caretStyle
 			: DEFAULT_TYPING.caretStyle,
-		// a real boolean only: "false" or 0 isn't one
-		smoothCaret:
-			typeof smoothCaret === 'boolean'
-				? smoothCaret
-				: DEFAULT_TYPING.smoothCaret,
+		smoothCaret: readBoolean(smoothCaret, DEFAULT_TYPING.smoothCaret),
+		showLiveWpm: readBoolean(showLiveWpm, DEFAULT_TYPING.showLiveWpm),
+		showLiveAccuracy: readBoolean(
+			showLiveAccuracy,
+			DEFAULT_TYPING.showLiveAccuracy
+		),
 	};
 }
 

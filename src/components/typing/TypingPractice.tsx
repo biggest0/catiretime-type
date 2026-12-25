@@ -125,7 +125,11 @@ export default function TypingPractice({
 			{!finished && (
 				<div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
 					<TextLength prepared={run.prepared} />
-					<LiveStats run={run} />
+					<LiveStats
+						run={run}
+						showWpm={display.showLiveWpm}
+						showAccuracy={display.showLiveAccuracy}
+					/>
 				</div>
 			)}
 			<p role="status" className="sr-only">

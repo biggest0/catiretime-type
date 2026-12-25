@@ -13,6 +13,8 @@ const TYPING_DEFAULTS = {
 	lineBreaks: 'enter',
 	caretStyle: 'line',
 	smoothCaret: true,
+	showLiveWpm: true,
+	showLiveAccuracy: false,
 };
 
 /** What a first-time visitor gets. */
@@ -178,6 +180,8 @@ describe('getAppSetting: the typing settings (plan 9.3f)', () => {
 		['caretStyle', 'block'],
 		['caretStyle', 'underline'],
 		['smoothCaret', false],
+		['showLiveWpm', false],
+		['showLiveAccuracy', true],
 	])('keeps a saved %s (%s), the others at their defaults', (field, value) => {
 		saveTyping({ [field]: value });
 
@@ -195,6 +199,8 @@ describe('getAppSetting: the typing settings (plan 9.3f)', () => {
 		// only a real boolean: a string or a number isn't one
 		['smoothCaret', 'false'],
 		['smoothCaret', 0],
+		['showLiveWpm', 'no'],
+		['showLiveAccuracy', 1],
 	])(
 		'gives an invalid %s (%s) its default, keeping the others',
 		(field, value) => {
@@ -255,6 +261,8 @@ describe('setAppSetting', () => {
 				lineBreaks: 'space',
 				caretStyle: 'block',
 				smoothCaret: false,
+				showLiveWpm: false,
+				showLiveAccuracy: true,
 			},
 		});
 
@@ -267,6 +275,8 @@ describe('setAppSetting', () => {
 				lineBreaks: 'space',
 				caretStyle: 'block',
 				smoothCaret: false,
+				showLiveWpm: false,
+				showLiveAccuracy: true,
 			},
 		};
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toEqual(saved);
@@ -288,6 +298,8 @@ describe('setAppSetting', () => {
 					lineBreaks: 'enter',
 					caretStyle: 'line',
 					smoothCaret: true,
+					showLiveWpm: true,
+					showLiveAccuracy: false,
 				},
 			})
 		).not.toThrow();

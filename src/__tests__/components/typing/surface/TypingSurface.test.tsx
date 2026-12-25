@@ -70,7 +70,12 @@ function boxOf(element: HTMLElement) {
 }
 
 /** The display settings' defaults (plan 10d). */
-const DISPLAY: TypingDisplay = { caretStyle: 'line', smoothCaret: true };
+const DISPLAY: TypingDisplay = {
+	caretStyle: 'line',
+	smoothCaret: true,
+	showLiveWpm: true,
+	showLiveAccuracy: false,
+};
 
 /**
  * Renders the surface and gives its parts.
@@ -248,6 +253,7 @@ describe('TypingSurface', () => {
 
 	it('draws the caret in the chosen look, jumping when not smooth (plan 10d)', () => {
 		const { caret } = renderSurface(runTypedTo(7), {
+			...DISPLAY,
 			caretStyle: 'block',
 			smoothCaret: false,
 		});
@@ -258,7 +264,7 @@ describe('TypingSurface', () => {
 
 	it('keeps sliding the text a line at a time when the caret jumps (owner, 10d: 2a)', () => {
 		const { text } = renderSurface(runTypedTo(12), {
-			caretStyle: 'line',
+			...DISPLAY,
 			smoothCaret: false,
 		});
 

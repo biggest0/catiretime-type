@@ -42,8 +42,9 @@ function Keys({ keys }: KeysProps) {
  * under the text; the text's filters and search join this row on its left
  * in Phase 11), opening a dialog: the accuracy settings first (10b), each a
  * `SegmentedChoice` saved at once (owner, 10b: 2a, no Save button, as the
- * theme), the display settings (10d: the caret's look and motion, applied
- * at once, never a new run), then the keyboard shortcuts (10a). A change starts a new run: the
+ * theme), the display settings (10d: the caret's look and motion; 10e:
+ * the live speed and accuracy, on or off; applied at once, never a new
+ * run), then the keyboard shortcuts (10a). A change starts a new run: the
  * home page passes the saved settings to the run, which restarts on new
  * ones (9.3f); asking first, mid-run, comes in 10c.
  *
@@ -196,7 +197,7 @@ export default function TypingSettingsDialog() {
 							options={[
 								{
 									value: 'on',
-									label: t('TYPING.SMOOTH_ON'),
+									label: t('TYPING.SETTING_ON'),
 									// the device's setting wins: say so where it shows
 									description: reducedMotion
 										? t('TYPING.SMOOTH_REDUCED_MOTION')
@@ -204,8 +205,46 @@ export default function TypingSettingsDialog() {
 								},
 								{
 									value: 'off',
-									label: t('TYPING.SMOOTH_OFF'),
+									label: t('TYPING.SETTING_OFF'),
 									description: t('TYPING.SMOOTH_OFF_HINT'),
+								},
+							]}
+						/>
+						<SegmentedChoice
+							label={t('TYPING.SETTING_LIVE_SPEED')}
+							value={typing.showLiveWpm ? 'on' : 'off'}
+							onChange={(choice) =>
+								updateTyping({ showLiveWpm: choice === 'on' })
+							}
+							options={[
+								{
+									value: 'on',
+									label: t('TYPING.SETTING_ON'),
+									description: t('TYPING.LIVE_SPEED_ON_HINT'),
+								},
+								{
+									value: 'off',
+									label: t('TYPING.SETTING_OFF'),
+									description: t('TYPING.LIVE_SPEED_OFF_HINT'),
+								},
+							]}
+						/>
+						<SegmentedChoice
+							label={t('TYPING.SETTING_LIVE_ACCURACY')}
+							value={typing.showLiveAccuracy ? 'on' : 'off'}
+							onChange={(choice) =>
+								updateTyping({ showLiveAccuracy: choice === 'on' })
+							}
+							options={[
+								{
+									value: 'on',
+									label: t('TYPING.SETTING_ON'),
+									description: t('TYPING.LIVE_ACCURACY_ON_HINT'),
+								},
+								{
+									value: 'off',
+									label: t('TYPING.SETTING_OFF'),
+									description: t('TYPING.LIVE_ACCURACY_OFF_HINT'),
 								},
 							]}
 						/>

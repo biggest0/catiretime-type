@@ -23,7 +23,8 @@ export type CaretStyle = 'line' | 'block' | 'underline';
 /**
  * The typing settings (plan §3.5): the three a run reads (9.3f) and the
  * display ones, each joining with the component that reads it (Phase 10:
- * the caret's in 10d); the drill ones in Phase 12 (D22).
+ * the caret's in 10d, the live figures' in 10e); the drill ones in Phase
+ * 12 (D22).
  */
 export interface TypingSetting {
 	/** Whether a wrong key holds the caret (`strict`) or moves on. */
@@ -39,13 +40,20 @@ export interface TypingSetting {
 	 * reduced motion.
 	 */
 	smoothCaret: boolean;
+	/** Whether the speed shows while typing (display, plan 10e). */
+	showLiveWpm: boolean;
+	/** Whether the accuracy shows while typing (display, plan 10e). */
+	showLiveAccuracy: boolean;
 }
 
 /**
  * The display settings the typing surface draws with: never part of the
  * run's settings, so changing one never starts a new run.
  */
-export type TypingDisplay = Pick<TypingSetting, 'caretStyle' | 'smoothCaret'>;
+export type TypingDisplay = Pick<
+	TypingSetting,
+	'caretStyle' | 'smoothCaret' | 'showLiveWpm' | 'showLiveAccuracy'
+>;
 
 /**
  * Display and typing settings, saved under `APP_SETTING`. A new field needs a default

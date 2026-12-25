@@ -32,7 +32,7 @@ const SLOWEST_WORD_COUNT = 5;
  * @param key - An entry of the run's log.
  * @returns `true` for a typed key.
  */
-function isTyped(key: Keystroke): key is TypedKeystroke {
+export function isTyped(key: Keystroke): key is TypedKeystroke {
 	return key.type === 'insert';
 }
 
@@ -207,6 +207,22 @@ function slowestWordsOf(
 }
 
 /**
+ * The accuracy of some typed keys: the right ones out of all, in percent,
+ * unrounded (the screen rounds). One formula for the results and the live
+ * row (plan 10e), so the two agree at the finish.
+ *
+ * @param typed - The typed keys (the log's deletions left out).
+ * @returns From 0 to 100; `null` with no key.
+ */
+export function accuracyPercent(
+	typed: readonly TypedKeystroke[]
+): number | null {
+	if (typed.length === 0) return null;
+	const right = typed.filter(({ correct }) => correct).length;
+	return (right / typed.length) * 100;
+}
+
+/**
  * A finished run's results (plan 8.5). No score for a run that isn't
  * finished, or that took under a second: so no `Infinity` or `NaN` reaches
  * the screen.
@@ -225,7 +241,6 @@ export function runMetrics(state: RunState): RunMetrics | null {
 	// the keys typed: the log's deletions count in no number
 	const typed = state.keystrokes.filter(isTyped);
 	const counts = countStates(state.states);
-	const rightKeys = typed.filter(({ correct }) => correct).length;
 	const netWpm = wpm(counts.correct + counts.corrected, durationMs);
 	const raw = rawBySecond(typed, startedAt, durationMs);
 
@@ -233,8 +248,8 @@ export function runMetrics(state: RunState): RunMetrics | null {
 		durationMs,
 		netWpm,
 		rawWpm: wpm(typed.length, durationMs),
-		// a finished run has keys; the guard keeps a NaN out regardless
-		accuracy: typed.length === 0 ? 0 : (rightKeys / typed.length) * 100,
+		// a finished run has keys; the fallback keeps a NaN out regardless
+		accuracy: accuracyPercent(typed) ?? 0,
 		consistency: consistencyOf(raw),
 		chars: {
 			correct: counts.correct,

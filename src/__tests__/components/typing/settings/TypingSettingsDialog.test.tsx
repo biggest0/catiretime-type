@@ -136,6 +136,8 @@ describe('TypingSettingsDialog', () => {
 			lineBreaks: 'space',
 			caretStyle: 'line',
 			smoothCaret: true,
+			showLiveWpm: true,
+			showLiveAccuracy: false,
 		});
 		// still open: a choice doesn't close it
 		expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -164,7 +166,7 @@ describe('TypingSettingsDialog', () => {
 			en.TYPING.CARET_BLOCK
 		);
 		expect(checked(en.TYPING.SETTING_SMOOTH_CARET)).toHaveAccessibleName(
-			en.TYPING.SMOOTH_OFF
+			en.TYPING.SETTING_OFF
 		);
 	});
 
@@ -174,12 +176,53 @@ describe('TypingSettingsDialog', () => {
 		await userEvent.click(
 			screen.getByRole('radio', { name: en.TYPING.CARET_UNDERLINE })
 		);
+		// every on/off row has an Off: this one's
 		await userEvent.click(
-			screen.getByRole('radio', { name: en.TYPING.SMOOTH_OFF })
+			within(
+				screen.getByRole('radiogroup', { name: en.TYPING.SETTING_SMOOTH_CARET })
+			).getByRole('radio', { name: en.TYPING.SETTING_OFF })
 		);
 
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
 			{ caretStyle: 'underline', smoothCaret: false }
+		);
+	});
+
+	it('shows the live figures settings, accuracy off and speed on by default (plan 10e)', async () => {
+		await userEvent.click(renderSettings());
+
+		const dialog = screen.getByRole('dialog');
+		const checked = (group: string) =>
+			within(within(dialog).getByRole('radiogroup', { name: group })).getByRole(
+				'radio',
+				{ checked: true }
+			);
+		expect(checked(en.TYPING.SETTING_LIVE_SPEED)).toHaveAccessibleName(
+			en.TYPING.SETTING_ON
+		);
+		expect(checked(en.TYPING.SETTING_LIVE_ACCURACY)).toHaveAccessibleName(
+			en.TYPING.SETTING_OFF
+		);
+	});
+
+	it('saves the live figures choices at once', async () => {
+		await userEvent.click(renderSettings());
+		const group = (name: string) =>
+			within(screen.getByRole('radiogroup', { name }));
+
+		await userEvent.click(
+			group(en.TYPING.SETTING_LIVE_SPEED).getByRole('radio', {
+				name: en.TYPING.SETTING_OFF,
+			})
+		);
+		await userEvent.click(
+			group(en.TYPING.SETTING_LIVE_ACCURACY).getByRole('radio', {
+				name: en.TYPING.SETTING_ON,
+			})
+		);
+
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
+			{ showLiveWpm: false, showLiveAccuracy: true }
 		);
 	});
 
