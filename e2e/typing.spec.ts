@@ -239,3 +239,32 @@ test('the settings in forced colours: the chosen option readable on the highligh
 		await expect(chosen).toHaveCSS('forced-color-adjust', 'none');
 	}
 });
+
+test('a setting changed after the finish: the results stay, the next run takes it', async ({
+	page,
+}) => {
+	await page.goto('/');
+	const chars = page.locator('main [data-index]');
+	await expect(chars.first()).toBeVisible();
+	const lines = await textToType(page);
+	for (const [i, line] of lines.entries()) {
+		if (i > 0) await page.keyboard.press('Enter');
+		await page.keyboard.type(line, { delay: 10 });
+	}
+	const results = page.getByRole('region', { name: en.TYPING.RESULTS });
+	await expect(results).toBeVisible();
+
+	// owner, 10c: the results stay, the setting is for the next run
+	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+	await page.getByRole('radio', { name: en.TYPING.ERROR_STRICT }).click();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toBeHidden();
+	await expect(results).toBeVisible();
+
+	await page.getByRole('button', { name: en.TYPING.RESTART }).click();
+	await expect(results).toBeHidden();
+	await page.keyboard.type('#');
+	await expect(chars.nth(0)).toHaveClass(/text-typing-incorrect/);
+	await page.keyboard.type(lines[0][0]);
+	await expect(chars.nth(0)).toHaveClass(/text-typing-corrected/);
+});

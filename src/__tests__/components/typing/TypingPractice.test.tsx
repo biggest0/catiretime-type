@@ -218,6 +218,30 @@ describe('TypingPractice', () => {
 		).toBeNull();
 	});
 
+	it('keeps the results when a setting changes after the finish; Restart starts with it (owner, 10c: 2)', async () => {
+		const { field, char, rerender } = renderPractice();
+		typeAllRight(field);
+		await findResults();
+
+		rerender(
+			<TypingPractice
+				segments={TEXT}
+				options={{ ...OPTIONS, errorMode: 'strict' }}
+			/>
+		);
+		expect(
+			screen.getByRole('region', { name: en.TYPING.RESULTS })
+		).toBeInTheDocument();
+
+		await userEvent.click(
+			screen.getByRole('button', { name: en.TYPING.RESTART })
+		);
+		// strict now: a wrong key holds the caret, the right one corrects it
+		type(field, 'insertText', 'x');
+		type(field, 'insertText', 'é');
+		expect(char(0)).toHaveClass('text-typing-corrected');
+	});
+
 	it('shows the results in place of the text once the run is finished', async () => {
 		const { field, container } = renderPractice();
 		typeAllRight(field);

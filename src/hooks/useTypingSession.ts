@@ -56,7 +56,9 @@ function sessionReducer(session: Session, action: SessionAction): Session {
 		case 'start':
 			return startSession(action);
 		case 'restart':
-			// the same text and settings: the prepared text is kept
+			// the same text and settings: the prepared text is kept. Settings
+			// that came after the finish then start it again at the next
+			// render, before it's shown (the check in the hook)
 			return {
 				segments: session.segments,
 				run: createRun(session.run.prepared, session.run.options),
@@ -92,9 +94,13 @@ function sameOptions(a: RunOptions, b: RunOptions): boolean {
  * One typing run of a text, in React state (plan 9.2a): the engine's
  * `applyEvent` in a reducer.
  *
- * A new text or new settings start a new run (plan §3.3: changing a setting
- * restarts it), in the same render, so the old run is never shown with
- * them. Settings are compared field by field; the text by reference, so
+ * A new text starts a new run, and so do new settings (plan §3.3), in the
+ * same render, so the old run is never shown with them: before the first
+ * key, and mid-run, where the text starts again at once (owner, 10c: 1, no
+ * question). **Once the run is finished, new settings keep it** (owner,
+ * 10c: 2: its results stay) and apply from the next run: after
+ * `restart()` the run is no longer finished, so the same check starts it
+ * again with them, before the old settings' run is shown. Settings are compared field by field; the text by reference, so
  * keep it stable (a constant, or a query's data), or each render restarts.
  *
  * @param segments - The text, as the backend gives it.
@@ -102,7 +108,7 @@ function sameOptions(a: RunOptions, b: RunOptions): boolean {
  * @returns `run` (its `status`: idle, running, finished), `metrics` (the
  *   results once finished, else `null`), `onEvent` (applies an engine
  *   event: `useTypingInput`'s `onEvent`) and `restart()` (the same text
- *   again).
+ *   again, with the latest settings).
  */
 export function useTypingSession(
 	segments: readonly TextSegment[],
@@ -114,11 +120,13 @@ export function useTypingSession(
 		startSession
 	);
 
-	// a new text or new settings: start again before anything is shown
-	// (React's "adjusting state while rendering"; the next render matches)
+	// a new text, or new settings unless the run is finished (its results
+	// stay: owner, 10c), start again before anything is shown (React's
+	// "adjusting state while rendering"; the next render matches)
+	const newSettings = !sameOptions(session.run.options, options);
 	if (
 		session.segments !== segments ||
-		!sameOptions(session.run.options, options)
+		(newSettings && session.run.status !== 'finished')
 	) {
 		dispatch({ type: 'start', segments, options });
 	}
@@ -130,7 +138,7 @@ export function useTypingSession(
 	/** @param event - Typed text, Backspace or a word deleted. */
 	const onEvent = (event: EngineEvent) => dispatch(event);
 
-	/** Starts the same text again with the same settings. */
+	/** Starts the same text again (with the latest settings: see above). */
 	const restart = () => dispatch({ type: 'restart' });
 
 	return { run, metrics, onEvent, restart };

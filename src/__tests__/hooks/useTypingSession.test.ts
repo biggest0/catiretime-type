@@ -82,7 +82,7 @@ describe('useTypingSession', () => {
 		expect(result.current.run.prepared).toBe(prepared);
 	});
 
-	it('restarts when a setting changes', () => {
+	it('restarts when a setting changes mid-run (owner, 10c: 1)', () => {
 		const { result, rerender } = renderSession(AB);
 		act(() => result.current.onEvent({ type: 'insert', text: 'a', t: 0 }));
 
@@ -100,6 +100,82 @@ describe('useTypingSession', () => {
 		rerender({ segments: text, options: { ...OPTIONS, typography: 'exact' } });
 
 		expect(result.current.run.prepared.graphemes).toEqual(['a', '\u2026']);
+	});
+
+	it('keeps a finished run when a setting changes: its results stay (owner, 10c: 2)', () => {
+		const { result, rerender } = renderSession(AB);
+		act(() => result.current.onEvent({ type: 'insert', text: 'a', t: 0 }));
+		act(() => result.current.onEvent({ type: 'insert', text: 'b', t: 2000 }));
+		const finished = result.current.run;
+
+		rerender({ segments: AB, options: { ...OPTIONS, errorMode: 'strict' } });
+
+		expect(result.current.run).toBe(finished);
+		expect(result.current.metrics).not.toBeNull();
+	});
+
+	it('starts the next run with the settings that came after the finish', () => {
+		const { result, rerender } = renderSession(AB);
+		act(() => result.current.onEvent({ type: 'insert', text: 'a', t: 0 }));
+		act(() => result.current.onEvent({ type: 'insert', text: 'b', t: 2000 }));
+		rerender({ segments: AB, options: { ...OPTIONS, errorMode: 'strict' } });
+
+		act(() => result.current.restart());
+
+		expect(result.current.run.status).toBe('idle');
+		expect(result.current.run.options.errorMode).toBe('strict');
+	});
+
+	it('prepares the text again for the next run when the typography changed after the finish', () => {
+		const text = textOf('a\u2026');
+		const { result, rerender } = renderSession(text);
+		// relaxed: the ellipsis is typed as three dots
+		for (const [i, key] of ['a', '.', '.', '.'].entries()) {
+			act(() =>
+				result.current.onEvent({ type: 'insert', text: key, t: i * 1000 })
+			);
+		}
+		expect(result.current.run.status).toBe('finished');
+		rerender({ segments: text, options: { ...OPTIONS, typography: 'exact' } });
+
+		act(() => result.current.restart());
+
+		expect(result.current.run.prepared.graphemes).toEqual(['a', '\u2026']);
+	});
+
+	it('never shows a run with the old settings after a Restart', () => {
+		const shown: string[] = [];
+		const { result, rerender } = renderHook(
+			({ options }: { options: RunOptions }) => {
+				const session = useTypingSession(AB, options);
+				// each run the page commits, by its mode and status
+				useLayoutEffect(() => {
+					shown.push(`${session.run.options.errorMode} ${session.run.status}`);
+				});
+				return session;
+			},
+			{ initialProps: { options: OPTIONS } }
+		);
+		act(() => result.current.onEvent({ type: 'insert', text: 'a', t: 0 }));
+		act(() => result.current.onEvent({ type: 'insert', text: 'b', t: 2000 }));
+		rerender({ options: { ...OPTIONS, errorMode: 'strict' } });
+		shown.length = 0;
+
+		act(() => result.current.restart());
+
+		expect(shown).toEqual(['strict idle']);
+	});
+
+	it('starts a new text at once, even after the finish', () => {
+		const { result, rerender } = renderSession(AB);
+		act(() => result.current.onEvent({ type: 'insert', text: 'a', t: 0 }));
+		act(() => result.current.onEvent({ type: 'insert', text: 'b', t: 2000 }));
+
+		// another language's text: the results were for the other one
+		rerender({ segments: textOf('cd'), options: OPTIONS });
+
+		expect(result.current.run.status).toBe('idle');
+		expect(result.current.run.prepared.graphemes).toEqual(['c', 'd']);
 	});
 
 	it('starts the new text when the text changes', () => {
