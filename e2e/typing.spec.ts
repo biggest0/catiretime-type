@@ -5,7 +5,7 @@ import { stubAnonymousVisitor } from './support/stubApi';
 
 // A whole run on the home page (plan 9.3k, 9.3l, 9.6): the sample typed to
 // its end in the browser's own keyboard events, its results and their
-// chart, then Restart.
+// chart, then Restart. Then the settings' dialog (plan 10a).
 
 test.beforeEach(async ({ page }) => {
 	await stubAnonymousVisitor(page);
@@ -104,4 +104,34 @@ test('a whole run: the sample typed to its end, its results, then Restart', asyn
 	await expect(page.locator('main [data-index]').first()).toHaveClass(
 		/text-typing-pending/
 	);
+});
+
+test('the settings: opened from the gear, closed with Esc, the run kept', async ({
+	page,
+}) => {
+	await page.goto('/');
+	const chars = page.locator('main [data-index]');
+	await expect(chars.first()).toBeVisible();
+	const [firstLine] = await textToType(page);
+	await page.keyboard.type(firstLine[0]);
+	await expect(chars.nth(0)).toHaveClass(/text-typing-correct/);
+
+	// the gear above the text (plan 10a) opens the settings
+	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+	const dialog = page.getByRole('dialog', { name: en.TYPING.SETTINGS });
+	await expect(dialog).toBeVisible();
+	await expect(
+		dialog.getByRole('heading', { name: en.TYPING.SHORTCUTS })
+	).toBeVisible();
+
+	// a letter typed in the dialog stays out of the text
+	await page.keyboard.type('z');
+	await expect(chars.nth(1)).toHaveClass(/text-typing-pending/);
+
+	// Esc closes the dialog only: the run goes on, and the next key types it
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	await expect(chars.nth(0)).toHaveClass(/text-typing-correct/);
+	await page.keyboard.type(firstLine[1]);
+	await expect(chars.nth(1)).toHaveClass(/text-typing-correct/);
 });

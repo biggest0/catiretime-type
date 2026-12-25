@@ -3,6 +3,7 @@ import {
 	cleanup,
 	fireEvent,
 	screen,
+	waitFor,
 	within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -384,5 +385,44 @@ describe('TypingPractice', () => {
 		// cancelled: a press on the text would move focus to the page
 		expect(fireEvent.mouseDown(char(3))).toBe(false);
 		expect(field).toHaveFocus();
+	});
+
+	it('puts the settings’ gear above the text, on the right (owner, 10a)', () => {
+		const { field } = renderPractice();
+
+		const gear = screen.getByRole('button', { name: en.TYPING.SETTINGS });
+		// before the text in the page's order: Shift+Tab from the field
+		// reaches it, Tab still reaches Restart
+		expect(
+			gear.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(gear.parentElement).toHaveClass('justify-end');
+	});
+
+	it('closes the settings on Esc without starting the run again', async () => {
+		const user = userEvent.setup();
+		const { field, char } = renderPractice();
+		type(field, 'insertText', 'é');
+
+		await user.click(screen.getByRole('button', { name: en.TYPING.SETTINGS }));
+		expect(await screen.findByRole('dialog')).toBeInTheDocument();
+		await user.keyboard('{Escape}');
+
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+		);
+		expect(char(0)).toHaveClass('text-typing-correct');
+	});
+
+	it('keeps a letter typed in the open settings out of the text', async () => {
+		const user = userEvent.setup();
+		const { field, char } = renderPractice();
+
+		await user.click(screen.getByRole('button', { name: en.TYPING.SETTINGS }));
+		expect(await screen.findByRole('dialog')).toBeInTheDocument();
+		await user.keyboard('a');
+
+		expect(field).not.toHaveFocus();
+		expect(char(1)).toHaveClass('text-typing-pending');
 	});
 });
