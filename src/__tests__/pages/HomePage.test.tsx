@@ -228,6 +228,27 @@ describe('HomePage', () => {
 		);
 	});
 
+	it('draws the text in the saved font, the run kept on a change (plan 10g)', () => {
+		const { field, container } = renderHome();
+		insert(field, 'x');
+		const surface = () =>
+			container.querySelector('[aria-hidden="true"].overflow-hidden');
+
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { font: 'plex-mono' } })
+		);
+		act(() => {
+			window.dispatchEvent(new StorageEvent('storage', { key: APP_SETTING }));
+		});
+
+		expect(surface()).toHaveClass('font-plex-mono');
+		// the wrong first key still shows: the same run
+		expect(container.querySelector('[data-index="0"]')).toHaveClass(
+			'text-typing-incorrect'
+		);
+	});
+
 	it('names the page for screen readers only: the text is the page', () => {
 		renderHome();
 

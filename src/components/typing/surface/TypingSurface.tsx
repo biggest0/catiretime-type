@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import type {
 	FontSize,
 	TypingDisplay,
+	TypingFont,
 	VisibleLines,
 } from '@/types/localStorageTypes';
 import type { RunState } from '@/types/typingTypes';
@@ -33,10 +34,23 @@ const TEXT_SIZE: Record<FontSize, string> = {
 	xl: 'text-3xl',
 };
 
+/**
+ * Each typing font's class (plan 10g): the style's own text font, or IBM
+ * Plex Mono (owner, 10g: b3). A new font is a line here and its `--font-*`
+ * in index.css.
+ */
+const TYPEFACE: Record<TypingFont, string> = {
+	style: 'font-typing',
+	'plex-mono': 'font-plex-mono',
+};
+
 interface TypingSurfaceProps {
 	/** The run to draw: its text, its characters' states, its settings. */
 	run: RunState;
-	/** How to draw it: the caret's look and motion (plan 10d). */
+	/**
+	 * How to draw it: the caret's look and motion (plan 10d), the lines and
+	 * size (10f), the font (10g).
+	 */
 	display: TypingDisplay;
 }
 
@@ -53,7 +67,8 @@ interface TypingSurfaceProps {
  * size: the text moves up by whole lines so the caret stays on the second
  * (with five too: owner, 10f: 1a, more of the text ahead), sliding (owner, 9.3b), also when the caret
  * jumps (owner, 10d: 2a): the slide keeps a reader's place.
- * The caret is drawn in the `display` settings' look (10d).
+ * The caret is drawn in the `display` settings' look (10d), the text in
+ * their font (10g): the style's own, or a monospace.
  *
  * Hidden from screen readers: the typing field speaks for it (plan 9.3).
  *
@@ -73,7 +88,8 @@ export default function TypingSurface({ run, display }: TypingSurfaceProps) {
 		<div
 			aria-hidden="true"
 			className={cn(
-				'overflow-hidden font-typing',
+				'overflow-hidden',
+				TYPEFACE[display.font],
 				WINDOW_HEIGHT[display.visibleLines],
 				TEXT_SIZE[display.fontSize],
 				// the size and the line height here, so `lh` is the text's line;

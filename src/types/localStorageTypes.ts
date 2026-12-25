@@ -29,10 +29,18 @@ export type VisibleLines = 3 | 5;
 export type FontSize = 'md' | 'lg' | 'xl';
 
 /**
+ * The typing text's font (plan 10g): the visual style's own text font
+ * (`style`: Tinos in Classic, Figtree in Modern), or IBM Plex Mono, a
+ * monospace (owner, 10g: b3). More fonts may join (owner): each is one
+ * more value here.
+ */
+export type TypingFont = 'style' | 'plex-mono';
+
+/**
  * The typing settings (plan §3.5): the three a run reads (9.3f) and the
  * display ones, each joining with the component that reads it (Phase 10:
  * the caret's in 10d, the live figures' in 10e, the lines and size in
- * 10f); the drill ones in Phase 12 (D22).
+ * 10f, the font in 10g); the drill ones in Phase 12 (D22).
  */
 export interface TypingSetting {
 	/** Whether a wrong key holds the caret (`strict`) or moves on. */
@@ -56,6 +64,8 @@ export interface TypingSetting {
 	visibleLines: VisibleLines;
 	/** The text's size (display, plan 10f). */
 	fontSize: FontSize;
+	/** The text's font (display, plan 10g). */
+	font: TypingFont;
 }
 
 /**
@@ -70,6 +80,7 @@ export type TypingDisplay = Pick<
 	| 'showLiveAccuracy'
 	| 'visibleLines'
 	| 'fontSize'
+	| 'font'
 >;
 
 /**

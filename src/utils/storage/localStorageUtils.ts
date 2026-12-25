@@ -4,6 +4,7 @@ import type {
 	CaretStyle,
 	FontSize,
 	ThemeMode,
+	TypingFont,
 	TypingSetting,
 	VisibleLines,
 	VisualStyle,
@@ -21,6 +22,7 @@ const DEFAULT_TYPING: TypingSetting = {
 	showLiveAccuracy: false,
 	visibleLines: 3,
 	fontSize: 'md',
+	font: 'style',
 };
 
 /**
@@ -125,6 +127,16 @@ function isFontSize(value: unknown): value is FontSize {
 }
 
 /**
+ * Checks that a stored value is one of the typing fonts (plan 10g).
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `'style'` or `'plex-mono'`.
+ */
+function isTypingFont(value: unknown): value is TypingFont {
+	return value === 'style' || value === 'plex-mono';
+}
+
+/**
  * A stored on/off setting: a real boolean only, so `"false"` or `0` isn't
  * taken for one.
  *
@@ -158,6 +170,7 @@ function readTyping(stored: unknown): TypingSetting {
 		showLiveAccuracy,
 		visibleLines,
 		fontSize,
+		font,
 	} = stored as Record<string, unknown>;
 	return {
 		errorMode: isErrorMode(errorMode) ? errorMode : DEFAULT_TYPING.errorMode,
@@ -180,6 +193,7 @@ function readTyping(stored: unknown): TypingSetting {
 			? visibleLines
 			: DEFAULT_TYPING.visibleLines,
 		fontSize: isFontSize(fontSize) ? fontSize : DEFAULT_TYPING.fontSize,
+		font: isTypingFont(font) ? font : DEFAULT_TYPING.font,
 	};
 }
 

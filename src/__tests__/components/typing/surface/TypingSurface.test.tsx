@@ -77,6 +77,7 @@ const DISPLAY: TypingDisplay = {
 	showLiveAccuracy: false,
 	visibleLines: 3,
 	fontSize: 'md',
+	font: 'style',
 };
 
 /**
@@ -260,6 +261,24 @@ describe('TypingSurface', () => {
 
 		// the size and the line height on the window, so `lh` is the text's
 		expect(surface).toHaveClass(size, 'leading-relaxed');
+	});
+
+	it("draws the text in the style's own font by default (plan 10g)", () => {
+		const { surface } = renderSurface(runOf(ONE_LINE));
+
+		expect(surface).toHaveClass('font-typing');
+		expect(surface).not.toHaveClass('font-plex-mono');
+	});
+
+	it('draws the text in IBM Plex Mono when chosen (owner, 10g: b3)', () => {
+		const { surface } = renderSurface(runOf(ONE_LINE), {
+			...DISPLAY,
+			font: 'plex-mono',
+		});
+
+		// the chosen font's class only (cn() keeps the last font class too)
+		expect(surface).toHaveClass('font-plex-mono');
+		expect(surface).not.toHaveClass('font-typing');
 	});
 
 	it('keeps the caret on the second line with five lines too (owner, 10f: 1a)', () => {

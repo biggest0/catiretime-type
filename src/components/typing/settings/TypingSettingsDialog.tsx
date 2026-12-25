@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { LuSettings } from 'react-icons/lu';
 
 import { SegmentedChoice } from '@/components/common/form/SegmentedChoice';
+import { SelectChoice } from '@/components/common/form/SelectChoice';
 import { Button } from '@/components/ui/Button';
 import {
 	Dialog,
@@ -11,6 +12,7 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from '@/components/ui/Dialog';
+import { STYLE_FONT_NAME, TYPING_FONT_NAME } from '@/constants/typingFonts';
 import { useAppSettings } from '@/hooks/useAppSettings';
 
 interface KeysProps {
@@ -42,12 +44,12 @@ function Keys({ keys }: KeysProps) {
  * under the text; the text's filters and search join this row on its left
  * in Phase 11), opening a dialog: the accuracy settings first (10b), each a
  * `SegmentedChoice` saved at once (owner, 10b: 2a, no Save button, as the
- * theme), the display settings (10d: the caret's look and motion; 10e:
+ * theme; the font a `SelectChoice` dropdown, 10g), the display settings (10d: the caret's look and motion; 10e:
  * the live speed and accuracy, on or off; 10f: the lines and the text's
- * size; applied at once, never a new run), then the keyboard shortcuts
- * (10a). A change starts a new run: the
- * home page passes the saved settings to the run, which restarts on new
- * ones (9.3f); asking first, mid-run, comes in 10c.
+ * size; 10g: the font; applied at once, never a new run), then the
+ * keyboard shortcuts (10a). An accuracy change starts a new run: the home
+ * page passes the saved settings to the run, which restarts on new ones
+ * (9.3f), mid-run too, without asking (owner, 10c: 1).
  *
  * The gear has no visible word: its name is for screen readers, and the
  * same words are its tooltip, as for the theme button. While the dialog is
@@ -266,6 +268,26 @@ export default function TypingSettingsDialog() {
 									value: '5',
 									label: t('TYPING.LINES_5'),
 									description: t('TYPING.LINES_5_HINT'),
+								},
+							]}
+						/>
+						{/* 10g: a dropdown, as more fonts will join (owner), each
+						    by its name: the style's own first, named for the
+						    style shown (Tinos or Figtree), never "Default" */}
+						<SelectChoice
+							label={t('TYPING.SETTING_FONT')}
+							value={typing.font}
+							onChange={(font) => updateTyping({ font })}
+							options={[
+								{
+									value: 'style',
+									label: STYLE_FONT_NAME[appSetting.visualStyle],
+									description: t('TYPING.FONT_STYLE_HINT'),
+								},
+								{
+									value: 'plex-mono',
+									label: TYPING_FONT_NAME['plex-mono'],
+									description: t('TYPING.FONT_PLEX_MONO_HINT'),
 								},
 							]}
 						/>

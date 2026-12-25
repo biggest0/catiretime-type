@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { APP_SETTING } from '@/constants/keys';
+import { STYLE_FONT_NAME, TYPING_FONT_NAME } from '@/constants/typingFonts';
 import TypingSettingsDialog from '@/components/typing/settings/TypingSettingsDialog';
 import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
@@ -140,6 +141,7 @@ describe('TypingSettingsDialog', () => {
 			showLiveAccuracy: false,
 			visibleLines: 3,
 			fontSize: 'md',
+			font: 'style',
 		});
 		// still open: a choice doesn't close it
 		expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -254,6 +256,41 @@ describe('TypingSettingsDialog', () => {
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
 			{ visibleLines: 5, fontSize: 'xl' }
 		);
+	});
+
+	it("lists the fonts by name in a dropdown, the style's own first, and saves a choice (owner, 10g)", async () => {
+		await userEvent.click(renderSettings());
+		const font = screen.getByRole('combobox', {
+			name: en.TYPING.SETTING_FONT,
+		});
+
+		// Classic's text font by its name, not "Default" (owner)
+		expect(font).toHaveDisplayValue(STYLE_FONT_NAME.classic);
+		expect(
+			within(font)
+				.getAllByRole('option')
+				.map((option) => option.textContent)
+		).toEqual([STYLE_FONT_NAME.classic, TYPING_FONT_NAME['plex-mono']]);
+		expect(font).toHaveAccessibleDescription(en.TYPING.FONT_STYLE_HINT);
+
+		await userEvent.selectOptions(font, TYPING_FONT_NAME['plex-mono']);
+
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
+			{ font: 'plex-mono' }
+		);
+		expect(font).toHaveAccessibleDescription(en.TYPING.FONT_PLEX_MONO_HINT);
+	});
+
+	it("names Modern's own font in the Modern style", async () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ visualStyle: 'modern' })
+		);
+		await userEvent.click(renderSettings());
+
+		expect(
+			screen.getByRole('combobox', { name: en.TYPING.SETTING_FONT })
+		).toHaveDisplayValue(STYLE_FONT_NAME.modern);
 	});
 
 	it('says the caret jumps anyway when the device asks for less motion', async () => {

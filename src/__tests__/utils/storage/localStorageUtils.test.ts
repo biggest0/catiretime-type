@@ -18,6 +18,8 @@ const TYPING_DEFAULTS = {
 	visibleLines: 3,
 	// owner, after 10f: Medium the default
 	fontSize: 'md',
+	// the style's own font (plan 10g)
+	font: 'style',
 };
 
 /** What a first-time visitor gets. */
@@ -188,6 +190,7 @@ describe('getAppSetting: the typing settings (plan 9.3f)', () => {
 		['visibleLines', 5],
 		['fontSize', 'lg'],
 		['fontSize', 'xl'],
+		['font', 'plex-mono'],
 	])('keeps a saved %s (%s), the others at their defaults', (field, value) => {
 		saveTyping({ [field]: value });
 
@@ -211,6 +214,9 @@ describe('getAppSetting: the typing settings (plan 9.3f)', () => {
 		['visibleLines', 4],
 		['visibleLines', '5'],
 		['fontSize', 'huge'],
+		// a font by its value, never its name
+		['font', 'IBM Plex Mono'],
+		['font', 'mono'],
 	])(
 		'gives an invalid %s (%s) its default, keeping the others',
 		(field, value) => {
@@ -275,6 +281,7 @@ describe('setAppSetting', () => {
 				showLiveAccuracy: true,
 				visibleLines: 5,
 				fontSize: 'xl',
+				font: 'plex-mono',
 			},
 		});
 
@@ -291,6 +298,7 @@ describe('setAppSetting', () => {
 				showLiveAccuracy: true,
 				visibleLines: 5,
 				fontSize: 'xl',
+				font: 'plex-mono',
 			},
 		};
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toEqual(saved);
@@ -316,6 +324,7 @@ describe('setAppSetting', () => {
 					showLiveAccuracy: false,
 					visibleLines: 3,
 					fontSize: 'lg',
+					font: 'style',
 				},
 			})
 		).not.toThrow();

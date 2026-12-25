@@ -37,6 +37,7 @@ const DISPLAY: TypingDisplay = {
 	showLiveAccuracy: false,
 	visibleLines: 3,
 	fontSize: 'md',
+	font: 'style',
 };
 
 /**

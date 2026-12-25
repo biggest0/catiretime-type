@@ -11,6 +11,9 @@
 /* the Modern style's font: one variable file per script holds every weight
    (300-900); its files download only on a page that uses it */
 @import '@fontsource-variable/figtree/wght.css';
+/* a typing font the visitor can choose (plan 10g): one weight, the text
+   being typed is never bold; its files download only once it's chosen */
+@import '@fontsource/ibm-plex-mono/400.css';
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
@@ -331,8 +334,12 @@
 	--font-body: var(--typeface-body);
 	--font-heading: var(--typeface-heading);
 	/* the typed text: the style's text font, Tinos or Figtree (owner, plan
-	   9.3a; a monospace choice comes with the settings, Phase 10) */
+	   9.3a), unless the visitor chooses another in the typing settings */
 	--font-typing: var(--typeface-body);
+	/* the typing fonts a visitor can choose (plan 10g): named by the font,
+	   since that's how the visitor picks it, the same in every style; the
+	   device's monospace while the file downloads, so the widths hold */
+	--font-plex-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
 	/* page width: max-w-page */
 	--container-page: var(--page-width);

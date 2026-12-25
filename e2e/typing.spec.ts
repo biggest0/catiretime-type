@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { APP_SETTING } from '../src/constants/keys';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
 import { stubAnonymousVisitor } from './support/stubApi';
 
@@ -382,3 +383,90 @@ test('the lines and text size from the settings: a taller window, bigger text, t
 	expect(Math.abs(caret!.x - next!.x)).toBeLessThanOrEqual(1);
 	expect(Math.abs(caret!.height - next!.height)).toBeLessThanOrEqual(1);
 });
+
+test('the font from the settings: IBM Plex Mono, downloaded only once chosen, the run kept', async ({
+	page,
+}) => {
+	const plexFiles: string[] = [];
+	page.on('request', (request) => {
+		if (request.url().includes('/ibm-plex-mono-'))
+			plexFiles.push(request.url());
+	});
+	await page.goto('/');
+	const chars = page.locator('main [data-index]');
+	await expect(chars.first()).toBeVisible();
+	await page.evaluate(() => document.fonts.ready);
+	// declared for every page, but a font is fetched only when text uses it
+	expect(plexFiles).toEqual([]);
+	const [firstLine] = await textToType(page);
+	await page.keyboard.type(firstLine[0]);
+
+	// a display setting (plan 10g): applied at once, never a new run
+	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+	await page
+		.getByRole('combobox', { name: en.TYPING.SETTING_FONT })
+		.selectOption({ label: 'IBM Plex Mono' });
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toBeHidden();
+	await expect(chars.nth(0)).toHaveClass(/text-typing-correct/);
+	await page.evaluate(() => document.fonts.ready);
+
+	// the Latin file only, for an English text, and the text drawn in it
+	expect(plexFiles).toHaveLength(1);
+	// the build adds a hash to the name
+	expect(plexFiles[0]).toMatch(
+		/\/ibm-plex-mono-latin-400-normal-[\w-]+\.woff2$/
+	);
+	// Chromium writes the name in quotes, Firefox and WebKit don't
+	await expect(chars.nth(0)).toHaveCSS('font-family', /^"?IBM Plex Mono/);
+	expect(
+		await page.evaluate(() => document.fonts.check('20px "IBM Plex Mono"'))
+	).toBe(true);
+	// a monospace: every letter as wide
+	const widths = await chars.evaluateAll((spans) =>
+		spans
+			.filter((span) => /\p{L}/u.test(span.textContent ?? ''))
+			.map((span) => span.getBoundingClientRect().width)
+	);
+	expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(0.1);
+
+	// the caret still on the next character, in the new font
+	const [caret, next] = await Promise.all([
+		page.locator('main [data-caret]').boundingBox(),
+		chars.nth(1).boundingBox(),
+	]);
+	expect(Math.abs(caret!.x - next!.x)).toBeLessThanOrEqual(1);
+});
+
+for (const style of ['classic', 'modern'] as const) {
+	test(`the first font in the settings is named for the font the text is drawn in (${style})`, async ({
+		page,
+	}) => {
+		await page.addInitScript(
+			([settingKey, visualStyle]) => {
+				localStorage.setItem(
+					settingKey,
+					JSON.stringify({ themeMode: 'light', visualStyle })
+				);
+			},
+			[APP_SETTING, style] as const
+		);
+		await page.goto('/');
+		const first = page.locator('main [data-index]').first();
+		await expect(first).toBeVisible();
+
+		await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+		const font = page.getByRole('combobox', { name: en.TYPING.SETTING_FONT });
+		const shown = await font.evaluate(
+			(select: HTMLSelectElement) => select.selectedOptions[0].textContent
+		);
+
+		// owner, 10g: the font's own name, so it must be the one in use
+		// (Tinos; Figtree, whose family is "Figtree Variable"); Chromium
+		// quotes the family, Firefox and WebKit don't
+		const family = await first.evaluate(
+			(char) => getComputedStyle(char).fontFamily
+		);
+		expect(family.replace(/^"/, '').startsWith(shown!)).toBe(true);
+	});
+}

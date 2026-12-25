@@ -35,6 +35,7 @@ export default function HomePage() {
 		showLiveAccuracy,
 		visibleLines,
 		fontSize,
+		font,
 	} = useAppSettings().appSetting.typing;
 
 	return (
@@ -55,6 +56,7 @@ export default function HomePage() {
 						showLiveAccuracy,
 						visibleLines,
 						fontSize,
+						font,
 					}}
 				/>
 			</div>

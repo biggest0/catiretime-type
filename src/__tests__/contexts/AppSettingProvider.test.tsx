@@ -203,6 +203,7 @@ describe('AppSettingProvider', () => {
 			showLiveAccuracy: false,
 			visibleLines: 3,
 			fontSize: 'md',
+			font: 'style',
 		});
 	});
 
@@ -226,6 +227,7 @@ describe('AppSettingProvider', () => {
 			showLiveAccuracy: false,
 			visibleLines: 3,
 			fontSize: 'md',
+			font: 'style',
 		};
 		expect(result.current.appSetting.typing).toEqual(expected);
 		const saved = JSON.parse(localStorage.getItem(APP_SETTING)!);

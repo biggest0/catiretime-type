@@ -401,9 +401,10 @@ test(`the typing settings fit at ${NARROWEST} px in French Classic`, async ({
 			.filter((key) => key.getClientRects().length > 1)
 			.map((key) => key.textContent);
 		// each setting's options inside the panel's padding (plan 10f: the
-		// longest row, "Moyenne · Grande · Très grande")
+		// longest row, "Moyenne · Grande · Très grande"), the font's
+		// dropdown too (10g)
 		const inner = panel.getBoundingClientRect().right - 24;
-		const optionsPast = [...panel.querySelectorAll('[role="radio"]')]
+		const optionsPast = [...panel.querySelectorAll('[role="radio"], select')]
 			.filter((option) => option.getBoundingClientRect().right > inner + 0.5)
 			.map((option) => option.textContent);
 		return {
