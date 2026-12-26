@@ -60,14 +60,16 @@ export type TextKind = (typeof TEXT_KINDS)[number];
 
 /**
  * The typing page's query parameters, by name (plan D21, 11d):
- * `/?kind=article&id=0ca44d28-…`. `src/utils/typing/typingQuery.ts` reads
- * them. More join with the steps that use them (the paragraphs, 11e).
+ * `/?kind=article&id=0ca44d28-…&from=2`. `src/utils/typing/typingQuery.ts`
+ * reads and writes them.
  */
 export const TYPING_QUERY = {
 	/** The kind of text, one of `TEXT_KINDS`. */
 	KIND: 'kind',
 	/** The text's id in its kind. */
 	ID: 'id',
+	/** The paragraph a run starts from, from 1 (plan 11e; owner: 4a). */
+	FROM: 'from',
 } as const;
 
 /** Paths with parameters, for `<Route path>` only. */

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 
@@ -6,22 +7,27 @@ import { PageMeta } from '@/components/common/seo/PageMeta';
 import { TextStatus } from '@/components/typing/content/TextStatus';
 import TypingSettingsDialog from '@/components/typing/settings/TypingSettingsDialog';
 import TypingPractice from '@/components/typing/TypingPractice';
+import type { NextAction } from '@/components/typing/toolbar/TypingToolbar';
 import { TEXT_LINK } from '@/components/ui/textLink';
 import { PAGE_ROUTES } from '@/constants/routes';
 import { useAppSettings } from '@/hooks/useAppSettings';
 import { useLanguage } from '@/hooks/useLanguage';
-import { useTypingContent } from '@/hooks/useTypingContent';
+import { type NextText, useTypingContent } from '@/hooks/useTypingContent';
 import { localePath } from '@/i18n/languageAddress';
 import { focusPageStart } from '@/utils/a11y/pageFocus';
-import { readTextRequest } from '@/utils/typing/typingQuery';
+import { articleQuery, readTextRequest } from '@/utils/typing/typingQuery';
 
 /**
  * The home page, the typing page (plan D21, 9.3d). Its address says what
- * to type (11d): an article (`/?kind=article&id=…`, loaded from the
- * backend in the page's language and credited under the text, "From
- * Çatire Time"), or the sample text (a bare address, or anything it can't
- * load yet: owner, 11d: 4a), in the page's language either way (another
- * language, another run). While an article loads, if it isn't found, or if
+ * to type (11d): a run of an article's paragraphs (`/?kind=article&id=…`,
+ * as many as the Paragraphs setting says from the address's `from`: 11e;
+ * loaded from the backend in the page's language and credited under the
+ * text, "From Çatire Time"), or a backup text (a bare address, or anything
+ * it can't load yet: owner, 11d: 4a), in the page's language either way
+ * (another language, another run). Next, under the results, goes on to the
+ * article's next paragraphs, then to the backup texts, which take turns
+ * (owner, 11e); which one is shown is kept here, not in the address (4a),
+ * so a reload starts at the first. While an article loads, if it isn't found, or if
  * loading fails, a message takes the text's place (`TextStatus`; owner,
  * 11d: 1a, 2a, 3a), and the page stays: it's the home page, searchable,
  * `PageMeta` unchanged (the query isn't part of its search address).
@@ -42,13 +48,15 @@ export default function HomePage() {
 	const { t } = useTranslation();
 	const language = useLanguage();
 	const [params] = useSearchParams();
-	const content = useTypingContent(readTextRequest(params));
+	// which backup text: they take turns on Next (owner, 11e)
+	const [backup, setBackup] = useState(0);
 	// by name: the display settings must not reach the run, where any
 	// change of its settings starts it again; they go to the drawing
 	const {
 		errorMode,
 		typography,
 		lineBreaks,
+		paragraphsPerRun,
 		caretStyle,
 		smoothCaret,
 		showLiveWpm,
@@ -57,6 +65,29 @@ export default function HomePage() {
 		fontSize,
 		font,
 	} = useAppSettings().appSetting.typing;
+	const content = useTypingContent(readTextRequest(params), {
+		paragraphs: paragraphsPerRun,
+		backup,
+	});
+
+	/**
+	 * What Next does for what comes next: a link to an address (the
+	 * article's next paragraphs, or the backup texts at `/`), or the other
+	 * backup text, which has no address.
+	 *
+	 * @param next - What comes next.
+	 * @returns Next's action.
+	 */
+	const nextAction = (next: NextText): NextAction => {
+		const home = localePath(PAGE_ROUTES.HOME, language);
+		if (next.type === 'article') {
+			return {
+				to: { pathname: home, search: articleQuery(next.id, next.from) },
+			};
+		}
+		if (next.type === 'backup') return { to: home };
+		return { onSelect: () => setBackup((shown) => shown + 1) };
+	};
 
 	/** Try Again's click: ask again, then focus the page's start (the button goes). */
 	const retry = () => {
@@ -93,6 +124,7 @@ export default function HomePage() {
 							font,
 						}}
 						credit={content.text ?? undefined}
+						next={nextAction(content.next)}
 					/>
 				) : (
 					<TextStatus display={{ visibleLines, fontSize }}>

@@ -7,7 +7,9 @@ import ProgressBar from '@/components/typing/stats/ProgressBar';
 import TextLength from '@/components/typing/stats/TextLength';
 import HiddenInput from '@/components/typing/surface/HiddenInput';
 import TypingSurface from '@/components/typing/surface/TypingSurface';
-import TypingToolbar from '@/components/typing/toolbar/TypingToolbar';
+import TypingToolbar, {
+	type NextAction,
+} from '@/components/typing/toolbar/TypingToolbar';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useTypeToFocus } from '@/hooks/useTypeToFocus';
 import { useTypingInput } from '@/hooks/useTypingInput';
@@ -33,6 +35,8 @@ interface TypingPracticeProps {
 	display: TypingDisplay;
 	/** The text's credit, for an article (plan 11d); none for the sample. */
 	credit?: Pick<TypingText, 'title' | 'attribution'>;
+	/** What Next does, offered beside Restart once the run is finished (11e). */
+	next?: NextAction;
 }
 
 /**
@@ -42,8 +46,10 @@ interface TypingPracticeProps {
  * typed (`ProgressBar`), its length and the live figures under that
  * (`TextLength`, `LiveStats`: one row, 9.3i), the text's credit when it
  * has one (`AttributionLine`, an article's: "From Çatire Time", 11d) and
- * Restart (`TypingToolbar`, 9.3h). The settings' gear above it is the
- * page's (11d). Once the run is finished, its results take the text's
+ * Restart (`TypingToolbar`, 9.3h), with Next beside it once the run is
+ * finished (11e: after a Next that stays on the page, focus goes back to
+ * the field, as after Restart). The settings' gear above it is the page's
+ * (11d). Once the run is finished, its results take the text's
  * place (`ResultsPanel`; owner, 9.3k: 1a), above the bar, full; the field
  * stays, so focus keeps its place and Esc still restarts. Esc or Restart starts
  * again; after Restart, focus goes back to the field so the next key
@@ -59,8 +65,8 @@ interface TypingPracticeProps {
  * the click puts focus in the field: a press on text takes focus away from
  * the field (measured in all three browsers).
  *
- * @param props - The text, the run's settings, the display settings and
- *   the text's credit.
+ * @param props - The text, the run's settings, the display settings, the
+ *   text's credit and what Next does.
  * @returns The run on screen.
  */
 export default function TypingPractice({
@@ -68,6 +74,7 @@ export default function TypingPractice({
 	options,
 	display,
 	credit,
+	next,
 }: TypingPracticeProps) {
 	const { t } = useTranslation();
 	const language = useLanguage();
@@ -92,6 +99,22 @@ export default function TypingPractice({
 		restart();
 		focusField();
 	};
+
+	// Next, once finished; one that stays on the page (a backup text) puts
+	// the keys back in the field, as Restart does; one that goes to an
+	// address leaves focus to the new page (its heading)
+	let nextAction: NextAction | undefined;
+	if (finished && next) {
+		nextAction =
+			'to' in next
+				? next
+				: {
+						onSelect: () => {
+							next.onSelect();
+							focusField();
+						},
+					};
+	}
 
 	// what screen readers hear at the finish, once
 	let summary = '';
@@ -142,7 +165,7 @@ export default function TypingPractice({
 			<p role="status" className="sr-only">
 				{summary}
 			</p>
-			<TypingToolbar onRestart={restartFromButton} />
+			<TypingToolbar onRestart={restartFromButton} next={nextAction} />
 		</div>
 	);
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { TYPING_QUERY } from '@/constants/routes';
-import { readTextRequest } from '@/utils/typing/typingQuery';
+import { articleQuery, readTextRequest } from '@/utils/typing/typingQuery';
 
 const ID = '0ca44d28-1e3a-494d-bfbb-23948b6d4e96';
 
@@ -15,12 +15,29 @@ const requestFor = (query: string) =>
 	readTextRequest(new URLSearchParams(query));
 
 describe('readTextRequest', () => {
-	it('asks for an article by its id', () => {
+	it('asks for an article by its id, from its first paragraph', () => {
 		expect(requestFor(`?kind=article&id=${ID}`)).toEqual({
 			type: 'article',
 			id: ID,
+			from: 1,
 		});
 	});
+
+	it('starts from the paragraph the address names (owner, 11e: 4a)', () => {
+		expect(requestFor(`?kind=article&id=${ID}&from=2`)).toMatchObject({
+			from: 2,
+		});
+	});
+
+	it.each(['0', '-1', 'two', '1.5', '2x', '', '1000'])(
+		'starts from the first paragraph for a from of %j, which is no paragraph',
+		(from) => {
+			expect(requestFor(`?kind=article&id=${ID}&from=${from}`)).toMatchObject({
+				type: 'article',
+				from: 1,
+			});
+		}
+	);
 
 	it('reads the parameters by their names in TYPING_QUERY', () => {
 		const params = new URLSearchParams({
@@ -28,7 +45,11 @@ describe('readTextRequest', () => {
 			[TYPING_QUERY.ID]: ID,
 		});
 
-		expect(readTextRequest(params)).toEqual({ type: 'article', id: ID });
+		expect(readTextRequest(params)).toEqual({
+			type: 'article',
+			id: ID,
+			from: 1,
+		});
 	});
 
 	it.each([
@@ -59,4 +80,23 @@ describe('readTextRequest', () => {
 			expect(readTextRequest(params)).toEqual({ type: 'notFound' });
 		}
 	);
+});
+
+describe('articleQuery', () => {
+	it('writes the query for an article from its first paragraph, without a from', () => {
+		expect(articleQuery(ID)).toBe(`?kind=article&id=${ID}`);
+		expect(articleQuery(ID, 1)).toBe(`?kind=article&id=${ID}`);
+	});
+
+	it('writes the paragraph to start from after the first', () => {
+		expect(articleQuery(ID, 3)).toBe(`?kind=article&id=${ID}&from=3`);
+	});
+
+	it('reads back as what it wrote', () => {
+		expect(readTextRequest(new URLSearchParams(articleQuery(ID, 2)))).toEqual({
+			type: 'article',
+			id: ID,
+			from: 2,
+		});
+	});
 });

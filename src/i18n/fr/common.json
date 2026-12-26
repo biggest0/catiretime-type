@@ -245,6 +245,7 @@
     "ACCURACY_VALUE": "{{value}} de précision",
     "WPM": "{{value}} mots/min",
     "RESTART": "Recommencer",
+    "NEXT": "Suivant",
     "SETTINGS": "Paramètres de frappe",
     "SETTING_ACCURACY": "Précision",
     "SETTING_ERROR_MODE": "Erreurs",

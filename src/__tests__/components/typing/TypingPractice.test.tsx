@@ -6,6 +6,7 @@ import {
 	within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -53,16 +54,21 @@ const CREDIT = {
  * Renders a run of `TEXT` and gives its parts.
  *
  * @param credit - The text's credit, if it has one (an article's).
+ * @param next - What Next goes to (plan 11e), if anything.
  * @returns The typing field, a character by index, and Testing Library's
  *   result.
  */
-function renderPractice(credit?: typeof CREDIT) {
+function renderPractice(
+	credit?: typeof CREDIT,
+	next?: ComponentProps<typeof TypingPractice>['next']
+) {
 	const result = renderWithProviders(
 		<TypingPractice
 			segments={TEXT}
 			options={OPTIONS}
 			display={DISPLAY}
 			credit={credit}
+			next={next}
 		/>
 	);
 	const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
@@ -474,5 +480,30 @@ describe('TypingPractice', () => {
 		renderPractice();
 
 		expect(screen.queryByRole('link')).not.toBeInTheDocument();
+	});
+
+	it('offers Next only once the run is finished (owner, 11e: 2a)', async () => {
+		const { field } = renderPractice(undefined, { to: '/next' });
+		expect(screen.queryByText(en.TYPING.NEXT)).not.toBeInTheDocument();
+
+		typeAllRight(field);
+		await findResults();
+
+		expect(screen.getByRole('link', { name: en.TYPING.NEXT })).toHaveAttribute(
+			'href',
+			'/next'
+		);
+	});
+
+	it('puts focus back in the field after a Next that stays on the page', async () => {
+		const onSelect = vi.fn<() => void>();
+		const { field } = renderPractice(undefined, { onSelect });
+		typeAllRight(field);
+		await findResults();
+
+		await userEvent.click(screen.getByRole('button', { name: en.TYPING.NEXT }));
+
+		expect(onSelect).toHaveBeenCalledOnce();
+		expect(field).toHaveFocus();
 	});
 });

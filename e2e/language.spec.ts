@@ -371,6 +371,49 @@ test(`the section bar fits at ${NARROWEST} px in French Classic`, async ({
 	).toBeLessThanOrEqual(NARROWEST);
 });
 
+// A finished run's Restart and Next (plan 11e) side by side, or one under
+// the other where they don't fit, never cut off or past the screen.
+test(`the results' Restart and Next fit at ${NARROWEST} px in French Classic`, async ({
+	page,
+}) => {
+	await page.addInitScript(
+		([languageKey, settingKey]) => {
+			localStorage.setItem(languageKey, 'fr');
+			localStorage.setItem(
+				settingKey,
+				JSON.stringify({ themeMode: 'light', visualStyle: 'classic' })
+			);
+		},
+		[UI_LANGUAGE, APP_SETTING]
+	);
+	await page.setViewportSize({ width: NARROWEST, height: 760 });
+	await page.goto('/fr/');
+	await page.evaluate(() => document.fonts.ready);
+	await expect(page.getByRole('textbox')).toBeAttached();
+
+	// lenient (the default): any key moves the caret on, so one key per
+	// character drawn finishes the backup text
+	const characters = await page.locator('main [data-index]').count();
+	await page.keyboard.type('x'.repeat(characters));
+	const restart = page.getByRole('button', { name: fr.TYPING.RESTART });
+	const next = page.getByRole('button', { name: fr.TYPING.NEXT });
+	await expect(next).toBeVisible();
+
+	for (const control of [restart, next]) {
+		const fit = await control.evaluate((element) => {
+			const text = document.createRange();
+			text.selectNodeContents(element);
+			const drawn = text.getBoundingClientRect();
+			const box = element.getBoundingClientRect();
+			return {
+				label: drawn.left >= box.left - 1 && drawn.right <= box.right + 1,
+				screen: box.left >= 0 && box.right <= window.innerWidth,
+			};
+		});
+		expect(fit).toEqual({ label: true, screen: true });
+	}
+});
+
 // The typing settings' dialog (plan 10a) at its narrowest, in French
 // Classic's spaced capitals: its title clears the close button (it ran
 // under it, measured), and no key's name breaks inside its box.

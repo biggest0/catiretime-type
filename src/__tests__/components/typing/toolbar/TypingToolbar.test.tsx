@@ -47,4 +47,53 @@ describe('TypingToolbar', () => {
 		// the icon is drawn, not read: the button's name is its word
 		expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
 	});
+
+	it('offers Next beside Restart, a link when the next text has an address (plan 11e)', () => {
+		renderWithProviders(
+			<TypingToolbar
+				onRestart={() => {}}
+				next={{ to: '/?kind=article&id=a&from=2' }}
+			/>
+		);
+
+		const next = screen.getByRole('link', { name: en.TYPING.NEXT });
+		expect(next).toHaveAttribute('href', '/?kind=article&id=a&from=2');
+		// after Restart in the page's order: Tab reaches Restart, then Next
+		const restart = screen.getByRole('button', { name: en.TYPING.RESTART });
+		expect(
+			restart.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		// the same look as Restart, its icon drawn, not read
+		expect(next).toHaveClass('border-border');
+		expect(next.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+	});
+
+	it('offers Next as a button when the next text has no address of its own', async () => {
+		const onSelect = vi.fn<() => void>();
+		renderWithProviders(
+			<TypingToolbar onRestart={() => {}} next={{ onSelect }} />
+		);
+
+		await userEvent.click(screen.getByRole('button', { name: en.TYPING.NEXT }));
+
+		expect(onSelect).toHaveBeenCalledOnce();
+	});
+
+	it('offers no Next without a next text', () => {
+		renderWithProviders(<TypingToolbar onRestart={() => {}} />);
+
+		expect(screen.queryByText(en.TYPING.NEXT)).not.toBeInTheDocument();
+	});
+
+	it('names Next in French, and lets the two wrap on a narrow screen', async () => {
+		await i18n.changeLanguage('fr');
+		const { container } = renderWithProviders(
+			<TypingToolbar onRestart={() => {}} next={{ onSelect: () => {} }} />
+		);
+
+		expect(
+			screen.getByRole('button', { name: fr.TYPING.NEXT })
+		).toBeInTheDocument();
+		expect(container.firstElementChild).toHaveClass('flex-wrap');
+	});
 });

@@ -245,6 +245,7 @@
     "ACCURACY_VALUE": "{{value}} accuracy",
     "WPM": "{{value}} wpm",
     "RESTART": "Restart",
+    "NEXT": "Next",
     "SETTINGS": "Typing settings",
     "SETTING_ACCURACY": "Accuracy",
     "SETTING_ERROR_MODE": "Mistakes",

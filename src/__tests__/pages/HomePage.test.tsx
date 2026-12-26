@@ -412,8 +412,8 @@ describe('HomePage, with an article in its address (plan 11d)', () => {
 
 		await screen.findByRole('textbox');
 
+		// its first paragraph: one a run by default (plan 11e)
 		expect(drawnText()).toContain('The cat won.');
-		expect(drawnText()).toContain('Nobody else ran.');
 		const credit = screen.getByRole('link', {
 			name: en.TYPING.CREDIT_LINK.replace('{{title}}', ARTICLE.title).replace(
 				'{{publisher}}',
@@ -502,5 +502,78 @@ describe('HomePage, with an article in its address (plan 11d)', () => {
 
 		expect(drawnText()).toContain(SAMPLE_TEXTS.en[0][0].text);
 		expect(received).toHaveLength(0);
+	});
+});
+
+/**
+ * Types to the end of the text on the page: any key moves the caret on in
+ * lenient mode (the default), so one key per character drawn finishes it.
+ *
+ * @param container - The page.
+ */
+function typeToTheEnd(container: HTMLElement) {
+	const field = screen.getByRole('textbox');
+	const characters = container.querySelectorAll('[data-index]').length;
+	for (let i = 0; i < characters; i += 1) insert(field, 'x');
+}
+
+describe('HomePage, the paragraphs a run takes and Next (plan 11e)', () => {
+	it("types the article's first paragraph by default, Next to the second", async () => {
+		serve({ status: 200 });
+		const { drawnText, container } = renderAt(ARTICLE_ADDRESS);
+		await screen.findByRole('textbox');
+
+		expect(drawnText()).toContain('The cat won.');
+		expect(drawnText()).not.toContain('Nobody else ran.');
+		typeToTheEnd(container);
+
+		expect(
+			await screen.findByRole('link', { name: en.TYPING.NEXT })
+		).toHaveAttribute('href', `${ARTICLE_ADDRESS}&from=2`);
+	});
+
+	it("types the paragraph the address starts from; after the article's last, Next goes to the backup texts", async () => {
+		serve({ status: 200 });
+		const { drawnText, container } = renderAt(`${ARTICLE_ADDRESS}&from=2`);
+		await screen.findByRole('textbox');
+
+		expect(drawnText()).toContain('Nobody else ran.');
+		expect(drawnText()).not.toContain('The cat won.');
+		typeToTheEnd(container);
+
+		expect(
+			await screen.findByRole('link', { name: en.TYPING.NEXT })
+		).toHaveAttribute('href', '/');
+	});
+
+	it('types the whole article with 2 paragraphs a run, from the settings', async () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { paragraphsPerRun: 2 } })
+		);
+		serve({ status: 200 });
+		const { drawnText } = renderAt(ARTICLE_ADDRESS);
+		await screen.findByRole('textbox');
+
+		expect(drawnText()).toContain('The cat won.');
+		expect(drawnText()).toContain('Nobody else ran.');
+	});
+
+	it('goes from one backup text to the other and back with Next (owner, 11e)', async () => {
+		const user = userEvent.setup();
+		const { drawnText, container } = renderAt('/');
+		expect(drawnText()).toContain(SAMPLE_TEXTS.en[0][0].text);
+
+		typeToTheEnd(container);
+		await user.click(
+			await screen.findByRole('button', { name: en.TYPING.NEXT })
+		);
+		expect(drawnText()).toContain(SAMPLE_TEXTS.en[1][0].text);
+
+		typeToTheEnd(container);
+		await user.click(
+			await screen.findByRole('button', { name: en.TYPING.NEXT })
+		);
+		expect(drawnText()).toContain(SAMPLE_TEXTS.en[0][0].text);
 	});
 });
