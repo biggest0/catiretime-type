@@ -507,14 +507,18 @@ describe('HomePage, with an article in its address (plan 11d)', () => {
 
 /**
  * Types to the end of the text on the page: any key moves the caret on in
- * lenient mode (the default), so one key per character drawn finishes it.
+ * lenient mode (the default), so one character per character drawn
+ * finishes it. Sent as one input event (the engine moves on character by
+ * character within it), so the page draws once: a key at a time drew a
+ * backup text about 260 times, and two of them took the test past 5 s
+ * under a full run's load (found in 11f).
  *
  * @param container - The page.
  */
 function typeToTheEnd(container: HTMLElement) {
 	const field = screen.getByRole('textbox');
 	const characters = container.querySelectorAll('[data-index]').length;
-	for (let i = 0; i < characters; i += 1) insert(field, 'x');
+	insert(field, 'x'.repeat(characters));
 }
 
 describe('HomePage, the paragraphs a run takes and Next (plan 11e)', () => {
