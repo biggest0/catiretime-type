@@ -53,6 +53,16 @@ describe('LanguageSuggestion', () => {
 		expect(link.closest('[lang]')).toHaveAttribute('lang', 'fr');
 	});
 
+	it("keeps the address's query and place, so the same text opens in French (plan 11d)", () => {
+		// a link to an article on the typing page, shared with a French visitor
+		const query = '?kind=article&id=0ca44d28-1e3a-494d-bfbb-23948b6d4e96';
+		renderAt(`${PAGE_ROUTES.HOME}${query}#results`, 'fr');
+
+		expect(
+			screen.getByRole('link', { name: fr.COMMON.ALSO_IN_LANGUAGE })
+		).toHaveAttribute('href', `${FRENCH_HOME}${query}#results`);
+	});
+
 	it('offers an English visitor on the French home page the English one', () => {
 		renderAt(FRENCH_HOME, 'en');
 
