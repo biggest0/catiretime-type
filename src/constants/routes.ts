@@ -58,6 +58,18 @@ export const TEXT_KINDS = ['article', 'passage', 'quote', 'drill'] as const;
 /** A kind of text to type: one of `TEXT_KINDS`. */
 export type TextKind = (typeof TEXT_KINDS)[number];
 
+/**
+ * The typing page's query parameters, by name (plan D21, 11d):
+ * `/?kind=article&id=0ca44d28-…`. `src/utils/typing/typingQuery.ts` reads
+ * them. More join with the steps that use them (the paragraphs, 11e).
+ */
+export const TYPING_QUERY = {
+	/** The kind of text, one of `TEXT_KINDS`. */
+	KIND: 'kind',
+	/** The text's id in its kind. */
+	ID: 'id',
+} as const;
+
 /** Paths with parameters, for `<Route path>` only. */
 export const ROUTE_PATTERNS = {
 	// The backend's password-reset email links here: don't rename.
