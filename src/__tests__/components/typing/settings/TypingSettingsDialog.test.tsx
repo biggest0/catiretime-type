@@ -160,6 +160,7 @@ describe('TypingSettingsDialog', () => {
 			errorMode: 'lenient',
 			typography: 'relaxed',
 			lineBreaks: 'space',
+			paragraphsPerRun: 1,
 			caretStyle: 'line',
 			smoothCaret: true,
 			showLiveWpm: true,
@@ -170,6 +171,36 @@ describe('TypingSettingsDialog', () => {
 		});
 		// still open: a choice doesn't close it
 		expect(screen.getByRole('dialog')).toBeInTheDocument();
+	});
+
+	it('shows the paragraphs per article run, 1 by default, and saves a choice (plan 11e)', async () => {
+		await userEvent.click(renderSettings());
+		const dialog = screen.getByRole('dialog');
+		const group = within(
+			within(dialog).getByRole('region', { name: en.TYPING.SETTING_ARTICLES })
+		).getByRole('radiogroup', { name: en.TYPING.SETTING_PARAGRAPHS });
+
+		expect(
+			within(group)
+				.getAllByRole('radio')
+				.map((radio) => radio.textContent)
+		).toEqual([
+			en.TYPING.PARAGRAPHS_1,
+			en.TYPING.PARAGRAPHS_2,
+			en.TYPING.PARAGRAPHS_3,
+			en.TYPING.PARAGRAPHS_4,
+		]);
+		expect(
+			within(group).getByRole('radio', { checked: true })
+		).toHaveAccessibleName(en.TYPING.PARAGRAPHS_1);
+
+		await userEvent.click(
+			within(group).getByRole('radio', { name: en.TYPING.PARAGRAPHS_3 })
+		);
+
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
+			{ paragraphsPerRun: 3 }
+		);
 	});
 
 	it('shows the display settings with the saved choices (plan 10d)', async () => {
