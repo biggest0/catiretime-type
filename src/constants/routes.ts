@@ -72,6 +72,18 @@ export const TYPING_QUERY = {
 	FROM: 'from',
 } as const;
 
+/**
+ * Browse's query parameters, by name (plan 11f; owner: 1a, in the address,
+ * so a reload, Back and a shared link keep them): `/browse/?category=world&page=2`.
+ * `src/utils/browse/browseQuery.ts` reads and writes them.
+ */
+export const BROWSE_QUERY = {
+	/** The articles' category, one of `ARTICLE_CATEGORIES`; all when none. */
+	CATEGORY: 'category',
+	/** The page of the list, from 1. */
+	PAGE: 'page',
+} as const;
+
 /** Paths with parameters, for `<Route path>` only. */
 export const ROUTE_PATTERNS = {
 	// The backend's password-reset email links here: don't rename.

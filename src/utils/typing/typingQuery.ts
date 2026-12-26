@@ -1,4 +1,5 @@
 import { TYPING_QUERY } from '@/constants/routes';
+import { readQueryNumber } from '@/utils/queryNumber';
 
 /**
  * An article's id: a lowercase UUID, as every article's is (53 of 53,
@@ -7,12 +8,6 @@ import { TYPING_QUERY } from '@/constants/routes';
  */
 const ARTICLE_ID =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-/**
- * A paragraph number in the address: 1 to 999, written as digits only, so
- * `0`, `-1`, `1.5` or `2x` are no paragraph.
- */
-const PARAGRAPH_NUMBER = /^[1-9][0-9]{0,2}$/;
 
 /** What the typing page's address asks to type (plan D21, 11d). */
 export type TextRequest =
@@ -43,11 +38,10 @@ export function readTextRequest(params: URLSearchParams): TextRequest {
 
 	if (!ARTICLE_ID.test(id)) return { type: 'notFound' };
 
-	const from = params.get(TYPING_QUERY.FROM) ?? '';
 	return {
 		type: 'article',
 		id,
-		from: PARAGRAPH_NUMBER.test(from) ? Number(from) : 1,
+		from: readQueryNumber(params.get(TYPING_QUERY.FROM)),
 	};
 }
 
