@@ -506,4 +506,28 @@ describe('TypingPractice', () => {
 		expect(onSelect).toHaveBeenCalledOnce();
 		expect(field).toHaveFocus();
 	});
+
+	it('says when the run finishes and when it starts again (plan 11h)', async () => {
+		const onFinishedChange = vi.fn<(finished: boolean) => void>();
+		const result = renderWithProviders(
+			<TypingPractice
+				segments={TEXT}
+				options={OPTIONS}
+				display={DISPLAY}
+				onFinishedChange={onFinishedChange}
+			/>
+		);
+		const field = screen.getByRole('textbox', { name: en.TYPING.INPUT_LABEL });
+		expect(onFinishedChange).toHaveBeenLastCalledWith(false);
+
+		typeAllRight(field);
+		await findResults();
+		expect(onFinishedChange).toHaveBeenLastCalledWith(true);
+
+		await userEvent.click(
+			screen.getByRole('button', { name: en.TYPING.RESTART })
+		);
+		expect(onFinishedChange).toHaveBeenLastCalledWith(false);
+		result.unmount();
+	});
 });

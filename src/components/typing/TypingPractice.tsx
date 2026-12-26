@@ -1,4 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, type MouseEvent } from 'react';
+import {
+	lazy,
+	Suspense,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	type MouseEvent,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AttributionLine } from '@/components/typing/content/AttributionLine';
@@ -37,6 +44,11 @@ interface TypingPracticeProps {
 	credit?: Pick<TypingText, 'title' | 'attribution'>;
 	/** What Next does, offered beside Restart once the run is finished (11e). */
 	next?: NextAction;
+	/**
+	 * Told whether the run is finished, each time that changes (11h): the
+	 * home page keeps a finished run's text through a language switch.
+	 */
+	onFinishedChange?: (finished: boolean) => void;
 }
 
 /**
@@ -66,7 +78,7 @@ interface TypingPracticeProps {
  * the field (measured in all three browsers).
  *
  * @param props - The text, the run's settings, the display settings, the
- *   text's credit and what Next does.
+ *   text's credit, what Next does, and who to tell when it finishes.
  * @returns The run on screen.
  */
 export default function TypingPractice({
@@ -75,6 +87,7 @@ export default function TypingPractice({
 	display,
 	credit,
 	next,
+	onFinishedChange,
 }: TypingPracticeProps) {
 	const { t } = useTranslation();
 	const language = useLanguage();
@@ -88,6 +101,13 @@ export default function TypingPractice({
 	const fieldRef = inputProps.ref;
 	const focusField = useCallback(() => fieldRef.current?.focus(), [fieldRef]);
 	useTypeToFocus(focusField);
+
+	// the page hears of the finish and of the next start before the screen
+	// is drawn (a layout effect), so a text it held back takes the run's
+	// place with no frame of the old one between (11h)
+	useLayoutEffect(() => {
+		onFinishedChange?.(finished);
+	}, [finished, onFinishedChange]);
 
 	// the results' file starts loading at the first key
 	useEffect(() => {
