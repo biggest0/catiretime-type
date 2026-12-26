@@ -57,14 +57,13 @@ describe('mapArticleDetailToTypingText', () => {
 		expect(text.segments[0].text).toBe(paragraph);
 	});
 
-	it('is an article, with its id and title, and says it is satire', () => {
+	it('is an article, with its id and title', () => {
 		const text = mapArticleDetailToTypingText(article());
 
 		expect(text).toMatchObject({
 			id: ID,
 			kind: 'article',
 			title: 'Cat Wins Election',
-			isSatire: true,
 		});
 	});
 

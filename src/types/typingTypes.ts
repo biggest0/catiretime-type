@@ -52,7 +52,9 @@ export interface Attribution {
  * A text to type, whatever its kind (plan §3.3, 11c): each kind's mapper
  * gives one, so the typing page and the run never know where it came from.
  * No language field: every article is in English and French (owner, 11c),
- * so the text is in the language it was asked for.
+ * so the text is in the language it was asked for. No satire flag: the
+ * page shows no notice (owner, 11d: "it's just a typing app"); the credit
+ * names Çatire Time.
  */
 export interface TypingText {
 	/** The item's id in its kind, e.g. an article's. */
@@ -62,8 +64,6 @@ export interface TypingText {
 	/** The text, as `prepareText` takes it. */
 	segments: readonly TextSegment[];
 	attribution: Attribution;
-	/** Çatire Time's articles are satire: the page says so wherever one is typed. */
-	isSatire: boolean;
 }
 
 /** A break in a prepared text: the position of its `\n` and its kind. */

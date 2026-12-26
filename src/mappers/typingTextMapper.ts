@@ -28,7 +28,7 @@ function parentArticleUrl(id: string): string {
  *
  * @param article - The article, as `getArticleDetail` gives it.
  * @returns The typing text, e.g. `{ id, kind: 'article', title, segments,
- *   attribution: { publisher: 'Çatire Time', sourceUrl }, isSatire: true }`.
+ *   attribution: { publisher: 'Çatire Time', sourceUrl } }`.
  *   An article with no paragraphs gives no segments.
  */
 export function mapArticleDetailToTypingText(
@@ -49,6 +49,5 @@ export function mapArticleDetailToTypingText(
 			publisher: PARENT_SITE.name,
 			sourceUrl: parentArticleUrl(article.id),
 		},
-		isSatire: true,
 	};
 }
