@@ -1,6 +1,8 @@
 // The typing engine's data (plan Phase 8). Each type arrives with the
 // function that uses it (plan D22's rule).
 
+import type { TextKind } from '@/constants/routes';
+
 /**
  * How strictly typography counts (plan §3.5): `relaxed`, the default, shows
  * what is typed for the characters no single key types (`…` as `...`, `œ` as
@@ -32,6 +34,36 @@ export interface TextSegment {
 	text: string;
 	/** What follows: a break, or `'end'` for the last segment. */
 	breakAfter: BreakKind | 'end';
+}
+
+/**
+ * Who published a text and where it can be read in full: the credit under
+ * it (plan 11c). More fields join with the kinds that need them (an author,
+ * a work, a translator: Phase 12).
+ */
+export interface Attribution {
+	/** Who published it, e.g. `'Çatire Time'`. */
+	publisher: string;
+	/** Where it can be read in full, e.g. the article on Çatire Time. */
+	sourceUrl: string;
+}
+
+/**
+ * A text to type, whatever its kind (plan §3.3, 11c): each kind's mapper
+ * gives one, so the typing page and the run never know where it came from.
+ * No language field: every article is in English and French (owner, 11c),
+ * so the text is in the language it was asked for.
+ */
+export interface TypingText {
+	/** The item's id in its kind, e.g. an article's. */
+	id: string;
+	kind: TextKind;
+	title: string;
+	/** The text, as `prepareText` takes it. */
+	segments: readonly TextSegment[];
+	attribution: Attribution;
+	/** Çatire Time's articles are satire: the page says so wherever one is typed. */
+	isSatire: boolean;
 }
 
 /** A break in a prepared text: the position of its `\n` and its kind. */
