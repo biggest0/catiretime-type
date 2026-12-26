@@ -6,11 +6,20 @@ import {
 	setAppSetting,
 } from '@/utils/storage/localStorageUtils';
 
-/** The typing settings a first-time visitor gets (plan §3.5, 9.3f). */
+/** The typing settings a first-time visitor gets (plan §3.5, 9.3f, 10d). */
 const TYPING_DEFAULTS = {
 	errorMode: 'lenient',
 	typography: 'relaxed',
 	lineBreaks: 'enter',
+	caretStyle: 'line',
+	smoothCaret: true,
+	showLiveWpm: true,
+	showLiveAccuracy: false,
+	visibleLines: 3,
+	// owner, after 10f: Medium the default
+	fontSize: 'md',
+	// the style's own font (plan 10g)
+	font: 'style',
 };
 
 /** What a first-time visitor gets. */
@@ -173,6 +182,15 @@ describe('getAppSetting: the typing settings (plan 9.3f)', () => {
 		['errorMode', 'strict'],
 		['typography', 'exact'],
 		['lineBreaks', 'space'],
+		['caretStyle', 'block'],
+		['caretStyle', 'underline'],
+		['smoothCaret', false],
+		['showLiveWpm', false],
+		['showLiveAccuracy', true],
+		['visibleLines', 5],
+		['fontSize', 'lg'],
+		['fontSize', 'xl'],
+		['font', 'plex-mono'],
 	])('keeps a saved %s (%s), the others at their defaults', (field, value) => {
 		saveTyping({ [field]: value });
 
@@ -186,13 +204,26 @@ describe('getAppSetting: the typing settings (plan 9.3f)', () => {
 		['errorMode', 'harsh'],
 		['typography', 42],
 		['lineBreaks', null],
+		['caretStyle', 'bar'],
+		// only a real boolean: a string or a number isn't one
+		['smoothCaret', 'false'],
+		['smoothCaret', 0],
+		['showLiveWpm', 'no'],
+		['showLiveAccuracy', 1],
+		// only the two counts offered, and as numbers
+		['visibleLines', 4],
+		['visibleLines', '5'],
+		['fontSize', 'huge'],
+		// a font by its value, never its name
+		['font', 'IBM Plex Mono'],
+		['font', 'mono'],
 	])(
 		'gives an invalid %s (%s) its default, keeping the others',
 		(field, value) => {
 			saveTyping({ typography: 'exact', lineBreaks: 'space', [field]: value });
 
 			expect(getAppSetting().typing).toEqual({
-				errorMode: 'lenient',
+				...TYPING_DEFAULTS,
 				typography: field === 'typography' ? 'relaxed' : 'exact',
 				lineBreaks: field === 'lineBreaks' ? 'enter' : 'space',
 			});
@@ -240,13 +271,35 @@ describe('setAppSetting', () => {
 		setAppSetting({
 			themeMode: 'dark',
 			visualStyle: 'modern',
-			typing: { errorMode: 'strict', typography: 'exact', lineBreaks: 'space' },
+			typing: {
+				errorMode: 'strict',
+				typography: 'exact',
+				lineBreaks: 'space',
+				caretStyle: 'block',
+				smoothCaret: false,
+				showLiveWpm: false,
+				showLiveAccuracy: true,
+				visibleLines: 5,
+				fontSize: 'xl',
+				font: 'plex-mono',
+			},
 		});
 
 		const saved = {
 			themeMode: 'dark',
 			visualStyle: 'modern',
-			typing: { errorMode: 'strict', typography: 'exact', lineBreaks: 'space' },
+			typing: {
+				errorMode: 'strict',
+				typography: 'exact',
+				lineBreaks: 'space',
+				caretStyle: 'block',
+				smoothCaret: false,
+				showLiveWpm: false,
+				showLiveAccuracy: true,
+				visibleLines: 5,
+				fontSize: 'xl',
+				font: 'plex-mono',
+			},
 		};
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!)).toEqual(saved);
 		expect(getAppSetting()).toEqual(saved);
@@ -265,6 +318,13 @@ describe('setAppSetting', () => {
 					errorMode: 'lenient',
 					typography: 'relaxed',
 					lineBreaks: 'enter',
+					caretStyle: 'line',
+					smoothCaret: true,
+					showLiveWpm: true,
+					showLiveAccuracy: false,
+					visibleLines: 3,
+					fontSize: 'lg',
+					font: 'style',
 				},
 			})
 		).not.toThrow();

@@ -1,7 +1,7 @@
 /**
  * How a chart's line is drawn (plan 9.3l): the main one solid and thick in
- * the link amber, a second one dashed and thin in the caption grey, so the
- * two differ by more than colour (WCAG 1.4.1).
+ * the chart's green (9.4a), a second one dashed and thin in the caption
+ * grey, so the two differ by more than colour (WCAG 1.4.1).
  */
 export type LineLook = 'main' | 'second';
 

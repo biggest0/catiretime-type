@@ -4,6 +4,7 @@ import type { RunState } from '@/types/typingTypes';
 import { applyEvent, createRun } from '@/utils/typing/engine';
 import {
 	clockText,
+	liveAccuracy,
 	LIVE_WPM_AFTER_MS,
 	liveWpm,
 	progressFraction,
@@ -12,11 +13,14 @@ import {
 import { runMetrics } from '@/utils/typing/metrics';
 import { prepareText } from '@/utils/typing/prepareText';
 
+/** Stands for Backspace among the keys given to `runOf`. */
+const BACKSPACE = '\b';
+
 /**
  * A lenient run of a text with some keys typed, one a second.
  *
  * @param text - The text.
- * @param keys - What's typed, one key each.
+ * @param keys - What's typed, one key each (`BACKSPACE` deletes).
  * @returns The run.
  */
 function runOf(text: string, keys: string[] = []): RunState {
@@ -27,7 +31,12 @@ function runOf(text: string, keys: string[] = []): RunState {
 	});
 	return keys.reduce<RunState>(
 		(run, key, i) =>
-			applyEvent(run, { type: 'insert', text: key, t: i * 1000 }),
+			applyEvent(
+				run,
+				key === BACKSPACE
+					? { type: 'deleteBackward', t: i * 1000 }
+					: { type: 'insert', text: key, t: i * 1000 }
+			),
 		start
 	);
 }
@@ -75,6 +84,29 @@ describe('liveWpm', () => {
 		expect(liveWpm(run, run.endedAt! - run.startedAt!)).toBe(
 			Math.round(metrics!.netWpm)
 		);
+	});
+});
+
+describe('liveAccuracy (plan 10e)', () => {
+	it('gives nothing before the first key', () => {
+		expect(liveAccuracy(runOf('abc'))).toBeNull();
+	});
+
+	it('counts the right keys out of every key typed', () => {
+		// x for a (wrong), b for b (right)
+		expect(liveAccuracy(runOf('abc', ['x', 'b']))).toBe(50);
+	});
+
+	it('counts a deletion in nothing, and a key fixed later still as wrong once', () => {
+		// x (wrong), Backspace, a (right): 1 right key of 2
+		expect(liveAccuracy(runOf('abc', ['x', BACKSPACE, 'a']))).toBe(50);
+	});
+
+	it("is the result's own accuracy at the finish", () => {
+		const run = runOf('abc', ['a', 'x', 'c']);
+
+		expect(run.status).toBe('finished');
+		expect(liveAccuracy(run)).toBe(runMetrics(run)!.accuracy);
 	});
 });
 

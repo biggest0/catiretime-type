@@ -14,9 +14,33 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 export type VisualStyle = 'classic' | 'modern';
 
 /**
- * The typing settings (plan §3.5). So far the three a run reads (9.3f);
- * the display ones join with the components that read them (Phase 10), the
- * drill ones in Phase 12 (D22).
+ * How the typing caret looks (plan 10d): a line before the character to
+ * type, a line under it, or a box around it (owner, 10d: an outline, not a
+ * fill, left to Claude).
+ */
+export type CaretStyle = 'line' | 'block' | 'underline';
+
+/** How many lines of the text show at a time (plan 10f). */
+export type VisibleLines = 3 | 5;
+
+/**
+ * The typing text's size (plan 10f)
+ */
+export type FontSize = 'md' | 'lg' | 'xl';
+
+/**
+ * The typing text's font (plan 10g): the visual style's own text font
+ * (`style`: Tinos in Classic, Figtree in Modern), or IBM Plex Mono, a
+ * monospace (owner, 10g: b3). More fonts may join (owner): each is one
+ * more value here.
+ */
+export type TypingFont = 'style' | 'plex-mono';
+
+/**
+ * The typing settings (plan §3.5): the three a run reads (9.3f) and the
+ * display ones, each joining with the component that reads it (Phase 10:
+ * the caret's in 10d, the live figures' in 10e, the lines and size in
+ * 10f, the font in 10g); the drill ones in Phase 12 (D22).
  */
 export interface TypingSetting {
 	/** Whether a wrong key holds the caret (`strict`) or moves on. */
@@ -25,7 +49,39 @@ export interface TypingSetting {
 	typography: Typography;
 	/** Whether a line break is typed with Enter only, or a space too. */
 	lineBreaks: LineBreaks;
+	/** The caret's look (display). */
+	caretStyle: CaretStyle;
+	/**
+	 * Whether the caret slides to the next character (display); never under
+	 * reduced motion.
+	 */
+	smoothCaret: boolean;
+	/** Whether the speed shows while typing (display, plan 10e). */
+	showLiveWpm: boolean;
+	/** Whether the accuracy shows while typing (display, plan 10e). */
+	showLiveAccuracy: boolean;
+	/** How many lines show at a time (display, plan 10f). */
+	visibleLines: VisibleLines;
+	/** The text's size (display, plan 10f). */
+	fontSize: FontSize;
+	/** The text's font (display, plan 10g). */
+	font: TypingFont;
 }
+
+/**
+ * The display settings the typing surface draws with: never part of the
+ * run's settings, so changing one never starts a new run.
+ */
+export type TypingDisplay = Pick<
+	TypingSetting,
+	| 'caretStyle'
+	| 'smoothCaret'
+	| 'showLiveWpm'
+	| 'showLiveAccuracy'
+	| 'visibleLines'
+	| 'fontSize'
+	| 'font'
+>;
 
 /**
  * Display and typing settings, saved under `APP_SETTING`. A new field needs a default

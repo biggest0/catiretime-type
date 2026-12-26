@@ -197,7 +197,42 @@ describe('AppSettingProvider', () => {
 			errorMode: 'strict',
 			typography: 'relaxed',
 			lineBreaks: 'enter',
+			caretStyle: 'line',
+			smoothCaret: true,
+			showLiveWpm: true,
+			showLiveAccuracy: false,
+			visibleLines: 3,
+			fontSize: 'md',
+			font: 'style',
 		});
+	});
+
+	it('saves a typing change, keeping the other typing settings and the theme (plan 10b)', () => {
+		mockSystemTheme(false);
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ themeMode: 'dark', typing: { lineBreaks: 'space' } })
+		);
+		const { result } = renderSettings();
+
+		act(() => result.current.updateTyping({ errorMode: 'strict' }));
+
+		const expected = {
+			errorMode: 'strict',
+			typography: 'relaxed',
+			lineBreaks: 'space',
+			caretStyle: 'line',
+			smoothCaret: true,
+			showLiveWpm: true,
+			showLiveAccuracy: false,
+			visibleLines: 3,
+			fontSize: 'md',
+			font: 'style',
+		};
+		expect(result.current.appSetting.typing).toEqual(expected);
+		const saved = JSON.parse(localStorage.getItem(APP_SETTING)!);
+		expect(saved.typing).toEqual(expected);
+		expect(saved.themeMode).toBe('dark');
 	});
 
 	it('picks up typing settings saved in another tab (plan 9.3f)', () => {

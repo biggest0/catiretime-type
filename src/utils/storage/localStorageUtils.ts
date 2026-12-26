@@ -1,8 +1,12 @@
 import { APP_SETTING } from '@/constants/keys';
 import type {
 	AppSetting,
+	CaretStyle,
+	FontSize,
 	ThemeMode,
+	TypingFont,
 	TypingSetting,
+	VisibleLines,
 	VisualStyle,
 } from '@/types/localStorageTypes';
 import type { ErrorMode, LineBreaks, Typography } from '@/types/typingTypes';
@@ -12,6 +16,13 @@ const DEFAULT_TYPING: TypingSetting = {
 	errorMode: 'lenient',
 	typography: 'relaxed',
 	lineBreaks: 'enter',
+	caretStyle: 'line',
+	smoothCaret: true,
+	showLiveWpm: true,
+	showLiveAccuracy: false,
+	visibleLines: 3,
+	fontSize: 'md',
+	font: 'style',
 };
 
 /**
@@ -85,6 +96,59 @@ function isLineBreaks(value: unknown): value is LineBreaks {
 }
 
 /**
+ * Checks that a stored value is one of the caret's looks (plan 10d).
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `'line'`, `'block'` or `'underline'`.
+ */
+function isCaretStyle(value: unknown): value is CaretStyle {
+	return value === 'line' || value === 'block' || value === 'underline';
+}
+
+/**
+ * Checks that a stored value is one of the line counts (plan 10f): the
+ * numbers 3 or 5 only.
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `3` or `5`.
+ */
+function isVisibleLines(value: unknown): value is VisibleLines {
+	return value === 3 || value === 5;
+}
+
+/**
+ * Checks that a stored value is one of the text sizes (plan 10f).
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `'md'`, `'lg'` or `'xl'`.
+ */
+function isFontSize(value: unknown): value is FontSize {
+	return value === 'md' || value === 'lg' || value === 'xl';
+}
+
+/**
+ * Checks that a stored value is one of the typing fonts (plan 10g).
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `'style'` or `'plex-mono'`.
+ */
+function isTypingFont(value: unknown): value is TypingFont {
+	return value === 'style' || value === 'plex-mono';
+}
+
+/**
+ * A stored on/off setting: a real boolean only, so `"false"` or `0` isn't
+ * taken for one.
+ *
+ * @param value - Whatever was found in storage.
+ * @param fallback - The default.
+ * @returns The stored boolean, or the default.
+ */
+function readBoolean(value: unknown, fallback: boolean): boolean {
+	return typeof value === 'boolean' ? value : fallback;
+}
+
+/**
  * Reads the stored typing group, field by field, as `getAppSetting()` reads
  * the rest (plan 9.3f).
  *
@@ -96,10 +160,18 @@ function readTyping(stored: unknown): TypingSetting {
 	if (typeof stored !== 'object' || stored === null) {
 		return { ...DEFAULT_TYPING };
 	}
-	const { errorMode, typography, lineBreaks } = stored as Record<
-		string,
-		unknown
-	>;
+	const {
+		errorMode,
+		typography,
+		lineBreaks,
+		caretStyle,
+		smoothCaret,
+		showLiveWpm,
+		showLiveAccuracy,
+		visibleLines,
+		fontSize,
+		font,
+	} = stored as Record<string, unknown>;
 	return {
 		errorMode: isErrorMode(errorMode) ? errorMode : DEFAULT_TYPING.errorMode,
 		typography: isTypography(typography)
@@ -108,6 +180,20 @@ function readTyping(stored: unknown): TypingSetting {
 		lineBreaks: isLineBreaks(lineBreaks)
 			? lineBreaks
 			: DEFAULT_TYPING.lineBreaks,
+		caretStyle: isCaretStyle(caretStyle)
+			? caretStyle
+			: DEFAULT_TYPING.caretStyle,
+		smoothCaret: readBoolean(smoothCaret, DEFAULT_TYPING.smoothCaret),
+		showLiveWpm: readBoolean(showLiveWpm, DEFAULT_TYPING.showLiveWpm),
+		showLiveAccuracy: readBoolean(
+			showLiveAccuracy,
+			DEFAULT_TYPING.showLiveAccuracy
+		),
+		visibleLines: isVisibleLines(visibleLines)
+			? visibleLines
+			: DEFAULT_TYPING.visibleLines,
+		fontSize: isFontSize(fontSize) ? fontSize : DEFAULT_TYPING.fontSize,
+		font: isTypingFont(font) ? font : DEFAULT_TYPING.font,
 	};
 }
 

@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
@@ -123,6 +124,32 @@ describe('HomePage', () => {
 		);
 	});
 
+	it.each([
+		['relaxed', 'text-typing-correct'],
+		['exact', 'text-typing-incorrect'],
+	] as const)(
+		'types in the saved typography, %s: a plain apostrophe for a curly one (plan 9.3f)',
+		(typography, state) => {
+			localStorage.setItem(
+				APP_SETTING,
+				JSON.stringify({ typing: { typography } })
+			);
+			const { field, container } = renderHome();
+			// the sample's first curly apostrophe ("baker’s"), found in the text
+			const curly = () =>
+				[...container.querySelectorAll('[data-index]')].find(
+					(char) => char.textContent === '\u2019'
+				)!;
+			const index = Number(curly().getAttribute('data-index'));
+
+			// lenient (the default): the caret moves on past the wrong keys
+			insert(field, 'x'.repeat(index));
+			insert(field, "'");
+
+			expect(curly()).toHaveClass(state);
+		}
+	);
+
 	it('starts a new run in strict mode when another tab saves it', () => {
 		const { field, container } = renderHome();
 		const first = () => container.querySelector('[data-index="0"]');
@@ -141,6 +168,111 @@ describe('HomePage', () => {
 		insert(field, 'x');
 		insert(field, SAMPLE_TEXT.en[0].text[0]);
 		expect(first()).toHaveClass('text-typing-corrected');
+	});
+
+	it('starts a new run with a setting chosen in its settings (plan 10b)', async () => {
+		const user = userEvent.setup();
+		const { field, container } = renderHome();
+		const first = () => container.querySelector('[data-index="0"]');
+		insert(field, 'x');
+		expect(first()).toHaveClass('text-typing-incorrect');
+
+		await user.click(screen.getByRole('button', { name: en.TYPING.SETTINGS }));
+		await user.click(
+			await screen.findByRole('radio', { name: en.TYPING.ERROR_STRICT })
+		);
+		await user.keyboard('{Escape}');
+
+		// a new run, and a strict one: a wrong key holds the caret
+		expect(first()).toHaveClass('text-typing-pending');
+		insert(field, 'x');
+		insert(field, SAMPLE_TEXT.en[0].text[0]);
+		expect(first()).toHaveClass('text-typing-corrected');
+	});
+
+	it('draws the caret in the saved look (plan 10d)', () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { caretStyle: 'underline' } })
+		);
+		const { container } = renderHome();
+
+		expect(container.querySelector('[data-caret]')).toHaveAttribute(
+			'data-caret',
+			'underline'
+		);
+	});
+
+	it('keeps the run when a display setting changes: no new run (plan 10d)', () => {
+		const { field, container } = renderHome();
+		const first = () => container.querySelector('[data-index="0"]');
+		insert(field, 'x');
+
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { caretStyle: 'block', smoothCaret: false } })
+		);
+		act(() => {
+			window.dispatchEvent(new StorageEvent('storage', { key: APP_SETTING }));
+		});
+
+		expect(first()).toHaveClass('text-typing-incorrect');
+		expect(container.querySelector('[data-caret]')).toHaveAttribute(
+			'data-caret',
+			'block'
+		);
+	});
+
+	it('shows the live accuracy when it is saved on (plan 10e)', () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { showLiveAccuracy: true, showLiveWpm: false } })
+		);
+		renderHome();
+
+		expect(screen.getByText(en.TYPING.LIVE_ACCURACY)).toBeInTheDocument();
+		expect(screen.queryByText(en.TYPING.LIVE_SPEED)).toBeNull();
+	});
+
+	it('draws the text with the saved lines and size, the run kept on a change (plan 10f)', () => {
+		const { field, container } = renderHome();
+		insert(field, 'x');
+		const surface = () =>
+			container.querySelector('[aria-hidden="true"].overflow-hidden');
+
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { visibleLines: 5, fontSize: 'xl' } })
+		);
+		act(() => {
+			window.dispatchEvent(new StorageEvent('storage', { key: APP_SETTING }));
+		});
+
+		expect(surface()).toHaveClass('h-[5lh]', 'text-3xl');
+		expect(container.querySelector('[data-index="0"]')).toHaveClass(
+			'text-typing-incorrect'
+		);
+	});
+
+	it('draws the text in the saved font, the run kept on a change (plan 10g)', () => {
+		const { field, container } = renderHome();
+		insert(field, 'x');
+		const surface = () =>
+			container.querySelector('[aria-hidden="true"].overflow-hidden');
+
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { font: 'plex-mono' } })
+		);
+		act(() => {
+			window.dispatchEvent(new StorageEvent('storage', { key: APP_SETTING }));
+		});
+
+		expect(surface()).toHaveClass('font-plex-mono');
+		// the wrong first key still shows: the same run
+		expect(container.querySelector('[data-index="0"]')).toHaveClass(
+			'text-typing-incorrect'
+		);
 	});
 
 	it('names the page for screen readers only: the text is the page', () => {

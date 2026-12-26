@@ -1,0 +1,354 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
+import { APP_SETTING } from '@/constants/keys';
+import { STYLE_FONT_NAME, TYPING_FONT_NAME } from '@/constants/typingFonts';
+import TypingSettingsDialog from '@/components/typing/settings/TypingSettingsDialog';
+import i18n from '@/i18n/config';
+import en from '@/i18n/en/common.json';
+import fr from '@/i18n/fr/common.json';
+
+/**
+ * Renders the settings' gear and gives it.
+ *
+ * @returns The gear button.
+ */
+function renderSettings() {
+	renderWithProviders(<TypingSettingsDialog />);
+	return screen.getByRole('button', { name: en.TYPING.SETTINGS });
+}
+
+/**
+ * The keys shown in the open dialog, in order.
+ *
+ * @returns Each key's text.
+ */
+function keysShown() {
+	return [...screen.getByRole('dialog').querySelectorAll('kbd')].map(
+		(key) => key.textContent
+	);
+}
+
+afterEach(async () => {
+	vi.restoreAllMocks();
+	await i18n.changeLanguage('en');
+	// after the language reset, which saves 'en' again
+	localStorage.clear();
+});
+
+describe('TypingSettingsDialog', () => {
+	it('is a gear named for screen readers, the name also its tooltip', () => {
+		const gear = renderSettings();
+
+		// its own label: a title alone also names it, but not every screen
+		// reader reads a title as the name
+		expect(gear).toHaveAttribute('aria-label', en.TYPING.SETTINGS);
+		expect(gear).toHaveAttribute('title', en.TYPING.SETTINGS);
+		// the name says it: the icon is hidden
+		expect(gear.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+	});
+
+	it('opens the settings, named by their title, with the keyboard shortcuts', async () => {
+		await userEvent.click(renderSettings());
+
+		const dialog = screen.getByRole('dialog', { name: en.TYPING.SETTINGS });
+		expect(
+			within(dialog).getByRole('heading', {
+				name: en.TYPING.SHORTCUTS,
+				level: 3,
+			})
+		).toBeInTheDocument();
+		for (const action of [
+			en.TYPING.SHORTCUT_RESTART,
+			en.TYPING.SHORTCUT_RESTART_BUTTON,
+			en.TYPING.SHORTCUT_DELETE_CHARACTER,
+			en.TYPING.SHORTCUT_DELETE_WORD,
+		]) {
+			expect(within(dialog).getByText(action)).toBeInTheDocument();
+		}
+		expect(keysShown()).toEqual([
+			en.TYPING.KEY_ESC,
+			en.TYPING.KEY_TAB,
+			en.TYPING.KEY_ENTER,
+			en.TYPING.KEY_BACKSPACE,
+			en.TYPING.KEY_ALT,
+			en.TYPING.KEY_BACKSPACE,
+			en.TYPING.KEY_OPTION,
+			en.TYPING.KEY_BACKSPACE,
+		]);
+	});
+
+	it('puts each description beside its keys where the panel has room, under them where it has not (owner, 10g)', async () => {
+		await userEvent.click(renderSettings());
+
+		const shortcuts = screen
+			.getByRole('heading', { name: en.TYPING.SHORTCUTS })
+			.closest('section')!;
+		const list = shortcuts.querySelector('dl')!;
+		// the panel's width decides, not the screen's: a container query
+		expect(shortcuts).toHaveClass('@container');
+		expect(list).toHaveClass('@2xs:grid', '@2xs:grid-cols-[auto_1fr]');
+	});
+
+	it("puts a Mac's keys with the word's description, so the keys' column stays narrow", async () => {
+		await userEvent.click(renderSettings());
+
+		const option = within(screen.getByRole('dialog')).getByText(
+			en.TYPING.KEY_OPTION,
+			{ selector: 'kbd' }
+		);
+		expect(option.closest('dd')).toHaveTextContent(
+			en.TYPING.SHORTCUT_DELETE_WORD
+		);
+		expect(option.closest('dt')).toBeNull();
+	});
+
+	it('names the keys in French on a French page', async () => {
+		await i18n.changeLanguage('fr');
+		renderWithProviders(<TypingSettingsDialog />);
+
+		await userEvent.click(
+			screen.getByRole('button', { name: fr.TYPING.SETTINGS })
+		);
+
+		expect(keysShown()).toContain(fr.TYPING.KEY_ESC);
+		expect(keysShown()).toContain(fr.TYPING.KEY_BACKSPACE);
+	});
+
+	it('shows the accuracy settings with the saved choices (plan 10b)', async () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { errorMode: 'strict' } })
+		);
+		await userEvent.click(renderSettings());
+
+		const dialog = screen.getByRole('dialog');
+		expect(
+			within(dialog).getByRole('heading', {
+				name: en.TYPING.SETTING_ACCURACY,
+				level: 3,
+			})
+		).toBeInTheDocument();
+		// each setting a group of its own, the saved choice checked, the
+		// others their defaults
+		const checked = (group: string) =>
+			within(within(dialog).getByRole('radiogroup', { name: group })).getByRole(
+				'radio',
+				{ checked: true }
+			);
+		expect(checked(en.TYPING.SETTING_ERROR_MODE)).toHaveAccessibleName(
+			en.TYPING.ERROR_STRICT
+		);
+		expect(checked(en.TYPING.SETTING_TYPOGRAPHY)).toHaveAccessibleName(
+			en.TYPING.TYPOGRAPHY_RELAXED
+		);
+		expect(checked(en.TYPING.SETTING_LINE_BREAKS)).toHaveAccessibleName(
+			en.TYPING.BREAKS_ENTER
+		);
+	});
+
+	it('saves a choice at once, keeping the others (owner, 10b: 2a)', async () => {
+		await userEvent.click(renderSettings());
+
+		await userEvent.click(
+			screen.getByRole('radio', { name: en.TYPING.BREAKS_SPACE })
+		);
+
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toEqual({
+			errorMode: 'lenient',
+			typography: 'relaxed',
+			lineBreaks: 'space',
+			caretStyle: 'line',
+			smoothCaret: true,
+			showLiveWpm: true,
+			showLiveAccuracy: false,
+			visibleLines: 3,
+			fontSize: 'md',
+			font: 'style',
+		});
+		// still open: a choice doesn't close it
+		expect(screen.getByRole('dialog')).toBeInTheDocument();
+	});
+
+	it('shows the display settings with the saved choices (plan 10d)', async () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { caretStyle: 'block', smoothCaret: false } })
+		);
+		await userEvent.click(renderSettings());
+
+		const dialog = screen.getByRole('dialog');
+		expect(
+			within(dialog).getByRole('heading', {
+				name: en.TYPING.SETTING_DISPLAY,
+				level: 3,
+			})
+		).toBeInTheDocument();
+		const checked = (group: string) =>
+			within(within(dialog).getByRole('radiogroup', { name: group })).getByRole(
+				'radio',
+				{ checked: true }
+			);
+		expect(checked(en.TYPING.SETTING_CARET)).toHaveAccessibleName(
+			en.TYPING.CARET_BLOCK
+		);
+		expect(checked(en.TYPING.SETTING_SMOOTH_CARET)).toHaveAccessibleName(
+			en.TYPING.SETTING_OFF
+		);
+	});
+
+	it('saves a display choice at once: the caret, smooth or not', async () => {
+		await userEvent.click(renderSettings());
+
+		await userEvent.click(
+			screen.getByRole('radio', { name: en.TYPING.CARET_UNDERLINE })
+		);
+		// every on/off row has an Off: this one's
+		await userEvent.click(
+			within(
+				screen.getByRole('radiogroup', { name: en.TYPING.SETTING_SMOOTH_CARET })
+			).getByRole('radio', { name: en.TYPING.SETTING_OFF })
+		);
+
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
+			{ caretStyle: 'underline', smoothCaret: false }
+		);
+	});
+
+	it('shows the live figures settings, accuracy off and speed on by default (plan 10e)', async () => {
+		await userEvent.click(renderSettings());
+
+		const dialog = screen.getByRole('dialog');
+		const checked = (group: string) =>
+			within(within(dialog).getByRole('radiogroup', { name: group })).getByRole(
+				'radio',
+				{ checked: true }
+			);
+		expect(checked(en.TYPING.SETTING_LIVE_SPEED)).toHaveAccessibleName(
+			en.TYPING.SETTING_ON
+		);
+		expect(checked(en.TYPING.SETTING_LIVE_ACCURACY)).toHaveAccessibleName(
+			en.TYPING.SETTING_OFF
+		);
+	});
+
+	it('saves the live figures choices at once', async () => {
+		await userEvent.click(renderSettings());
+		const group = (name: string) =>
+			within(screen.getByRole('radiogroup', { name }));
+
+		await userEvent.click(
+			group(en.TYPING.SETTING_LIVE_SPEED).getByRole('radio', {
+				name: en.TYPING.SETTING_OFF,
+			})
+		);
+		await userEvent.click(
+			group(en.TYPING.SETTING_LIVE_ACCURACY).getByRole('radio', {
+				name: en.TYPING.SETTING_ON,
+			})
+		);
+
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
+			{ showLiveWpm: false, showLiveAccuracy: true }
+		);
+	});
+
+	it('shows the lines and text size, 3 and medium by default, and saves a choice (plan 10f)', async () => {
+		await userEvent.click(renderSettings());
+		const group = (name: string) =>
+			within(screen.getByRole('radiogroup', { name }));
+
+		expect(
+			group(en.TYPING.SETTING_LINES).getByRole('radio', { checked: true })
+		).toHaveAccessibleName(en.TYPING.LINES_3);
+		expect(
+			group(en.TYPING.SETTING_FONT_SIZE).getByRole('radio', { checked: true })
+		).toHaveAccessibleName(en.TYPING.SIZE_MD);
+
+		await userEvent.click(
+			group(en.TYPING.SETTING_LINES).getByRole('radio', {
+				name: en.TYPING.LINES_5,
+			})
+		);
+		await userEvent.click(
+			group(en.TYPING.SETTING_FONT_SIZE).getByRole('radio', {
+				name: en.TYPING.SIZE_XL,
+			})
+		);
+
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
+			{ visibleLines: 5, fontSize: 'xl' }
+		);
+	});
+
+	it("lists the fonts by name in a dropdown, the style's own first, and saves a choice (owner, 10g)", async () => {
+		await userEvent.click(renderSettings());
+		const font = screen.getByRole('combobox', {
+			name: en.TYPING.SETTING_FONT,
+		});
+
+		// Classic's text font by its name, not "Default" (owner)
+		expect(font).toHaveDisplayValue(STYLE_FONT_NAME.classic);
+		expect(
+			within(font)
+				.getAllByRole('option')
+				.map((option) => option.textContent)
+		).toEqual([STYLE_FONT_NAME.classic, TYPING_FONT_NAME['plex-mono']]);
+		// one explanation for the row, whatever is picked (owner, 10g)
+		expect(font).toHaveAccessibleDescription(en.TYPING.FONT_HINT);
+		// each font's name drawn in that font (owner, 10g)
+		expect(font).toHaveClass('font-typing');
+
+		await userEvent.selectOptions(font, TYPING_FONT_NAME['plex-mono']);
+
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
+			{ font: 'plex-mono' }
+		);
+		expect(font).toHaveAccessibleDescription(en.TYPING.FONT_HINT);
+		expect(font).toHaveClass('font-plex-mono');
+	});
+
+	it("names Modern's own font in the Modern style", async () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ visualStyle: 'modern' })
+		);
+		await userEvent.click(renderSettings());
+
+		expect(
+			screen.getByRole('combobox', { name: en.TYPING.SETTING_FONT })
+		).toHaveDisplayValue(STYLE_FONT_NAME.modern);
+	});
+
+	it('says the caret jumps anyway when the device asks for less motion', async () => {
+		vi.spyOn(window, 'matchMedia').mockImplementation(
+			(query: string) =>
+				({
+					matches: query === '(prefers-reduced-motion: reduce)',
+					media: query,
+					addEventListener: () => {},
+					removeEventListener: () => {},
+				}) as unknown as MediaQueryList
+		);
+		await userEvent.click(renderSettings());
+
+		// smooth is on (the default), but the device's setting wins
+		expect(
+			screen.getByText(en.TYPING.SMOOTH_REDUCED_MOTION, { selector: 'p' })
+		).toBeVisible();
+	});
+
+	it('closes on Escape, focus back on the gear', async () => {
+		const gear = renderSettings();
+		await userEvent.click(gear);
+
+		await userEvent.keyboard('{Escape}');
+
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+		);
+		await waitFor(() => expect(gear).toHaveFocus());
+	});
+});

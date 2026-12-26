@@ -128,10 +128,16 @@ describe('useCaretPosition', () => {
 		removeFontSet();
 	});
 
-	it("gives the character's place in the container", () => {
+	it("gives the character's place in the container, and its width (10d: a block or underline caret)", () => {
 		const { caret } = renderSurface(3);
 
-		expect(caret()).toEqual({ left: 30, top: 0, height: 20, line: 0 });
+		expect(caret()).toEqual({
+			left: 30,
+			top: 0,
+			width: 10,
+			height: 20,
+			line: 0,
+		});
 	});
 
 	it('follows the index, onto the next line', () => {
@@ -139,14 +145,27 @@ describe('useCaretPosition', () => {
 
 		moveTo(12);
 
-		expect(caret()).toEqual({ left: 20, top: 30, height: 20, line: 1 });
+		expect(caret()).toEqual({
+			left: 20,
+			top: 30,
+			width: 10,
+			height: 20,
+			line: 1,
+		});
 	});
 
 	it('goes after the last character once the text is typed', () => {
 		const { caret } = renderSurface(3, 'abc');
 
-		// after "c": its right edge
-		expect(caret()).toEqual({ left: 30, top: 0, height: 20, line: 0 });
+		// after "c": its right edge, as wide as it (never drawn: a finished
+		// run has no caret)
+		expect(caret()).toEqual({
+			left: 30,
+			top: 0,
+			width: 10,
+			height: 20,
+			line: 0,
+		});
 	});
 
 	it("says which line it's on: its character's middle in line heights", () => {
@@ -187,7 +206,13 @@ describe('useCaretPosition', () => {
 		layout.charsPerLine = 15;
 		act(() => resize.resizeAll());
 
-		expect(caret()).toEqual({ left: 120, top: 0, height: 20, line: 0 });
+		expect(caret()).toEqual({
+			left: 120,
+			top: 0,
+			width: 10,
+			height: 20,
+			line: 0,
+		});
 	});
 
 	it('measures again when a font finishes loading', async () => {
@@ -199,7 +224,34 @@ describe('useCaretPosition', () => {
 		layout.charWidth = 12;
 		await act(() => fonts.finishLoading());
 
-		expect(caret()).toEqual({ left: 36, top: 0, height: 20, line: 0 });
+		// the character moved and got wider: a block caret follows both
+
+		expect(caret()).toEqual({
+			left: 36,
+			top: 0,
+			width: 12,
+			height: 20,
+			line: 0,
+		});
+	});
+
+	it('measures again when only the width changes: a line start in a new font (plan 10d)', async () => {
+		const { caret } = renderSurface(0);
+		await act(async () => {});
+
+		// the first character stays at the left edge, only wider: a block
+		// caret must follow
+		fonts.startLoading();
+		layout.charWidth = 12;
+		await act(() => fonts.finishLoading());
+
+		expect(caret()).toEqual({
+			left: 0,
+			top: 0,
+			width: 12,
+			height: 20,
+			line: 0,
+		});
 	});
 
 	it("doesn't draw again when the caret didn't move", () => {

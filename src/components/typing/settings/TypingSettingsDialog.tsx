@@ -1,0 +1,388 @@
+import { useId } from 'react';
+import { useTranslation } from 'react-i18next';
+import { LuSettings } from 'react-icons/lu';
+
+import { SegmentedChoice } from '@/components/common/form/SegmentedChoice';
+import { SelectChoice } from '@/components/common/form/SelectChoice';
+import { Button } from '@/components/ui/Button';
+import {
+	Dialog,
+	DialogContent,
+	DialogHeader,
+	DialogTitle,
+	DialogTrigger,
+} from '@/components/ui/Dialog';
+import {
+	STYLE_FONT_NAME,
+	TYPING_FONT_CLASS,
+	TYPING_FONT_NAME,
+} from '@/constants/typingFonts';
+import { useAppSettings } from '@/hooks/useAppSettings';
+
+interface KeysProps {
+	/** The keys pressed together, by their names on the keyboard. */
+	keys: readonly string[];
+}
+
+/**
+ * Keys pressed together, each drawn as a key: `Alt + Backspace`. A key's
+ * name never breaks inside its box (French "Retour arrière" did at 320 px).
+ *
+ * @param props - The keys' names.
+ * @returns The keys, with a `+` between them.
+ */
+function Keys({ keys }: KeysProps) {
+	return keys.map((key, index) => (
+		<span key={key}>
+			{index > 0 && ' + '}
+			<kbd className="rounded-sm border border-border bg-muted px-1.5 py-0.5 text-xs whitespace-nowrap text-foreground">
+				{key}
+			</kbd>
+		</span>
+	));
+}
+
+/**
+ * The typing settings (plan 10a): a gear above the text, on the right
+ * (owner, 10a: the settings do another job than Restart, which stays alone
+ * under the text; the text's filters and search join this row on its left
+ * in Phase 11), opening a dialog: the accuracy settings first (10b), each a
+ * `SegmentedChoice` saved at once (owner, 10b: 2a, no Save button, as the
+ * theme; the font a `SelectChoice` dropdown, 10g), the display settings (10d: the caret's look and motion; 10e:
+ * the live speed and accuracy, on or off; 10f: the lines and the text's
+ * size; 10g: the font; applied at once, never a new run), then the
+ * keyboard shortcuts (10a). An accuracy change starts a new run: the home
+ * page passes the saved settings to the run, which restarts on new ones
+ * (9.3f), mid-run too, without asking (owner, 10c: 1).
+ *
+ * The gear has no visible word: its name is for screen readers, and the
+ * same words are its tooltip, as for the theme button. While the dialog is
+ * open, letters stay in it (`useTypeToFocus` leaves a dialog alone), and
+ * Esc closes it without restarting the run (Esc restarts only from the
+ * typing field); focus then goes back to the gear, and the next letter
+ * typed goes to the text.
+ *
+ * @returns The gear and its dialog.
+ */
+export default function TypingSettingsDialog() {
+	const { t } = useTranslation();
+	const { appSetting, updateTyping } = useAppSettings();
+	const { typing } = appSetting;
+	const accuracyId = useId();
+	const displayId = useId();
+	// read as the dialog draws: it's drawn afresh each time it opens
+	const reducedMotion = window.matchMedia(
+		'(prefers-reduced-motion: reduce)'
+	).matches;
+	const shortcutsId = useId();
+	const name = t('TYPING.SETTINGS');
+	const backspace = t('TYPING.KEY_BACKSPACE');
+
+	return (
+		<Dialog>
+			<DialogTrigger
+				aria-label={name}
+				title={name}
+				render={
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						className="text-muted-foreground"
+					/>
+				}
+			>
+				<LuSettings aria-hidden="true" className="size-5" />
+			</DialogTrigger>
+			<DialogContent>
+				<DialogHeader>
+					<DialogTitle>{name}</DialogTitle>
+				</DialogHeader>
+				<section aria-labelledby={accuracyId} className="px-6 pb-6">
+					<h3
+						id={accuracyId}
+						className="label-size label-case label-tracking font-semibold text-foreground"
+					>
+						{t('TYPING.SETTING_ACCURACY')}
+					</h3>
+					<div className="mt-4 space-y-5">
+						<SegmentedChoice
+							label={t('TYPING.SETTING_ERROR_MODE')}
+							value={typing.errorMode}
+							onChange={(errorMode) => updateTyping({ errorMode })}
+							options={[
+								{
+									value: 'lenient',
+									label: t('TYPING.ERROR_LENIENT'),
+									description: t('TYPING.ERROR_LENIENT_HINT'),
+								},
+								{
+									value: 'strict',
+									label: t('TYPING.ERROR_STRICT'),
+									description: t('TYPING.ERROR_STRICT_HINT'),
+								},
+							]}
+						/>
+						<SegmentedChoice
+							label={t('TYPING.SETTING_TYPOGRAPHY')}
+							value={typing.typography}
+							onChange={(typography) => updateTyping({ typography })}
+							options={[
+								{
+									value: 'relaxed',
+									label: t('TYPING.TYPOGRAPHY_RELAXED'),
+									description: t('TYPING.TYPOGRAPHY_RELAXED_HINT'),
+								},
+								{
+									value: 'exact',
+									label: t('TYPING.TYPOGRAPHY_EXACT'),
+									description: t('TYPING.TYPOGRAPHY_EXACT_HINT'),
+								},
+							]}
+						/>
+						<SegmentedChoice
+							label={t('TYPING.SETTING_LINE_BREAKS')}
+							value={typing.lineBreaks}
+							onChange={(lineBreaks) => updateTyping({ lineBreaks })}
+							options={[
+								{
+									value: 'enter',
+									label: t('TYPING.BREAKS_ENTER'),
+									description: t('TYPING.BREAKS_ENTER_HINT'),
+								},
+								{
+									value: 'space',
+									label: t('TYPING.BREAKS_SPACE'),
+									description: t('TYPING.BREAKS_SPACE_HINT'),
+								},
+							]}
+						/>
+					</div>
+				</section>
+				{/* the display settings (10d): they apply at once and never
+				    start a new run */}
+				<section
+					aria-labelledby={displayId}
+					className="border-t border-border-subtle p-6"
+				>
+					<h3
+						id={displayId}
+						className="label-size label-case label-tracking font-semibold text-foreground"
+					>
+						{t('TYPING.SETTING_DISPLAY')}
+					</h3>
+					<div className="mt-4 space-y-5">
+						<SegmentedChoice
+							label={t('TYPING.SETTING_CARET')}
+							value={typing.caretStyle}
+							onChange={(caretStyle) => updateTyping({ caretStyle })}
+							options={[
+								{
+									value: 'line',
+									label: t('TYPING.CARET_LINE'),
+									description: t('TYPING.CARET_LINE_HINT'),
+								},
+								{
+									value: 'block',
+									label: t('TYPING.CARET_BLOCK'),
+									description: t('TYPING.CARET_BLOCK_HINT'),
+								},
+								{
+									value: 'underline',
+									label: t('TYPING.CARET_UNDERLINE'),
+									description: t('TYPING.CARET_UNDERLINE_HINT'),
+								},
+							]}
+						/>
+						{/* on or off as two segments, like every row (owner,
+						    10d: 3a, left to Claude) */}
+						<SegmentedChoice
+							label={t('TYPING.SETTING_SMOOTH_CARET')}
+							value={typing.smoothCaret ? 'on' : 'off'}
+							onChange={(choice) =>
+								updateTyping({ smoothCaret: choice === 'on' })
+							}
+							options={[
+								{
+									value: 'on',
+									label: t('TYPING.SETTING_ON'),
+									// the device's setting wins: say so where it shows
+									description: reducedMotion
+										? t('TYPING.SMOOTH_REDUCED_MOTION')
+										: t('TYPING.SMOOTH_ON_HINT'),
+								},
+								{
+									value: 'off',
+									label: t('TYPING.SETTING_OFF'),
+									description: t('TYPING.SMOOTH_OFF_HINT'),
+								},
+							]}
+						/>
+						<SegmentedChoice
+							label={t('TYPING.SETTING_LIVE_SPEED')}
+							value={typing.showLiveWpm ? 'on' : 'off'}
+							onChange={(choice) =>
+								updateTyping({ showLiveWpm: choice === 'on' })
+							}
+							options={[
+								{
+									value: 'on',
+									label: t('TYPING.SETTING_ON'),
+									description: t('TYPING.LIVE_SPEED_ON_HINT'),
+								},
+								{
+									value: 'off',
+									label: t('TYPING.SETTING_OFF'),
+									description: t('TYPING.LIVE_SPEED_OFF_HINT'),
+								},
+							]}
+						/>
+						<SegmentedChoice
+							label={t('TYPING.SETTING_LIVE_ACCURACY')}
+							value={typing.showLiveAccuracy ? 'on' : 'off'}
+							onChange={(choice) =>
+								updateTyping({ showLiveAccuracy: choice === 'on' })
+							}
+							options={[
+								{
+									value: 'on',
+									label: t('TYPING.SETTING_ON'),
+									description: t('TYPING.LIVE_ACCURACY_ON_HINT'),
+								},
+								{
+									value: 'off',
+									label: t('TYPING.SETTING_OFF'),
+									description: t('TYPING.LIVE_ACCURACY_OFF_HINT'),
+								},
+							]}
+						/>
+						{/* 10f: the window's lines and the text's size */}
+						<SegmentedChoice
+							label={t('TYPING.SETTING_LINES')}
+							value={String(typing.visibleLines)}
+							onChange={(lines) =>
+								updateTyping({ visibleLines: lines === '5' ? 5 : 3 })
+							}
+							options={[
+								{
+									value: '3',
+									label: t('TYPING.LINES_3'),
+									description: t('TYPING.LINES_3_HINT'),
+								},
+								{
+									value: '5',
+									label: t('TYPING.LINES_5'),
+									description: t('TYPING.LINES_5_HINT'),
+								},
+							]}
+						/>
+						{/* 10g: a dropdown, as more fonts will join (owner), each
+						    by its name: the style's own first, named for the
+						    style shown (Tinos or Figtree), never "Default"; one
+						    explanation for the row, and the chosen font's name
+						    shown in that font (owner) */}
+						<SelectChoice
+							label={t('TYPING.SETTING_FONT')}
+							description={t('TYPING.FONT_HINT')}
+							value={typing.font}
+							onChange={(font) => updateTyping({ font })}
+							options={[
+								{
+									value: 'style',
+									label: STYLE_FONT_NAME[appSetting.visualStyle],
+									className: TYPING_FONT_CLASS.style,
+								},
+								{
+									value: 'plex-mono',
+									label: TYPING_FONT_NAME['plex-mono'],
+									className: TYPING_FONT_CLASS['plex-mono'],
+								},
+							]}
+						/>
+						<SegmentedChoice
+							label={t('TYPING.SETTING_FONT_SIZE')}
+							value={typing.fontSize}
+							onChange={(fontSize) => updateTyping({ fontSize })}
+							options={[
+								{
+									value: 'md',
+									label: t('TYPING.SIZE_MD'),
+									description: t('TYPING.SIZE_MD_HINT'),
+								},
+								{
+									value: 'lg',
+									label: t('TYPING.SIZE_LG'),
+									description: t('TYPING.SIZE_LG_HINT'),
+								},
+								{
+									value: 'xl',
+									label: t('TYPING.SIZE_XL'),
+									description: t('TYPING.SIZE_XL_HINT'),
+								},
+							]}
+						/>
+					</div>
+				</section>
+				{/* a line between the settings and the shortcuts; the panel's
+				    own width decides their layout (@container) */}
+				<section
+					aria-labelledby={shortcutsId}
+					className="@container border-t border-border-subtle p-6"
+				>
+					<h3
+						id={shortcutsId}
+						className="label-size label-case label-tracking font-semibold text-foreground"
+					>
+						{t('TYPING.SHORTCUTS')}
+					</h3>
+					{/* each shortcut: its keys, then what they do: in two columns
+					    where the panel has room (18rem, from a 360 px phone: owner,
+					    10g), one under the other where it hasn't (320 px); each
+					    pair's div gives way to the grid there (`contents`) */}
+					<dl className="mt-3 space-y-4 text-foreground-secondary @2xs:grid @2xs:grid-cols-[auto_1fr] @2xs:items-baseline @2xs:gap-x-6 @2xs:gap-y-3 @2xs:space-y-0">
+						<div className="@2xs:contents">
+							<dt>
+								<Keys keys={[t('TYPING.KEY_ESC')]} />
+							</dt>
+							<dd className="mt-1 @2xs:mt-0">{t('TYPING.SHORTCUT_RESTART')}</dd>
+						</div>
+						<div className="@2xs:contents">
+							<dt>
+								<Keys keys={[t('TYPING.KEY_TAB')]} />{' '}
+								{t('TYPING.SHORTCUT_THEN')}{' '}
+								<Keys keys={[t('TYPING.KEY_ENTER')]} />
+							</dt>
+							<dd className="mt-1 @2xs:mt-0">
+								{t('TYPING.SHORTCUT_RESTART_BUTTON')}
+							</dd>
+						</div>
+						<div className="@2xs:contents">
+							<dt>
+								<Keys keys={[backspace]} />
+							</dt>
+							<dd className="mt-1 @2xs:mt-0">
+								{t('TYPING.SHORTCUT_DELETE_CHARACTER')}
+							</dd>
+						</div>
+						<div className="@2xs:contents">
+							<dt>
+								<Keys keys={[t('TYPING.KEY_ALT'), backspace]} />
+							</dt>
+							<dd className="mt-1 @2xs:mt-0">
+								<span className="block">
+									{t('TYPING.SHORTCUT_DELETE_WORD')}
+								</span>
+								{/* a Mac's Alt key is called Option: with the
+								    description, where a line can wrap, so the keys'
+								    column stays as narrow as its widest keys */}
+								<span className="mt-1 block text-muted-foreground">
+									<Keys keys={[t('TYPING.KEY_OPTION'), backspace]} />{' '}
+									{t('TYPING.SHORTCUT_ON_MAC')}
+								</span>
+							</dd>
+						</div>
+					</dl>
+				</section>
+			</DialogContent>
+		</Dialog>
+	);
+}

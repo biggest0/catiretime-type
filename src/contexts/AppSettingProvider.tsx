@@ -14,6 +14,7 @@ import {
 import type {
 	AppSetting,
 	ThemeMode,
+	TypingSetting,
 	VisualStyle,
 } from '@/types/localStorageTypes';
 import {
@@ -140,6 +141,17 @@ export function AppSettingProvider({ children }: AppSettingProviderProps) {
 		[appSetting, saveSetting]
 	);
 
+	// the typing settings' writer (plan 10b, D22): the fields given replace
+	// theirs, the others stay
+	const updateTyping = useCallback(
+		(change: Partial<TypingSetting>) =>
+			saveSetting({
+				...appSetting,
+				typing: { ...appSetting.typing, ...change },
+			}),
+		[appSetting, saveSetting]
+	);
+
 	// a new object only when something in it changes, so components reading
 	// the settings don't re-render for nothing (React docs: "Optimizing
 	// re-renders when passing objects and functions")
@@ -150,8 +162,16 @@ export function AppSettingProvider({ children }: AppSettingProviderProps) {
 			setThemeMode,
 			toggleDarkMode,
 			setVisualStyle,
+			updateTyping,
 		}),
-		[appSetting, isDarkMode, setThemeMode, toggleDarkMode, setVisualStyle]
+		[
+			appSetting,
+			isDarkMode,
+			setThemeMode,
+			toggleDarkMode,
+			setVisualStyle,
+			updateTyping,
+		]
 	);
 
 	return <AppSettingContext value={value}>{children}</AppSettingContext>;

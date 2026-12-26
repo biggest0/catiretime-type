@@ -370,3 +370,55 @@ test(`the section bar fits at ${NARROWEST} px in French Classic`, async ({
 		await page.evaluate(() => document.documentElement.scrollWidth)
 	).toBeLessThanOrEqual(NARROWEST);
 });
+
+// The typing settings' dialog (plan 10a) at its narrowest, in French
+// Classic's spaced capitals: its title clears the close button (it ran
+// under it, measured), and no key's name breaks inside its box.
+test(`the typing settings fit at ${NARROWEST} px in French Classic`, async ({
+	page,
+}) => {
+	await page.addInitScript((settingKey) => {
+		localStorage.setItem(
+			settingKey,
+			JSON.stringify({ themeMode: 'light', visualStyle: 'classic' })
+		);
+	}, APP_SETTING);
+	await page.setViewportSize({ width: NARROWEST, height: 760 });
+	await page.goto('/fr/');
+	await page.getByRole('button', { name: fr.TYPING.SETTINGS }).click();
+	const dialog = page.getByRole('dialog', { name: fr.TYPING.SETTINGS });
+	await expect(dialog).toBeVisible();
+	// measured in the page's own fonts: the fallbacks have other widths
+	await page.evaluate(() => document.fonts.ready);
+
+	const layout = await dialog.evaluate((panel) => {
+		const title = panel.querySelector('h2')!;
+		const close = panel.querySelector('[data-slot="dialog-close"]')!;
+		// the title's text as drawn, not its box (a block is full width)
+		const text = document.createRange();
+		text.selectNodeContents(title);
+		const keysBroken = [...panel.querySelectorAll('kbd')]
+			.filter((key) => key.getClientRects().length > 1)
+			.map((key) => key.textContent);
+		// each setting's options inside the panel's padding (plan 10f: the
+		// longest row, "Moyenne · Grande · Très grande"), the font's
+		// dropdown too (10g)
+		const inner = panel.getBoundingClientRect().right - 24;
+		const optionsPast = [...panel.querySelectorAll('[role="radio"], select')]
+			.filter((option) => option.getBoundingClientRect().right > inner + 0.5)
+			.map((option) => option.textContent);
+		return {
+			titleRight: Math.round(text.getBoundingClientRect().right),
+			closeLeft: Math.round(close.getBoundingClientRect().left),
+			keysBroken,
+			optionsPast,
+		};
+	});
+
+	expect(layout.titleRight).toBeLessThanOrEqual(layout.closeLeft);
+	expect(layout.keysBroken).toEqual([]);
+	expect(layout.optionsPast).toEqual([]);
+	expect(
+		await page.evaluate(() => document.documentElement.scrollWidth)
+	).toBeLessThanOrEqual(NARROWEST);
+});

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import TypingSettingsDialog from '@/components/typing/settings/TypingSettingsDialog';
 import LiveStats from '@/components/typing/stats/LiveStats';
 import ProgressBar from '@/components/typing/stats/ProgressBar';
 import TextLength from '@/components/typing/stats/TextLength';
@@ -11,6 +12,7 @@ import { useLanguage } from '@/hooks/useLanguage';
 import { useTypeToFocus } from '@/hooks/useTypeToFocus';
 import { useTypingInput } from '@/hooks/useTypingInput';
 import { useTypingSession } from '@/hooks/useTypingSession';
+import type { TypingDisplay } from '@/types/localStorageTypes';
 import type { RunOptions, TextSegment } from '@/types/typingTypes';
 import { progressFraction } from '@/utils/typing/liveFigures';
 import { percentText, wholePercent } from '@/utils/typing/resultFigures';
@@ -27,18 +29,22 @@ interface TypingPracticeProps {
 	segments: readonly TextSegment[];
 	/** How the run is typed; new settings start a new run. */
 	options: RunOptions;
+	/** How the text is drawn (plan 10d); a change never starts a new run. */
+	display: TypingDisplay;
 }
 
 /**
- * One typing run (plan 9.3c, 9.3e, 9.3g–9.3k): the run (`useTypingSession`),
- * the keyboard (`useTypingInput`, through `HiddenInput`), the text
- * (`TypingSurface`), a bar that fills as it's typed (`ProgressBar`), its
- * length and the live figures under that (`TextLength`, `LiveStats`: one
- * row, 9.3i) and the controls (`TypingToolbar`, 9.3h). Once the run is
- * finished, its results take the text's place (`ResultsPanel`; owner,
- * 9.3k: 1a), above the bar, full; the field stays, so focus keeps its
- * place and Esc still restarts. Esc or Restart starts again; after
- * Restart, focus goes back to the field so the next key types.
+ * One typing run (plan 9.3c, 9.3e, 9.3g–9.3k, 10a): above the text, on
+ * the right, the settings' gear (`TypingSettingsDialog`; owner, 10a); the
+ * run (`useTypingSession`), the keyboard (`useTypingInput`, through
+ * `HiddenInput`), the text (`TypingSurface`), a bar that fills as it's
+ * typed (`ProgressBar`), its length and the live figures under that
+ * (`TextLength`, `LiveStats`: one row, 9.3i) and Restart (`TypingToolbar`,
+ * 9.3h). Once the run is finished, its results take the text's place
+ * (`ResultsPanel`; owner, 9.3k: 1a), above the bar, full; the field stays,
+ * so focus keeps its place and Esc still restarts. Esc or Restart starts
+ * again; after Restart, focus goes back to the field so the next key
+ * types.
  *
  * Screen readers hear the result once: a status line, always on the page
  * (a live region must exist before its text changes), says it at the
@@ -50,12 +56,13 @@ interface TypingPracticeProps {
  * the click puts focus in the field: a press on text takes focus away from
  * the field (measured in all three browsers).
  *
- * @param props - The text and the run's settings.
+ * @param props - The text, the run's settings and the display settings.
  * @returns The run on screen.
  */
 export default function TypingPractice({
 	segments,
 	options,
+	display,
 }: TypingPracticeProps) {
 	const { t } = useTranslation();
 	const language = useLanguage();
@@ -94,12 +101,17 @@ export default function TypingPractice({
 
 	return (
 		<div>
+			{/* the row above the text: the settings on the right (the text's
+			    filters and search join it on the left in Phase 11) */}
+			<div className="mb-2 flex justify-end">
+				<TypingSettingsDialog />
+			</div>
 			<div
 				className="relative"
 				onMouseDown={(event: MouseEvent) => event.preventDefault()}
 				onClick={focusField}
 			>
-				{!finished && <TypingSurface run={run} />}
+				{!finished && <TypingSurface run={run} display={display} />}
 				<HiddenInput {...inputProps} />
 			</div>
 			{finished && (
@@ -113,7 +125,11 @@ export default function TypingPractice({
 			{!finished && (
 				<div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
 					<TextLength prepared={run.prepared} />
-					<LiveStats run={run} />
+					<LiveStats
+						run={run}
+						showWpm={display.showLiveWpm}
+						showAccuracy={display.showLiveAccuracy}
+					/>
 				</div>
 			)}
 			<p role="status" className="sr-only">

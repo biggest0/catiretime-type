@@ -10,9 +10,11 @@ import { useLanguage } from '@/hooks/useLanguage';
  * The home page, the typing page (plan D21, 9.3d): a run of the sample text
  * in the page's language (another language, another run), typed with the
  * saved typing settings (9.3f; a change, here or in another tab, starts a
- * new run). The text is the
- * page (owner, 9.3d): its title is for screen readers only, and the text
- * sits in a 48rem column (about 70 to 80 characters a line, WCAG 1.4.8),
+ * new run, unless the run is finished: 10c) and drawn with the display
+ * ones (10d: a change never starts a new run). The text is the page
+ * (owner, 9.3d): its title is for screen readers only, and the text
+ * sits in a 48rem column (about 80 to 90 characters a line at the usual
+ * 20 px, 55 to 78 at the bigger sizes: plan 10f; WCAG 1.4.8 suggests 80),
  * centred in the screen from tablet width. On a phone it stays near the
  * top, where the keyboard leaves room.
  *
@@ -21,10 +23,20 @@ import { useLanguage } from '@/hooks/useLanguage';
 export default function HomePage() {
 	const { t } = useTranslation();
 	const language = useLanguage();
-	// by name: the display settings joining `typing` later must not reach
-	// the run, where any change of its settings starts it again
-	const { errorMode, typography, lineBreaks } =
-		useAppSettings().appSetting.typing;
+	// by name: the display settings must not reach the run, where any
+	// change of its settings starts it again; they go to the drawing
+	const {
+		errorMode,
+		typography,
+		lineBreaks,
+		caretStyle,
+		smoothCaret,
+		showLiveWpm,
+		showLiveAccuracy,
+		visibleLines,
+		fontSize,
+		font,
+	} = useAppSettings().appSetting.typing;
 
 	return (
 		// the screen less the header (its clearance, 7.25rem: a few px more
@@ -37,6 +49,15 @@ export default function HomePage() {
 				<TypingPractice
 					segments={SAMPLE_TEXT[language]}
 					options={{ errorMode, typography, lineBreaks }}
+					display={{
+						caretStyle,
+						smoothCaret,
+						showLiveWpm,
+						showLiveAccuracy,
+						visibleLines,
+						fontSize,
+						font,
+					}}
 				/>
 			</div>
 		</section>

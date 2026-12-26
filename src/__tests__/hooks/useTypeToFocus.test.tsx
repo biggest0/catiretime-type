@@ -33,6 +33,10 @@ function TestPage({ focusField }: TestPageProps) {
 			<div role="dialog" aria-label="Menu">
 				<button type="button">In the dialog</button>
 			</div>
+			{/* base-ui marks a dialog fading out after Esc so */}
+			<div role="dialog" aria-label="Closing" data-ending-style="">
+				<button type="button">In a closing dialog</button>
+			</div>
 			<div contentEditable aria-label="Notes" role="textbox" tabIndex={0} />
 		</main>
 	);
@@ -106,6 +110,18 @@ describe('useTypeToFocus', () => {
 		fireEvent.keyDown(document.body, key);
 
 		expect(focusField).not.toHaveBeenCalled();
+	});
+
+	it('sends a letter typed in a dialog on its way out to the field (plan 10b)', () => {
+		const { focusField } = renderPage();
+		const button = screen.getByRole('button', { name: 'In a closing dialog' });
+		button.focus();
+
+		// Esc, then a key at once: focus is still in the fading dialog, and
+		// that key was lost (measured in all three browsers)
+		fireEvent.keyDown(button, { key: 'a' });
+
+		expect(focusField).toHaveBeenCalledOnce();
 	});
 
 	it('stops listening once the page is gone', () => {
