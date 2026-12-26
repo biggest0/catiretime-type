@@ -7,7 +7,23 @@
     "PAGE_ERROR": "Cette page ne s'est pas chargée.",
     "RELOAD": "Recharger",
     "COMING_SOON": "Bientôt disponible.",
-    "RETRY": "Réessayer"
+    "RETRY": "Réessayer",
+    "LOAD_ERROR": "Impossible de charger cette section.",
+    "PREVIOUS": "Précédent",
+    "NEXT": "Suivant",
+    "PAGES": "Pages",
+    "PAGE_OF": "Page {{page, number}} sur {{pages, number}}"
+  },
+  "CATEGORY": {
+    "ALL": "Tout",
+    "WORLD": "Monde",
+    "LIFESTYLE": "Style de vie",
+    "SCIENCE": "Science",
+    "TECHNOLOGY": "Technologie",
+    "BUSINESS": "Affaires",
+    "SPORT": "Sport",
+    "POLITICS": "Politique",
+    "OTHER": "Autre"
   },
   "NAVIGATION": {
     "HOME": "Accueil",
@@ -175,21 +191,17 @@
     },
     "BROWSE": {
       "ARTICLE": {
-        "TITLE": "Articles de {{parentSite}}",
-        "BODY": "Les articles satiriques de {{parentSite}}, à taper un paragraphe à la fois."
+        "TITLE": "Nouvelles",
+        "BODY": "Des articles satiriques de {{parentSite}}."
       },
-      "PASSAGE": {
-        "TITLE": "Bibliothèque",
-        "BODY": "Des extraits de romans et de poèmes classiques, en anglais et en français."
-      },
-      "QUOTE": {
-        "TITLE": "Citations",
-        "BODY": "De courtes citations d'écrivains et de penseurs, par auteur et par thème."
-      },
-      "DRILL": {
-        "TITLE": "Exercices",
-        "BODY": "Des mots courants, de la ponctuation et des chiffres, pour gagner en vitesse et en précision."
-      }
+      "SECTIONS": "Sections",
+      "CATEGORIES": "Catégories",
+      "LOADING": "Chargement des articles en cours...",
+      "EMPTY_CATEGORY": "Aucun article dans cette catégorie pour l'instant.",
+      "NO_SUCH_PAGE": "Il n'y a aucun article sur cette page.",
+      "FIRST_PAGE": "Aller à la première page",
+      "TYPE_THIS": "Taper ce texte",
+      "TYPE_THIS_NAMED": "Taper ce texte\u00a0: {{title}}"
     },
     "STATS": {
       "BODY": "Votre vitesse et votre précision au fil du temps, d'après les textes que vous tapez."

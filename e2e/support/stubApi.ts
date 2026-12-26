@@ -362,3 +362,55 @@ export async function stubArticle(
 	);
 	return () => asked;
 }
+
+/**
+ * The article list the fake backend serves (plan 11f): 23 briefs, 13 in
+ * World and 10 in Business, the newest first. The first is `TEST_ARTICLE`.
+ */
+export const TEST_LIST = Array.from({ length: 23 }, (_, i) => ({
+	_id:
+		i === 0
+			? TEST_ARTICLE.id
+			: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+	content_type: 'satire',
+	title: i === 0 ? TEST_ARTICLE.title.en : `Story ${i + 1}`,
+	summary: `What happened in story ${i + 1}.`,
+	date_published: '2026-03-27T12:00:00.000Z',
+	main_category: i < 13 ? 'world' : 'business',
+	sub_category: [],
+	viewed: 0,
+	like_count: 0,
+}));
+
+/**
+ * Answers the article list (`/api/articles`) as the backend does: briefs
+ * of `TEST_LIST` in the `category` asked for, `limit` of them from
+ * `page`, with the count of all that match.
+ *
+ * @param page - The test's page.
+ * @returns The list's addresses asked for so far, read when called.
+ */
+export async function stubArticleList(page: Page): Promise<() => URL[]> {
+	const asked: URL[] = [];
+	await page.route(
+		(url) => url.pathname === '/api/articles',
+		(route) => {
+			const url = new URL(route.request().url());
+			asked.push(url);
+			const category = url.searchParams.get('category');
+			const number = Number(url.searchParams.get('page') ?? 1);
+			const limit = Number(url.searchParams.get('limit') ?? 10);
+			const matching = TEST_LIST.filter(
+				(brief) => !category || brief.main_category === category
+			);
+			return route.fulfill({
+				status: 200,
+				json: {
+					articles: matching.slice((number - 1) * limit, number * limit),
+					count: matching.length,
+				},
+			});
+		}
+	);
+	return () => asked;
+}

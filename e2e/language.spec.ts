@@ -6,6 +6,7 @@ import en from '../src/i18n/en/common.json' with { type: 'json' };
 import fr from '../src/i18n/fr/common.json' with { type: 'json' };
 import {
 	stubAnonymousVisitor,
+	stubArticleList,
 	stubResendVerification,
 	stubSignedInVisitor,
 } from './support/stubApi';
@@ -260,6 +261,8 @@ for (const [path, signedIn, state] of [
 	['/reset-password/token123', false, 'busy'],
 	// the typing page's Restart (plan 9.3h)
 	['/fr/', false, 'open'],
+	// Browse's Type This links and its pages (plan 11f)
+	['/fr/browse/', false, 'open'],
 ] as const) {
 	const when = {
 		open: ' (BZ)',
@@ -270,6 +273,7 @@ for (const [path, signedIn, state] of [
 		page,
 	}) => {
 		if (signedIn) await stubSignedInVisitor(page, false);
+		if (path === '/fr/browse/') await stubArticleList(page);
 		if (state === 'countingDown') await stubResendVerification(page);
 		// never answered, so the button stays busy
 		if (state === 'busy') {
@@ -288,6 +292,11 @@ for (const [path, signedIn, state] of [
 		await page.setViewportSize({ width: NARROWEST, height: 760 });
 		await page.goto(path);
 		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		if (path === '/fr/browse/') {
+			await expect(
+				page.getByRole('link', { name: fr.COMMON.NEXT })
+			).toBeVisible();
+		}
 		// measured in the page's own fonts: the fallbacks have other widths
 		await page.evaluate(() => document.fonts.ready);
 		if (state === 'countingDown') {
