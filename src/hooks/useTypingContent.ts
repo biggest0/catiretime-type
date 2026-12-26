@@ -1,7 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query/react';
 import { useMemo } from 'react';
 
-import { SAMPLE_TEXT } from '@/constants/sampleText';
+import { SAMPLE_TEXTS } from '@/constants/sampleText';
 import { useLanguage } from '@/hooks/useLanguage';
 import { mapArticleDetailToTypingText } from '@/mappers/typingTextMapper';
 import { useGetArticleDetailQuery } from '@/store/api/articleEndpoints';
@@ -68,7 +68,7 @@ export function useTypingContent(request: TextRequest): TypingContent {
 	);
 
 	if (request.type === 'sample') {
-		return { status: 'ready', segments: SAMPLE_TEXT[language], text: null };
+		return { status: 'ready', segments: SAMPLE_TEXTS[language][0], text: null };
 	}
 	if (request.type === 'notFound') return { status: 'notFound' };
 

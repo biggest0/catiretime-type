@@ -2,7 +2,7 @@ import { act, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
-import { SAMPLE_TEXT } from '@/constants/sampleText';
+import { SAMPLE_TEXTS } from '@/constants/sampleText';
 import { type TypingContent, useTypingContent } from '@/hooks/useTypingContent';
 import i18n from '@/i18n/config';
 import type { ArticleDetailDTO } from '@/types/articleDto';
@@ -104,13 +104,13 @@ describe('useTypingContent', () => {
 		const { last } = renderProbe({ type: 'sample' });
 		expect(last()).toEqual({
 			status: 'ready',
-			segments: SAMPLE_TEXT.en,
+			segments: SAMPLE_TEXTS.en[0],
 			text: null,
 		});
 
 		await act(() => i18n.changeLanguage('fr'));
 
-		expect(last()).toMatchObject({ segments: SAMPLE_TEXT.fr });
+		expect(last()).toMatchObject({ segments: SAMPLE_TEXTS.fr[0] });
 		expect(received).toHaveLength(0);
 	});
 

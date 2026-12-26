@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { APP_SETTING } from '@/constants/keys';
-import { SAMPLE_TEXT } from '@/constants/sampleText';
+import { SAMPLE_TEXTS } from '@/constants/sampleText';
 import { PARENT_SITE } from '@/constants/site';
 import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
@@ -59,7 +59,7 @@ describe('HomePage', () => {
 	it('shows the English sample, with its typing field', () => {
 		const { drawnText } = renderHome();
 
-		for (const { text } of SAMPLE_TEXT.en) {
+		for (const { text } of SAMPLE_TEXTS.en[0]) {
 			expect(drawnText()).toContain(text);
 		}
 	});
@@ -68,7 +68,7 @@ describe('HomePage', () => {
 		await i18n.changeLanguage('fr');
 		const { drawnText } = renderHome();
 
-		for (const { text } of SAMPLE_TEXT.fr) {
+		for (const { text } of SAMPLE_TEXTS.fr[0]) {
 			expect(drawnText()).toContain(text);
 		}
 	});
@@ -80,7 +80,7 @@ describe('HomePage', () => {
 			field,
 			new InputEvent('beforeinput', {
 				inputType: 'insertText',
-				data: SAMPLE_TEXT.en[0].text[0],
+				data: SAMPLE_TEXTS.en[0][0].text[0],
 				bubbles: true,
 				cancelable: true,
 			})
@@ -89,7 +89,7 @@ describe('HomePage', () => {
 
 		await act(() => i18n.changeLanguage('fr'));
 
-		expect(drawnText()).toContain(SAMPLE_TEXT.fr[0].text);
+		expect(drawnText()).toContain(SAMPLE_TEXTS.fr[0][0].text);
 		expect(first()).toHaveClass('text-typing-pending');
 	});
 
@@ -99,7 +99,7 @@ describe('HomePage', () => {
 			field,
 			new InputEvent('beforeinput', {
 				inputType: 'insertText',
-				data: SAMPLE_TEXT.en[0].text[0],
+				data: SAMPLE_TEXTS.en[0][0].text[0],
 				bubbles: true,
 				cancelable: true,
 			})
@@ -122,7 +122,7 @@ describe('HomePage', () => {
 
 		// strict: a wrong key holds the caret, the right one then corrects it
 		insert(field, 'x');
-		insert(field, SAMPLE_TEXT.en[0].text[0]);
+		insert(field, SAMPLE_TEXTS.en[0][0].text[0]);
 
 		expect(container.querySelector('[data-index="0"]')).toHaveClass(
 			'text-typing-corrected'
@@ -171,7 +171,7 @@ describe('HomePage', () => {
 		expect(first()).toHaveClass('text-typing-pending');
 
 		insert(field, 'x');
-		insert(field, SAMPLE_TEXT.en[0].text[0]);
+		insert(field, SAMPLE_TEXTS.en[0][0].text[0]);
 		expect(first()).toHaveClass('text-typing-corrected');
 	});
 
@@ -191,7 +191,7 @@ describe('HomePage', () => {
 		// a new run, and a strict one: a wrong key holds the caret
 		expect(first()).toHaveClass('text-typing-pending');
 		insert(field, 'x');
-		insert(field, SAMPLE_TEXT.en[0].text[0]);
+		insert(field, SAMPLE_TEXTS.en[0][0].text[0]);
 		expect(first()).toHaveClass('text-typing-corrected');
 	});
 
@@ -315,7 +315,7 @@ describe('HomePage', () => {
 	it('closes the settings on Esc without starting the run again', async () => {
 		const user = userEvent.setup();
 		const { field, container } = renderHome();
-		insert(field, SAMPLE_TEXT.en[0].text[0]);
+		insert(field, SAMPLE_TEXTS.en[0][0].text[0]);
 
 		await user.click(screen.getByRole('button', { name: en.TYPING.SETTINGS }));
 		expect(await screen.findByRole('dialog')).toBeInTheDocument();
@@ -500,7 +500,7 @@ describe('HomePage, with an article in its address (plan 11d)', () => {
 		const received = serve({ status: 200 });
 		const { drawnText } = renderAt('/');
 
-		expect(drawnText()).toContain(SAMPLE_TEXT.en[0].text);
+		expect(drawnText()).toContain(SAMPLE_TEXTS.en[0][0].text);
 		expect(received).toHaveLength(0);
 	});
 });
