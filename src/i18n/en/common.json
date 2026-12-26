@@ -6,7 +6,8 @@
     "CLOSE": "Close",
     "PAGE_ERROR": "This page didn't load.",
     "RELOAD": "Reload",
-    "COMING_SOON": "Coming soon."
+    "COMING_SOON": "Coming soon.",
+    "RETRY": "Try Again"
   },
   "NAVIGATION": {
     "HOME": "Home",
@@ -332,6 +333,12 @@
     "KEY_ALT": "Alt",
     "KEY_OPTION": "Option",
     "TOO_SHORT": "Too short to measure. A run needs at least a second.",
-    "FINISHED": "Finished: {{wpm}} wpm, {{accuracy}} accuracy."
+    "FINISHED": "Finished: {{wpm}} wpm, {{accuracy}} accuracy.",
+    "ARTICLE_LOADING": "Loading the article...",
+    "ARTICLE_NOT_FOUND": "This article wasn't found.",
+    "TYPE_SOMETHING_ELSE": "Type something else",
+    "ARTICLE_LOAD_ERROR": "Couldn't load the article.",
+    "CREDIT_FROM": "From",
+    "CREDIT_LINK": "Read “{{title}}” on {{publisher}} (opens in a new tab)"
   }
 }

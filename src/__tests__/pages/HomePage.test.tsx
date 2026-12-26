@@ -1,13 +1,17 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { APP_SETTING } from '@/constants/keys';
 import { SAMPLE_TEXT } from '@/constants/sampleText';
+import { PARENT_SITE } from '@/constants/site';
 import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
+import fr from '@/i18n/fr/common.json';
 import HomePage from '@/pages/HomePage';
+import type { ArticleDetailDTO } from '@/types/articleDto';
+import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
 
 /**
  * Renders the home page and gives its parts.
@@ -45,6 +49,7 @@ function insert(field: HTMLElement, text: string) {
 }
 
 afterEach(async () => {
+	vi.restoreAllMocks();
 	await i18n.changeLanguage('en');
 	// after the language reset, which saves 'en' again
 	localStorage.clear();
@@ -336,5 +341,166 @@ describe('HomePage', () => {
 		expect(container.querySelector('[data-index="0"]')).toHaveClass(
 			'text-typing-pending'
 		);
+	});
+});
+
+const ARTICLE_ID = '0ca44d28-1e3a-494d-bfbb-23948b6d4e96';
+const ARTICLE_ADDRESS = `/?kind=article&id=${ARTICLE_ID}`;
+
+/** The article, as the backend sends it. */
+const ARTICLE: ArticleDetailDTO = {
+	_id: ARTICLE_ID,
+	title: 'Cat Wins Election',
+	summary: 'A landslide.',
+	date_published: '2026-03-27T10:00:00.000Z',
+	main_category: 'politics',
+	sub_category: [],
+	paragraphs: ['The cat won.', 'Nobody else ran.'],
+};
+
+/**
+ * Replaces fetch: each answer in turn (the last one again after that).
+ *
+ * @param answers - Each answer's status and body (the article by default),
+ *   or `'hold'` for one still on its way.
+ * @returns The requests, in order.
+ */
+function serve(
+	...answers: ({ status: number; body?: unknown } | 'hold')[]
+): Request[] {
+	const received: Request[] = [];
+	vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+		const request = input instanceof Request ? input : new Request(input);
+		received.push(request);
+		const answer = answers[Math.min(received.length, answers.length) - 1];
+		if (answer === 'hold') return new Promise<Response>(() => {});
+		return new Response(JSON.stringify(answer.body ?? ARTICLE), {
+			status: answer.status,
+			headers: { 'Content-Type': 'application/json' },
+		});
+	});
+	return received;
+}
+
+/**
+ * Renders the home page at an address.
+ *
+ * @param address - The page's address, query included.
+ * @returns The text drawn (every character, in order), the line in the
+ *   text's place, and Testing Library's result.
+ */
+function renderAt(address: string) {
+	// inside the app's <main>, where focusPageStart() looks for the heading
+	const result = renderWithProviders(
+		<main id={MAIN_CONTENT_ID}>
+			<HomePage />
+		</main>,
+		{ route: address }
+	);
+	const drawnText = () =>
+		[...result.container.querySelectorAll('[data-index]')]
+			.map((char) => char.textContent)
+			.join('');
+	const status = () => screen.getByRole('status');
+	return { drawnText, status, ...result };
+}
+
+describe('HomePage, with an article in its address (plan 11d)', () => {
+	it('types the article the address names, credited to Çatire Time under it', async () => {
+		serve({ status: 200 });
+		const { drawnText } = renderAt(ARTICLE_ADDRESS);
+
+		await screen.findByRole('textbox');
+
+		expect(drawnText()).toContain('The cat won.');
+		expect(drawnText()).toContain('Nobody else ran.');
+		const credit = screen.getByRole('link', {
+			name: en.TYPING.CREDIT_LINK.replace('{{title}}', ARTICLE.title).replace(
+				'{{publisher}}',
+				PARENT_SITE.name
+			),
+		});
+		expect(credit).toHaveAttribute(
+			'href',
+			`${PARENT_SITE.url}/article/${ARTICLE_ID}`
+		);
+	});
+
+	it("says it is loading, in the text's place, the gear usable (owner, 11d: 1a)", async () => {
+		serve('hold');
+		const { status } = renderAt(ARTICLE_ADDRESS);
+
+		await act(async () => {});
+
+		expect(status()).toHaveTextContent(en.TYPING.ARTICLE_LOADING);
+		expect(
+			screen.getByRole('button', { name: en.TYPING.SETTINGS })
+		).toBeInTheDocument();
+		expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+	});
+
+	it("says an article the backend doesn't have wasn't found, with a link to the sample (2a)", async () => {
+		serve({
+			status: 404,
+			body: { error: 'Article not found', code: 'ARTICLE_NOT_FOUND' },
+		});
+		const { status } = renderAt(ARTICLE_ADDRESS);
+
+		await waitFor(() =>
+			expect(status()).toHaveTextContent(en.TYPING.ARTICLE_NOT_FOUND)
+		);
+		expect(
+			screen.getByRole('link', { name: en.TYPING.TYPE_SOMETHING_ELSE })
+		).toHaveAttribute('href', '/');
+	});
+
+	it("says an id that can't be an article's wasn't found, asking nothing", () => {
+		const received = serve({ status: 200 });
+		const { status } = renderAt('/?kind=article&id=..');
+
+		expect(status()).toHaveTextContent(en.TYPING.ARTICLE_NOT_FOUND);
+		expect(received).toHaveLength(0);
+	});
+
+	it('asks for French on the French page, and links to the French sample', async () => {
+		await i18n.changeLanguage('fr');
+		const received = serve({
+			status: 404,
+			body: { error: 'Article not found', code: 'ARTICLE_NOT_FOUND' },
+		});
+		renderAt(`/fr${ARTICLE_ADDRESS}`);
+
+		const link = await screen.findByRole('link', {
+			name: fr.TYPING.TYPE_SOMETHING_ELSE,
+		});
+		expect(link).toHaveAttribute('href', '/fr/');
+		expect(new URL(received[0].url).searchParams.get('lang')).toBe('fr');
+	});
+
+	it('offers Try Again after a failed load, which loads it, focus at the page start (3a)', async () => {
+		const user = userEvent.setup();
+		const received = serve(
+			{ status: 500, body: { error: 'Internal server error' } },
+			{ status: 200 }
+		);
+		const { status } = renderAt(ARTICLE_ADDRESS);
+		await waitFor(() =>
+			expect(status()).toHaveTextContent(en.TYPING.ARTICLE_LOAD_ERROR)
+		);
+
+		await user.click(screen.getByRole('button', { name: en.COMMON.RETRY }));
+
+		await screen.findByRole('textbox');
+		expect(received).toHaveLength(2);
+		// the button that had focus is gone: the page's start takes it
+		expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+	});
+
+	it('keeps the sample text on a bare address, asking nothing', () => {
+		const received = serve({ status: 200 });
+		const { drawnText } = renderAt('/');
+
+		expect(drawnText()).toContain(SAMPLE_TEXT.en[0].text);
+		expect(received).toHaveLength(0);
 	});
 });

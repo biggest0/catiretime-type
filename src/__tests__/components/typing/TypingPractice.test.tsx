@@ -15,6 +15,7 @@ import {
 } from '@/__tests__/helpers/layoutStubs';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import TypingPractice from '@/components/typing/TypingPractice';
+import { PARENT_SITE } from '@/constants/site';
 import en from '@/i18n/en/common.json';
 import type { TypingDisplay } from '@/types/localStorageTypes';
 import type { RunOptions, TextSegment } from '@/types/typingTypes';
@@ -39,15 +40,30 @@ const DISPLAY: TypingDisplay = {
 	font: 'style',
 };
 
+/** An article's credit, as the home page passes it (plan 11d). */
+const CREDIT = {
+	title: 'Cat Wins Election',
+	attribution: {
+		publisher: PARENT_SITE.name,
+		sourceUrl: `${PARENT_SITE.url}/article/0ca44d28-1e3a-494d-bfbb-23948b6d4e96`,
+	},
+};
+
 /**
  * Renders a run of `TEXT` and gives its parts.
  *
+ * @param credit - The text's credit, if it has one (an article's).
  * @returns The typing field, a character by index, and Testing Library's
  *   result.
  */
-function renderPractice() {
+function renderPractice(credit?: typeof CREDIT) {
 	const result = renderWithProviders(
-		<TypingPractice segments={TEXT} options={OPTIONS} display={DISPLAY} />
+		<TypingPractice
+			segments={TEXT}
+			options={OPTIONS}
+			display={DISPLAY}
+			credit={credit}
+		/>
 	);
 	const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
 		name: en.TYPING.INPUT_LABEL,
@@ -421,5 +437,42 @@ describe('TypingPractice', () => {
 		// cancelled: a press on the text would move focus to the page
 		expect(fireEvent.mouseDown(char(3))).toBe(false);
 		expect(field).toHaveFocus();
+	});
+
+	it('credits the text under its length, before Restart, when it has a credit (plan 11d)', () => {
+		renderPractice(CREDIT);
+
+		const link = screen.getByRole('link');
+		expect(link).toHaveAttribute('href', CREDIT.attribution.sourceUrl);
+		const restart = screen.getByRole('button', { name: en.TYPING.RESTART });
+		expect(
+			link.compareDocumentPosition(restart) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		// the length's line: "2 words · 5 characters" for "éa bc"
+		const length = screen.getByText(
+			en.TYPING.WORDS_other.replace('{{count, number}}', '2'),
+			{ exact: false }
+		);
+		expect(
+			length.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+	});
+
+	it('keeps the credit under the results', async () => {
+		const { field } = renderPractice(CREDIT);
+		typeAllRight(field);
+
+		await findResults();
+
+		expect(screen.getByRole('link')).toHaveAttribute(
+			'href',
+			CREDIT.attribution.sourceUrl
+		);
+	});
+
+	it('credits nothing for a text with no credit (the sample)', () => {
+		renderPractice();
+
+		expect(screen.queryByRole('link')).not.toBeInTheDocument();
 	});
 });

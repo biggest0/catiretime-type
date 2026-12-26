@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { AttributionLine } from '@/components/typing/content/AttributionLine';
 import LiveStats from '@/components/typing/stats/LiveStats';
 import ProgressBar from '@/components/typing/stats/ProgressBar';
 import TextLength from '@/components/typing/stats/TextLength';
@@ -12,7 +13,7 @@ import { useTypeToFocus } from '@/hooks/useTypeToFocus';
 import { useTypingInput } from '@/hooks/useTypingInput';
 import { useTypingSession } from '@/hooks/useTypingSession';
 import type { TypingDisplay } from '@/types/localStorageTypes';
-import type { RunOptions, TextSegment } from '@/types/typingTypes';
+import type { RunOptions, TextSegment, TypingText } from '@/types/typingTypes';
 import { progressFraction } from '@/utils/typing/liveFigures';
 import { percentText, wholePercent } from '@/utils/typing/resultFigures';
 
@@ -30,16 +31,21 @@ interface TypingPracticeProps {
 	options: RunOptions;
 	/** How the text is drawn (plan 10d); a change never starts a new run. */
 	display: TypingDisplay;
+	/** The text's credit, for an article (plan 11d); none for the sample. */
+	credit?: Pick<TypingText, 'title' | 'attribution'>;
 }
 
 /**
- * One typing run (plan 9.3c, 9.3e, 9.3g–9.3k): the run (`useTypingSession`), the keyboard (`useTypingInput`, through
+ * One typing run (plan 9.3c, 9.3e, 9.3g–9.3k): the run
+ * (`useTypingSession`), the keyboard (`useTypingInput`, through
  * `HiddenInput`), the text (`TypingSurface`), a bar that fills as it's
  * typed (`ProgressBar`), its length and the live figures under that
- * (`TextLength`, `LiveStats`: one row, 9.3i) and Restart (`TypingToolbar`,
- * 9.3h). Once the run is finished, its results take the text's place
- * (`ResultsPanel`; owner, 9.3k: 1a), above the bar, full; the field stays,
- * so focus keeps its place and Esc still restarts. Esc or Restart starts
+ * (`TextLength`, `LiveStats`: one row, 9.3i), the text's credit when it
+ * has one (`AttributionLine`, an article's: "From Çatire Time", 11d) and
+ * Restart (`TypingToolbar`, 9.3h). The settings' gear above it is the
+ * page's (11d). Once the run is finished, its results take the text's
+ * place (`ResultsPanel`; owner, 9.3k: 1a), above the bar, full; the field
+ * stays, so focus keeps its place and Esc still restarts. Esc or Restart starts
  * again; after Restart, focus goes back to the field so the next key
  * types.
  *
@@ -53,13 +59,15 @@ interface TypingPracticeProps {
  * the click puts focus in the field: a press on text takes focus away from
  * the field (measured in all three browsers).
  *
- * @param props - The text, the run's settings and the display settings.
+ * @param props - The text, the run's settings, the display settings and
+ *   the text's credit.
  * @returns The run on screen.
  */
 export default function TypingPractice({
 	segments,
 	options,
 	display,
+	credit,
 }: TypingPracticeProps) {
 	const { t } = useTranslation();
 	const language = useLanguage();
@@ -123,6 +131,13 @@ export default function TypingPractice({
 						showAccuracy={display.showLiveAccuracy}
 					/>
 				</div>
+			)}
+			{/* under the text's length, or the results: the same text */}
+			{credit && (
+				<AttributionLine
+					title={credit.title}
+					attribution={credit.attribution}
+				/>
 			)}
 			<p role="status" className="sr-only">
 				{summary}

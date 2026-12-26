@@ -306,3 +306,59 @@ export async function stubGoogleExchange(
 		answerWithUser(page, route, refusal)
 	);
 }
+
+/** The article the fake backend serves (plan 11d), in each language. */
+export const TEST_ARTICLE = {
+	id: '0ca44d28-1e3a-494d-bfbb-23948b6d4e96',
+	title: { en: 'Cat Wins Election', fr: 'Un chat gagne l’élection' },
+	paragraphs: {
+		en: ['The cat won the vote.', 'Nobody else ran.'],
+		fr: ['Le chat a gagné le vote.', 'Personne d’autre ne se présentait.'],
+	},
+} as const;
+
+/**
+ * Answers the one-article route (`/api/articles/<id>`) as the backend does:
+ * `TEST_ARTICLE` in the language asked for (`lang`), or a refusal. Any id
+ * gets the article; a test that wants "not found" passes a 404.
+ *
+ * @param page - The test's page.
+ * @param refusal - The error answer to give instead.
+ * @returns The addresses asked for so far, read when called.
+ */
+export async function stubArticle(
+	page: Page,
+	refusal?: Refusal
+): Promise<() => URL[]> {
+	const asked: URL[] = [];
+	await page.route(
+		(url) => url.pathname.startsWith('/api/articles/'),
+		(route) => {
+			const url = new URL(route.request().url());
+			asked.push(url);
+			if (refusal) {
+				const { status, error, code } = refusal;
+				return route.fulfill({ status, json: { error, code } });
+			}
+			const lang = url.searchParams.get('lang') === 'fr' ? 'fr' : 'en';
+			return route.fulfill({
+				status: 200,
+				json: {
+					_id: TEST_ARTICLE.id,
+					content_type: 'satire',
+					title: TEST_ARTICLE.title[lang],
+					summary: '',
+					date_published: '2026-03-27T10:00:00.000Z',
+					main_category: 'politics',
+					sub_category: [],
+					viewed: 0,
+					like_count: 0,
+					paragraphs: TEST_ARTICLE.paragraphs[lang],
+					url: 'https://example.com/report',
+					source: 'Example News',
+				},
+			});
+		}
+	);
+	return () => asked;
+}
