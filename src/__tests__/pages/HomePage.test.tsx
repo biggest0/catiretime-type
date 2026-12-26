@@ -1,4 +1,10 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+	act,
+	fireEvent,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -579,5 +585,56 @@ describe('HomePage, the paragraphs a run takes and Next (plan 11e)', () => {
 			await screen.findByRole('button', { name: en.TYPING.NEXT })
 		);
 		expect(drawnText()).toContain(SAMPLE_TEXTS.en[0][0].text);
+	});
+});
+
+describe('HomePage, the language switched around a run (plan 11h)', () => {
+	it('starts again at once in the new language mid-run (owner, 11h: 1b)', async () => {
+		const { drawnText } = renderAt('/');
+		insert(screen.getByRole('textbox'), SAMPLE_TEXTS.en[0][0].text[0]);
+
+		await act(() => i18n.changeLanguage('fr'));
+
+		expect(drawnText()).toContain(SAMPLE_TEXTS.fr[0][0].text);
+		expect(document.querySelector('[data-index="0"]')).toHaveClass(
+			'text-typing-pending'
+		);
+	});
+
+	it('keeps the results when the language changes after the finish, the new language from Restart (owner, 11h: 2a)', async () => {
+		const user = userEvent.setup();
+		const { container, drawnText } = renderAt('/');
+		typeToTheEnd(container);
+		expect(
+			await screen.findByRole('region', { name: en.TYPING.RESULTS })
+		).toBeInTheDocument();
+
+		await act(() => i18n.changeLanguage('fr'));
+
+		// the results stay, now in French words
+		expect(
+			screen.getByRole('region', { name: fr.TYPING.RESULTS })
+		).toBeInTheDocument();
+		await user.click(screen.getByRole('button', { name: fr.TYPING.RESTART }));
+		expect(drawnText()).toContain(SAMPLE_TEXTS.fr[0][0].text);
+	});
+
+	it('gives the new text at once for a new paragraph count after the finish (11e, kept)', async () => {
+		const user = userEvent.setup();
+		serve({ status: 200 });
+		const { container, drawnText } = renderAt(ARTICLE_ADDRESS);
+		await screen.findByRole('textbox');
+		typeToTheEnd(container);
+		await screen.findByRole('region', { name: en.TYPING.RESULTS });
+
+		await user.click(screen.getByRole('button', { name: en.TYPING.SETTINGS }));
+		await user.click(
+			within(
+				screen.getByRole('radiogroup', { name: en.TYPING.SETTING_PARAGRAPHS })
+			).getByRole('radio', { name: en.TYPING.PARAGRAPHS_2 })
+		);
+
+		// the whole article, a new run: the count is part of the text asked for
+		expect(drawnText()).toContain('Nobody else ran.');
 	});
 });

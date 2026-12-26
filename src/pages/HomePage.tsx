@@ -12,6 +12,7 @@ import { TEXT_LINK } from '@/components/ui/textLink';
 import { PAGE_ROUTES } from '@/constants/routes';
 import { useAppSettings } from '@/hooks/useAppSettings';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useStableText } from '@/hooks/useStableText';
 import { type NextText, useTypingContent } from '@/hooks/useTypingContent';
 import { localePath } from '@/i18n/languageAddress';
 import { focusPageStart } from '@/utils/a11y/pageFocus';
@@ -27,7 +28,10 @@ import { articleQuery, readTextRequest } from '@/utils/typing/typingQuery';
  * (another language, another run). Next, under the results, goes on to the
  * article's next paragraphs, then to the backup texts, which take turns
  * (owner, 11e); which one is shown is kept here, not in the address (4a),
- * so a reload starts at the first. While an article loads, if it isn't found, or if
+ * so a reload starts at the first. A language switch mid-run starts the
+ * run again in the new language; after the finish, the results stay, and
+ * Restart or Next gives the new language (owner, 11h: 1b, 2a;
+ * `useStableText`). While an article loads, if it isn't found, or if
  * loading fails, a message takes the text's place (`TextStatus`; owner,
  * 11d: 1a, 2a, 3a), and the page stays: it's the home page, searchable,
  * `PageMeta` unchanged (the query isn't part of its search address).
@@ -50,6 +54,9 @@ export default function HomePage() {
 	const [params] = useSearchParams();
 	// which backup text: they take turns on Next (owner, 11e)
 	const [backup, setBackup] = useState(0);
+	// whether the run on screen is finished (11h: its text then outlasts a
+	// language switch)
+	const [finished, setFinished] = useState(false);
 	// by name: the display settings must not reach the run, where any
 	// change of its settings starts it again; they go to the drawing
 	const {
@@ -65,10 +72,19 @@ export default function HomePage() {
 		fontSize,
 		font,
 	} = useAppSettings().appSetting.typing;
-	const content = useTypingContent(readTextRequest(params), {
+	const request = readTextRequest(params);
+	const asked = useTypingContent(request, {
 		paragraphs: paragraphsPerRun,
 		backup,
 	});
+	// a finished run keeps its text through a language switch (owner, 11h:
+	// 2a): the same text asked for (the request, the count, which backup
+	// text), whatever its language
+	const content = useStableText(
+		asked,
+		JSON.stringify([request, paragraphsPerRun, backup]),
+		finished
+	);
 
 	/**
 	 * What Next does for what comes next: a link to an address (the
@@ -125,6 +141,7 @@ export default function HomePage() {
 						}}
 						credit={content.text ?? undefined}
 						next={nextAction(content.next)}
+						onFinishedChange={setFinished}
 					/>
 				) : (
 					<TextStatus display={{ visibleLines, fontSize }}>

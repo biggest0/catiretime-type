@@ -474,3 +474,72 @@ test(`the typing settings fit at ${NARROWEST} px in French Classic`, async ({
 		await page.evaluate(() => document.documentElement.scrollWidth)
 	).toBeLessThanOrEqual(NARROWEST);
 });
+
+// The language switched around a run on the typing page (plan 11h): mid-run
+// the run starts again in the new language (owner, 1b); after the finish
+// the results stay, and Restart gives the new language (owner, 2a).
+test.describe('the language switched around a run', () => {
+	test.use({ viewport: { width: 1280, height: 800 } });
+
+	/**
+	 * The text drawn on the typing page, every character in order.
+	 *
+	 * @param page - The typing page.
+	 * @returns The text.
+	 */
+	const drawnText = (page: Page) =>
+		page
+			.locator('main [data-index]')
+			.evaluateAll((chars) => chars.map((char) => char.textContent).join(''));
+
+	/**
+	 * Picks French in the header's language menu.
+	 *
+	 * @param page - The page.
+	 */
+	async function switchToFrench(page: Page) {
+		await page.getByRole('button', { name: 'Language' }).click();
+		await page.getByRole('menuitemradio', { name: /Français/ }).click();
+		await expect(page).toHaveURL(/\/fr\/$/);
+	}
+
+	test('mid-run, the run starts again in the new language (owner, 11h: 1b)', async ({
+		page,
+	}) => {
+		await page.goto('/');
+		await expect(page.getByRole('textbox')).toBeAttached();
+		const english = await drawnText(page);
+		await page.keyboard.type('xxx');
+
+		await switchToFrench(page);
+
+		await expect.poll(() => drawnText(page)).not.toBe(english);
+		await expect(page.locator('main [data-index="0"]')).toHaveClass(
+			/text-typing-pending/
+		);
+	});
+
+	test('after the finish, the results stay; Restart gives the new language (owner, 11h: 2a)', async ({
+		page,
+	}) => {
+		await page.goto('/');
+		await expect(page.getByRole('textbox')).toBeAttached();
+		const english = await drawnText(page);
+		// lenient (the default): any key moves on, one per character drawn
+		await page.keyboard.type('x'.repeat(english.length));
+		await expect(
+			page.getByRole('region', { name: en.TYPING.RESULTS })
+		).toBeVisible();
+
+		await switchToFrench(page);
+
+		// the same results, their words now French
+		await expect(
+			page.getByRole('region', { name: fr.TYPING.RESULTS })
+		).toBeVisible();
+		await page.getByRole('button', { name: fr.TYPING.RESTART }).click();
+
+		await expect.poll(() => drawnText(page)).not.toBe('');
+		expect(await drawnText(page)).not.toBe(english);
+	});
+});
