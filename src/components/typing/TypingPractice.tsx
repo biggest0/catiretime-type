@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import TypingSettingsDialog from '@/components/typing/settings/TypingSettingsDialog';
 import LiveStats from '@/components/typing/stats/LiveStats';
 import ProgressBar from '@/components/typing/stats/ProgressBar';
 import TextLength from '@/components/typing/stats/TextLength';
@@ -34,9 +33,7 @@ interface TypingPracticeProps {
 }
 
 /**
- * One typing run (plan 9.3c, 9.3e, 9.3g–9.3k, 10a): above the text, on
- * the right, the settings' gear (`TypingSettingsDialog`; owner, 10a); the
- * run (`useTypingSession`), the keyboard (`useTypingInput`, through
+ * One typing run (plan 9.3c, 9.3e, 9.3g–9.3k): the run (`useTypingSession`), the keyboard (`useTypingInput`, through
  * `HiddenInput`), the text (`TypingSurface`), a bar that fills as it's
  * typed (`ProgressBar`), its length and the live figures under that
  * (`TextLength`, `LiveStats`: one row, 9.3i) and Restart (`TypingToolbar`,
@@ -101,11 +98,6 @@ export default function TypingPractice({
 
 	return (
 		<div>
-			{/* the row above the text: the settings on the right (the text's
-			    filters and search join it on the left in Phase 11) */}
-			<div className="mb-2 flex justify-end">
-				<TypingSettingsDialog />
-			</div>
 			<div
 				className="relative"
 				onMouseDown={(event: MouseEvent) => event.preventDefault()}

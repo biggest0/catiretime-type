@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { PageMeta } from '@/components/common/seo/PageMeta';
+import TypingSettingsDialog from '@/components/typing/settings/TypingSettingsDialog';
 import TypingPractice from '@/components/typing/TypingPractice';
 import { SAMPLE_TEXT } from '@/constants/sampleText';
 import { useAppSettings } from '@/hooks/useAppSettings';
@@ -16,7 +17,8 @@ import { useLanguage } from '@/hooks/useLanguage';
  * sits in a 48rem column (about 80 to 90 characters a line at the usual
  * 20 px, 55 to 78 at the bigger sizes: plan 10f; WCAG 1.4.8 suggests 80),
  * centred in the screen from tablet width. On a phone it stays near the
- * top, where the keyboard leaves room.
+ * top, where the keyboard leaves room. Above the text, on the right, the
+ * settings' gear (`TypingSettingsDialog`; owner, 10a).
  *
  * @returns The home page.
  */
@@ -46,6 +48,13 @@ export default function HomePage() {
 			<PageMeta title={t('SEO.HOME.TITLE')} />
 			<h1 className="sr-only">{t('SEO.HOME.TITLE')}</h1>
 			<div className="mx-auto w-full max-w-3xl">
+				{/* the row above the text: the settings on the right (owner,
+				    10a); the text's kind and search join it on the left (11g).
+				    The page's, not the run's, so it stays while an article
+				    loads and a dialog open then stays open (plan 11d) */}
+				<div className="mb-2 flex justify-end">
+					<TypingSettingsDialog />
+				</div>
 				<TypingPractice
 					segments={SAMPLE_TEXT[language]}
 					options={{ errorMode, typography, lineBreaks }}
