@@ -4,7 +4,25 @@
  * `TypingSurface` and `TypingWord`.
  */
 
+import type { FontSize, VisibleLines } from '@/types/localStorageTypes';
 import type { BreakKind, CharState, PreparedText } from '@/types/typingTypes';
+
+/**
+ * The text window's height for each line count (plan 10f), in the text's
+ * lines (`lh`). The article's stand-in uses it too (`TextStatus`, 11d), so
+ * it's as tall as the text it makes way for.
+ */
+export const WINDOW_HEIGHT: Record<VisibleLines, string> = {
+	3: 'h-[3lh]',
+	5: 'h-[5lh]',
+};
+
+/** Each text size (plan 10f): 20 px, 24 and 30 px. */
+export const TEXT_SIZE: Record<FontSize, string> = {
+	md: 'text-xl',
+	lg: 'text-2xl',
+	xl: 'text-3xl',
+};
 
 /**
  * One thing the surface draws: a word (its characters, from `start` up to,
