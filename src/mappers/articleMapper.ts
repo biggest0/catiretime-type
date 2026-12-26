@@ -25,16 +25,13 @@ export function mapDTOtoArticleInfo(dto: ArticleInfoDTO): ArticleInfo {
 
 /**
  * Turns the backend's whole article into the app's: the brief's fields
- * (`mapDTOtoArticleInfo`), then the paragraphs and the report it's about.
+ * (`mapDTOtoArticleInfo`), then the paragraphs. The news report the satire
+ * is about (`source`, `url`) is left behind: as on Çatire Time, it isn't
+ * credited, since the article wasn't taken from it (owner, plan 11c).
  *
  * @param dto - The article as the by-id route sent it.
- * @returns The app's article, e.g. `{ id, title, paragraphs, source, url, … }`.
+ * @returns The app's article, e.g. `{ id, title, paragraphs, … }`.
  */
 export function mapDTOtoArticleDetail(dto: ArticleDetailDTO): ArticleDetail {
-	return {
-		...mapDTOtoArticleInfo(dto),
-		paragraphs: dto.paragraphs,
-		source: dto.source,
-		url: dto.url,
-	};
+	return { ...mapDTOtoArticleInfo(dto), paragraphs: dto.paragraphs };
 }

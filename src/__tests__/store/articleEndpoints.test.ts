@@ -16,9 +16,10 @@ const brief: ArticleInfoDTO = {
 const detail: ArticleDetailDTO = {
 	...brief,
 	paragraphs: ['First paragraph.', 'Second paragraph.'],
-	source: 'Catire Press',
-	url: 'https://example.com/report/a1',
 };
+
+/** What the by-id route also sends: the report the satire is about (unread). */
+const report = { source: 'Catire Press', url: 'https://example.com/report/a1' };
 
 /**
  * Loads fresh copies of the API and the Redux store, as a page load does,
@@ -173,7 +174,7 @@ describe('articleEndpoints.getArticlesPage', () => {
 describe('articleEndpoints.getArticleDetail', () => {
 	it("asks for one article, in the page's language, and gives the app's shape", async () => {
 		const { store, endpoints } = await setup();
-		const received = fakeServer(detail);
+		const received = fakeServer({ ...detail, ...report });
 
 		const result = await store.dispatch(
 			endpoints.getArticleDetail.initiate({ id: 'a1', lang: 'fr' })
@@ -191,8 +192,6 @@ describe('articleEndpoints.getArticleDetail', () => {
 			mainCategory: 'politics',
 			subCategory: ['government'],
 			paragraphs: ['First paragraph.', 'Second paragraph.'],
-			source: 'Catire Press',
-			url: 'https://example.com/report/a1',
 		});
 	});
 

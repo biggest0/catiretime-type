@@ -28,8 +28,4 @@ export interface ArticleResponse {
 export interface ArticleDetail extends ArticleInfo {
 	/** The article's text, one string per paragraph. */
 	paragraphs: string[];
-	/** The news outlet whose report the satire is about. */
-	source: string;
-	/** That report's address. */
-	url: string;
 }

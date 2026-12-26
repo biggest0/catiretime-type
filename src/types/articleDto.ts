@@ -3,8 +3,8 @@
 // `articleTypes.ts`, and an ESLint rule stops them importing a `*Dto` file.
 //
 // Only the fields this app reads are listed. The backend sends a few more
-// (the views and likes, which this app doesn't show); the mapper leaves them
-// behind.
+// (the views and likes, and the news report a satire is about, which this
+// app doesn't show); the mapper leaves them behind.
 
 /**
  * An article's brief, as the list sends it: everything but the paragraphs.
@@ -34,8 +34,4 @@ export interface ArticleInfoResponseDTO {
 export interface ArticleDetailDTO extends ArticleInfoDTO {
 	/** The article's text, one string per paragraph. */
 	paragraphs: string[];
-	/** The news outlet whose report the satire is about. */
-	source: string;
-	/** That report's address. */
-	url: string;
 }

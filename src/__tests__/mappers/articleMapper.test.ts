@@ -36,14 +36,21 @@ function detailDTO(
 	return {
 		...briefDTO({ _id: 'detail999', main_category: 'business' }),
 		paragraphs: ['Paragraph one.', 'Paragraph two.'],
-		source: 'Catire Press',
-		url: 'https://example.com/report/detail999',
 		...overrides,
 	};
 }
 
 /** What the backend also sends, which this app doesn't read. */
 const UNREAD_FIELDS = { content_type: 'satire', viewed: 1234, like_count: 42 };
+
+/**
+ * What the by-id route also sends: the news report the satire is about. Not
+ * shown, as on Çatire Time (owner, 11c: 1a), so not read.
+ */
+const REPORT_FIELDS = {
+	source: 'Catire Press',
+	url: 'https://example.com/report/detail999',
+};
 
 describe('mapDTOtoArticleInfo', () => {
 	it("gives every field the app's name", () => {
@@ -97,17 +104,15 @@ describe('mapDTOtoArticleDetail', () => {
 			mainCategory: 'business',
 			subCategory: ['government', 'cats'],
 			paragraphs: ['Paragraph one.', 'Paragraph two.'],
-			source: 'Catire Press',
-			url: 'https://example.com/report/detail999',
 		});
 	});
 
 	it('leaves behind what the app does not read', () => {
-		const sent = { ...detailDTO(), ...UNREAD_FIELDS };
+		const sent = { ...detailDTO(), ...UNREAD_FIELDS, ...REPORT_FIELDS };
 
 		const detail = mapDTOtoArticleDetail(sent);
 
-		for (const name of Object.keys(UNREAD_FIELDS)) {
+		for (const name of Object.keys({ ...UNREAD_FIELDS, ...REPORT_FIELDS })) {
 			expect(detail).not.toHaveProperty(name);
 		}
 	});
