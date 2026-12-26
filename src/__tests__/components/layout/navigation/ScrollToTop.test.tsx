@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { ScrollToTop } from '@/components/layout/navigation/ScrollToTop';
+import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
 
 /** A second page with a Back button, like the browser's. */
 function LongPage() {
@@ -16,6 +17,10 @@ function LongPage() {
 			</button>
 			<Link to="/long">This same page</Link>
 			<Link to="/long#notes">A place in this page</Link>
+			{/* a link whose page scrolls itself, if it wants (plan 11f) */}
+			<Link to="/long?page=2" state={IN_PAGE_NAVIGATION}>
+				Next page
+			</Link>
 			{/* what a filter does: the address changes, the page doesn't */}
 			<button
 				type="button"
@@ -98,6 +103,14 @@ describe('ScrollToTop', () => {
 		await openLongPage();
 
 		await userEvent.click(screen.getByRole('button', { name: 'Sort' }));
+
+		expect(scrollTo).not.toHaveBeenCalled();
+	});
+
+	it("doesn't scroll for a link the page handles itself (plan 11f)", async () => {
+		await openLongPage();
+
+		await userEvent.click(screen.getByRole('link', { name: 'Next page' }));
 
 		expect(scrollTo).not.toHaveBeenCalled();
 	});

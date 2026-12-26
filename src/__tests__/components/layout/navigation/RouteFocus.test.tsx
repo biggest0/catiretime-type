@@ -11,6 +11,7 @@ import { useLanguageSwitch } from '@/hooks/useLanguageSwitch';
 import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
 import { localePath } from '@/i18n/languageAddress';
+import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
 
 /** The language menu's switch to French, as a plain button. */
@@ -32,6 +33,10 @@ function renderPages() {
 		<>
 			<Link to="/account">To the account page</Link>
 			<Link to="/loading">To a page still loading</Link>
+			{/* a filter whose page moves focus itself (plan 11f) */}
+			<Link to="/?category=world" state={IN_PAGE_NAVIGATION}>
+				A filter on this page
+			</Link>
 			<SwitchToFrench />
 			<main id={MAIN_CONTENT_ID}>
 				<RouteFocus />
@@ -83,6 +88,17 @@ describe('RouteFocus', () => {
 		// the same page in French: the visitor stays where they were
 		expect(screen.getByRole('heading', { name: 'Accueil' })).not.toHaveFocus();
 		expect(button).toHaveFocus();
+	});
+
+	it('leaves focus alone for a link the page handles itself (plan 11f)', async () => {
+		renderPages();
+		const link = screen.getByRole('link', { name: 'A filter on this page' });
+		link.focus();
+
+		await userEvent.click(link);
+
+		expect(screen.getByRole('heading', { name: 'Home' })).not.toHaveFocus();
+		expect(link).toHaveFocus();
 	});
 
 	it('moves focus to the content area when the new page has no heading yet', async () => {
