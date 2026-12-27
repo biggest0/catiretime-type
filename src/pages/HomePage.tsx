@@ -54,9 +54,9 @@ import {
  * in another tab, starts a new run, unless the run is finished: 10c) and
  * drawn with the display ones (10d: a change never starts a new run). The
  * text is the page (owner, 9.3d): its title is for screen readers only,
- * and the text sits in a 48rem column (about 80 to 90 characters a line
- * at the usual 20 px, 55 to 78 at the bigger sizes: plan 10f; WCAG 1.4.8
- * suggests 80), centred in the screen from tablet width. On a phone it
+ * and the text spans the page's width, as the header does (owner, after
+ * 11g-3b: "increase it to the width of the entire body"; it was a 48rem
+ * column, 9.3d), centred in the screen from tablet width. On a phone it
  * stays near the top, where the keyboard leaves room. Above the text, the
  * row of choices (`TextChoices`, 11g-3a): the kind of text on the left (a
  * dropdown: Practice, News), the search, New Text and the settings' gear
@@ -174,9 +174,10 @@ export default function HomePage() {
 			{/* no description: PageMeta uses the home description by default */}
 			<PageMeta title={t('SEO.HOME.TITLE')} />
 			<h1 className="sr-only">{t('SEO.HOME.TITLE')}</h1>
-			<div className="mx-auto w-full max-w-3xl">
-				{/* the row above the text: the kind, New Text, the settings
-				    (11g-3a; the search joins it in 11g-3b). The page's, not the
+			{/* the page's width, as the header's (owner, after 11g-3b) */}
+			<div className="w-full">
+				{/* the row above the text: the kind, the search, New Text, the
+				    settings (11g-3a, 11g-3b). The page's, not the
 				    run's, so it stays while an article loads and a dialog open
 				    then stays open (plan 11d) */}
 				<TextChoices

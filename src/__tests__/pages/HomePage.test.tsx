@@ -310,12 +310,15 @@ describe('HomePage', () => {
 		).toHaveClass('sr-only');
 	});
 
-	it('keeps the text in a 48rem column, centred in the screen from tablet width', () => {
+	it('spans the page with the text, as the header does, centred in the screen from tablet width (owner, after 11g-3b)', () => {
 		const { container } = renderHome();
 		const section = container.querySelector('section');
-		const column = screen.getByRole('textbox').closest('.max-w-3xl');
+		const column = section!.firstElementChild!.nextElementSibling!;
 
-		expect(column).toHaveClass('mx-auto', 'w-full');
+		// no narrower column of its own: <main>'s width (e2e measures it)
+		expect(column).toContainElement(screen.getByRole('textbox'));
+		expect(column).toHaveClass('w-full');
+		expect(column.className).not.toMatch(/max-w-/);
 		expect(section).toHaveClass(
 			'md:min-h-[calc(100svh-var(--header-clearance))]',
 			'md:justify-center'

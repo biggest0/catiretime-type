@@ -18,7 +18,8 @@ interface AttributionLineProps {
 const NEW_TAB_ICON = 'ml-1 inline size-[1em] align-[-0.125em]';
 
 /**
- * The credit under a text (owner, plan 11d): "From Çatire Time", the
+ * The credit under a text (owner, plan 11d), with room above it, apart
+ * from the text's own rows (owner, after 11g-3b): "From Çatire Time", the
  * publisher's name a link to the text there, opening in a new tab so the
  * run isn't lost. A run over several articles (11g-2; owner, 11g: 5a)
  * names each, its title the link: "From Çatire Time: A · B". From tablet
@@ -43,7 +44,7 @@ export function AttributionLine({ credits }: AttributionLineProps) {
 	if (credits.length === 1) {
 		const [{ title, attribution }] = credits;
 		return (
-			<p className="mt-2 text-sm text-muted-foreground">
+			<p className="mt-6 text-sm text-muted-foreground">
 				{t('TYPING.CREDIT_FROM')}{' '}
 				<a
 					href={attribution.sourceUrl}
@@ -69,7 +70,7 @@ export function AttributionLine({ credits }: AttributionLineProps) {
 	// inside them, kept (whitespace-pre): seen, and in the text a copy takes
 	const { publisher } = credits[0].attribution;
 	return (
-		<p className="mt-2 text-sm text-muted-foreground md:flex md:whitespace-nowrap">
+		<p className="mt-6 text-sm text-muted-foreground md:flex md:whitespace-nowrap">
 			<span className="md:shrink-0 md:whitespace-pre">
 				{t('TYPING.CREDIT_FROM_SEVERAL', { publisher })}{' '}
 			</span>

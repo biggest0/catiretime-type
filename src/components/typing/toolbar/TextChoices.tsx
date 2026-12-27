@@ -148,7 +148,8 @@ export default function TextChoices({
 	};
 
 	return (
-		<div className="mb-2">
+		// room under it before the text (owner, after 11g-3b)
+		<div className="mb-6">
 			<div className="flex items-center gap-2">
 				<div className={cn('relative', searchShown && 'max-md:hidden')}>
 					<label htmlFor={selectId} className="sr-only">

@@ -13,6 +13,7 @@ import {
 	TEST_ARTICLES,
 } from './support/stubApi';
 import { homeAddress } from './support/home';
+import { spaceBetween } from './support/layout';
 
 // An article on the typing page, from its address (plan 11d): loaded in the
 // page's language and typed, credited under the text; and what takes the
@@ -561,3 +562,45 @@ test('on a phone, the search opens in the row’s place; ✕ closes it, focus ba
 	await expect(page).not.toHaveURL(/[?&]q=/);
 	await expect(kind).toBeVisible();
 });
+
+for (const viewport of [
+	{ width: 1280, height: 900 },
+	{ width: 375, height: 667 },
+]) {
+	test(`the text spans the page as the header does, with room above it and before the credit, at ${viewport.width} px (owner, after 11g-3b)`, async ({
+		page,
+	}) => {
+		await page.setViewportSize(viewport);
+		await stubArticle(page);
+		await page.goto(ARTICLE_ADDRESS);
+		await expect(page.getByRole('textbox')).toBeAttached();
+
+		// as wide as the header's section bar, its lines edge to edge
+		const window = page
+			.locator('main [aria-hidden="true"].overflow-hidden')
+			.filter({ has: page.locator('[data-index]') });
+		const [text, bar] = await Promise.all([
+			window.boundingBox(),
+			page.getByRole('banner').getByRole('navigation').boundingBox(),
+		]);
+		expect(text!.x).toBeCloseTo(bar!.x, 0);
+		expect(text!.width).toBeCloseTo(bar!.width, 0);
+
+		// room between the row above and the text, and between the text's
+		// rows (the bar, the length) and the credit
+		const description = page.getByText(
+			en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
+		);
+		expect(await spaceBetween(description, window)).toBeGreaterThanOrEqual(24);
+		const length = page.getByText(/^\d+ words/);
+		const credit = page
+			.getByRole('link', {
+				name: en.TYPING.CREDIT_LINK.replace(
+					'{{title}}',
+					TEST_ARTICLE.title.en
+				).replace('{{publisher}}', PARENT_SITE.name),
+			})
+			.locator('..');
+		expect(await spaceBetween(length, credit)).toBeGreaterThanOrEqual(24);
+	});
+}

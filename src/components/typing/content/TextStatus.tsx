@@ -47,7 +47,7 @@ export function TextStatus({ display, children }: TextStatusProps) {
 			{/* each as tall as its part of the run, with the same margin */}
 			<div aria-hidden="true" data-room="progress" className="mt-4 h-1" />
 			<div aria-hidden="true" data-room="length" className="mt-2 h-5" />
-			<div aria-hidden="true" data-room="credit" className="mt-2 h-5" />
+			<div aria-hidden="true" data-room="credit" className="mt-6 h-5" />
 			<div aria-hidden="true" data-room="restart" className="mt-10 h-9" />
 		</div>
 	);
