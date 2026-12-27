@@ -10,6 +10,7 @@ import {
 	stubSignedInVisitor,
 	TEST_USER,
 } from './support/stubApi';
+import { homeAddress } from './support/home';
 
 // The account page and its guard, in the built app, against the fake
 // backend.
@@ -33,12 +34,12 @@ test('a signed-in visitor sees their email, logs out and lands on the home page 
 
 	await page.getByRole('button', { name: en.AUTH.LOGOUT }).click();
 
-	await expect(page).toHaveURL('/');
+	await expect(page).toHaveURL(homeAddress());
 	await expect(header.getByRole('link', { name: 'Log In' })).toBeVisible();
 	expect(logoutCalls()).toBe(1);
 	// the home page took the account page's place: Back skips it
 	await page.goBack();
-	await expect(page).toHaveURL('/');
+	await expect(page).toHaveURL(homeAddress());
 });
 
 test("a Log Out the server didn't get says so and stays signed in, until one gets through (owner BM1)", async ({
@@ -72,7 +73,7 @@ test("a Log Out the server didn't get says so and stays signed in, until one get
 
 	await logOut.click();
 
-	await expect(page).toHaveURL('/');
+	await expect(page).toHaveURL(homeAddress());
 	await expect(header.getByRole('link', { name: 'Log In' })).toBeVisible();
 });
 

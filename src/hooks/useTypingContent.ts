@@ -1,25 +1,22 @@
 import { skipToken } from '@reduxjs/toolkit/query/react';
 import { useMemo } from 'react';
 
-import { SAMPLE_TEXTS } from '@/constants/sampleText';
+import { PRACTICE_TEXTS } from '@/constants/practiceTexts';
 import { useLanguage } from '@/hooks/useLanguage';
 import { mapArticleDetailToTypingText } from '@/mappers/typingTextMapper';
 import { useGetArticleDetailQuery } from '@/store/api/articleEndpoints';
 import type { ParagraphCount } from '@/types/localStorageTypes';
 import type { TextSegment, TypingText } from '@/types/typingTypes';
 import { paragraphRun } from '@/utils/typing/paragraphRun';
-import type { TextRequest } from '@/utils/typing/typingQuery';
+import type { ChosenRequest } from '@/utils/typing/typingQuery';
 
 /**
- * What Next goes to after a run (plan 11e): the article's next paragraphs,
- * the backup texts once it's done (at `/`), or, on a backup text, the
- * other one (they loop; owner, 11e). The random articles take over from
- * the backup texts in 11g.
+ * What Next goes to after a run (plan 11e, 11g): the article's next
+ * paragraphs, or a Practice text not seen yet (on a Practice text, and
+ * once an article is done; random articles take that over in 11g-2).
  */
 export type NextText =
-	| { type: 'article'; id: string; from: number }
-	| { type: 'backup' }
-	| { type: 'otherBackup' };
+	{ type: 'article'; id: string; from: number } | { type: 'practice' };
 
 /** What the typing page has to show in the text's place (plan 11d). */
 export type TypingContent =
@@ -41,8 +38,6 @@ export type TypingContent =
 export interface TypingContentOptions {
 	/** How many of an article's paragraphs a run takes (the setting). */
 	paragraphs: ParagraphCount;
-	/** Which backup text, counted from 0; past the last, the first again. */
-	backup: number;
 }
 
 /**
@@ -62,11 +57,12 @@ function isNotFound(error: unknown): boolean {
 }
 
 /**
- * The text the typing page's address asks for (plan 11d, 11e), in the
- * page's language: a backup text at once, or a run of an article's
- * paragraphs (`paragraphs` of them from the address's `from`), loaded by
- * its id (`getArticleDetail`, skipped for anything else, so a hook is
- * called the same way every render), with what Next goes to. The run's
+ * The text the typing page's address asks for (plan 11d, 11e, 11g), in
+ * the page's language: a Practice text at once, by its number (one that is
+ * none is "not found"), or a run of an article's paragraphs (`paragraphs`
+ * of them from the address's `from`), loaded by its id
+ * (`getArticleDetail`, skipped for anything else, so a hook is called the
+ * same way every render), with what Next goes to. The run's
  * text is made once per answer, start and count (`useMemo`): the run
  * starts again on a new array, so the same text must be the same array at
  * every render.
@@ -76,13 +72,13 @@ function isNotFound(error: unknown): boolean {
  * would start on it; this way the page says it's loading. A 404 is "not
  * found", as is an article with no paragraphs (nothing to type).
  *
- * @param request - What the address asks for (`readTextRequest`).
- * @param options - The paragraphs a run takes, and which backup text.
+ * @param request - What the address asks for, its text chosen (`useChosenText`).
+ * @param options - The paragraphs a run takes.
  * @returns What to show, e.g. `{ status: 'ready', segments, text, next }`.
  */
 export function useTypingContent(
-	request: TextRequest,
-	{ paragraphs, backup }: TypingContentOptions
+	request: ChosenRequest,
+	{ paragraphs }: TypingContentOptions
 ): TypingContent {
 	const language = useLanguage();
 	const articleId = request.type === 'article' ? request.id : null;
@@ -100,13 +96,14 @@ export function useTypingContent(
 		[text, from, paragraphs]
 	);
 
-	if (request.type === 'sample') {
-		const texts = SAMPLE_TEXTS[language];
+	if (request.type === 'practice') {
+		const practice = PRACTICE_TEXTS.find(({ id }) => id === request.id);
+		if (!practice) return { status: 'notFound' };
 		return {
 			status: 'ready',
-			segments: texts[backup % texts.length],
+			segments: practice.segments[language],
 			text: null,
-			next: { type: 'otherBackup' },
+			next: { type: 'practice' },
 		};
 	}
 	if (request.type === 'notFound') return { status: 'notFound' };
@@ -119,7 +116,7 @@ export function useTypingContent(
 			text,
 			next:
 				run.nextFrom === null
-					? { type: 'backup' }
+					? { type: 'practice' }
 					: { type: 'article', id: text.id, from: run.nextFrom },
 		};
 	}

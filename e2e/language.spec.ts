@@ -10,6 +10,7 @@ import {
 	stubResendVerification,
 	stubSignedInVisitor,
 } from './support/stubApi';
+import { homeAddress } from './support/home';
 
 // index.html starts as <html lang="en">. A page with an address per
 // language (the home page: `/` in English, `/fr/` in French) takes its
@@ -91,7 +92,13 @@ test.describe('the line offering the visitor their language', () => {
 		await page.goto('/');
 		const offer = page.getByRole('link', { name: fr.COMMON.ALSO_IN_LANGUAGE });
 		await expect(offer).toBeVisible();
-		await expect(offer).toHaveAttribute('href', '/fr/');
+		// still there once the page has written its Practice text's number
+		// into the address (plan 11g), and the same text in French
+		await expect(page).toHaveURL(/\?kind=practice&id=\d+$/);
+		await expect(offer).toHaveAttribute(
+			'href',
+			/^\/fr\/\?kind=practice&id=\d+$/
+		);
 
 		// they stayed in English: it's theirs now, and the next visit has no line
 		await page.goto('/');
@@ -126,7 +133,7 @@ test('an English browser on the French home page is offered the English one', as
 
 	await expect(
 		page.getByRole('link', { name: en.COMMON.ALSO_IN_LANGUAGE })
-	).toHaveAttribute('href', '/');
+	).toHaveAttribute('href', /^\/\?kind=practice&id=\d+$/);
 });
 
 test.describe('with a browser language the app does not support', () => {
@@ -229,7 +236,7 @@ test("the phone menu's language row translates the page, menu included", async (
 	await menu.getByRole('button', { name: 'Français' }).click();
 
 	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
-	await expect(page).toHaveURL(/\/fr\/$/);
+	await expect(page).toHaveURL(homeAddress('fr'));
 	// the menu stays open, now in French: the same page, at its French address
 	await expect(
 		menu.getByRole('link', { name: fr.NAVIGATION.TYPE })
@@ -401,11 +408,11 @@ test(`the results' Restart and Next fit at ${NARROWEST} px in French Classic`, a
 	await expect(page.getByRole('textbox')).toBeAttached();
 
 	// lenient (the default): any key moves the caret on, so one key per
-	// character drawn finishes the backup text
+	// character drawn finishes the Practice text
 	const characters = await page.locator('main [data-index]').count();
 	await page.keyboard.type('x'.repeat(characters));
 	const restart = page.getByRole('button', { name: fr.TYPING.RESTART });
-	const next = page.getByRole('button', { name: fr.TYPING.NEXT });
+	const next = page.getByRole('link', { name: fr.TYPING.NEXT });
 	await expect(next).toBeVisible();
 
 	for (const control of [restart, next]) {
@@ -500,7 +507,7 @@ test.describe('the language switched around a run', () => {
 	async function switchToFrench(page: Page) {
 		await page.getByRole('button', { name: 'Language' }).click();
 		await page.getByRole('menuitemradio', { name: /Français/ }).click();
-		await expect(page).toHaveURL(/\/fr\/$/);
+		await expect(page).toHaveURL(homeAddress('fr'));
 	}
 
 	test('mid-run, the run starts again in the new language (owner, 11h: 1b)', async ({

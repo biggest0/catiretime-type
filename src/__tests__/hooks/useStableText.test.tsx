@@ -15,7 +15,7 @@ const ready = (text: string): TypingContent => ({
 	status: 'ready',
 	segments: [{ text, breakAfter: 'end' }] as TextSegment[],
 	text: null,
-	next: { type: 'otherBackup' },
+	next: { type: 'practice' },
 });
 
 const ENGLISH = ready('The cat.');

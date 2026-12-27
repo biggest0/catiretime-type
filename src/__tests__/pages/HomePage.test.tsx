@@ -6,11 +6,12 @@ import {
 	within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useLocation } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { APP_SETTING } from '@/constants/keys';
-import { SAMPLE_TEXTS } from '@/constants/sampleText';
+import { PRACTICE_TEXTS } from '@/constants/practiceTexts';
 import { PARENT_SITE } from '@/constants/site';
 import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
@@ -54,27 +55,40 @@ function insert(field: HTMLElement, text: string) {
 	);
 }
 
+/** The first Practice text, which a bare address picks here (below). */
+const FIRST = PRACTICE_TEXTS[0].segments;
+
+beforeEach(() => {
+	// the pick for a bare address: the first not seen yet (plan 11g), each
+	// call a new number all the same, as React Router makes each history
+	// entry's key from one (one number for all gave every entry one key)
+	let call = 0;
+	vi.spyOn(Math, 'random').mockImplementation(() => 0.01 + ++call * 1e-6);
+});
+
 afterEach(async () => {
 	vi.restoreAllMocks();
 	await i18n.changeLanguage('en');
 	// after the language reset, which saves 'en' again
 	localStorage.clear();
+	// the texts this tab has shown
+	sessionStorage.clear();
 });
 
 describe('HomePage', () => {
-	it('shows the English sample, with its typing field', () => {
+	it('shows a Practice text in English, with its typing field', () => {
 		const { drawnText } = renderHome();
 
-		for (const { text } of SAMPLE_TEXTS.en[0]) {
+		for (const { text } of FIRST.en) {
 			expect(drawnText()).toContain(text);
 		}
 	});
 
-	it('shows the French sample in French', async () => {
+	it('shows a Practice text in French', async () => {
 		await i18n.changeLanguage('fr');
 		const { drawnText } = renderHome();
 
-		for (const { text } of SAMPLE_TEXTS.fr[0]) {
+		for (const { text } of FIRST.fr) {
 			expect(drawnText()).toContain(text);
 		}
 	});
@@ -86,7 +100,7 @@ describe('HomePage', () => {
 			field,
 			new InputEvent('beforeinput', {
 				inputType: 'insertText',
-				data: SAMPLE_TEXTS.en[0][0].text[0],
+				data: FIRST.en[0].text[0],
 				bubbles: true,
 				cancelable: true,
 			})
@@ -95,7 +109,7 @@ describe('HomePage', () => {
 
 		await act(() => i18n.changeLanguage('fr'));
 
-		expect(drawnText()).toContain(SAMPLE_TEXTS.fr[0][0].text);
+		expect(drawnText()).toContain(FIRST.fr[0].text);
 		expect(first()).toHaveClass('text-typing-pending');
 	});
 
@@ -105,7 +119,7 @@ describe('HomePage', () => {
 			field,
 			new InputEvent('beforeinput', {
 				inputType: 'insertText',
-				data: SAMPLE_TEXTS.en[0][0].text[0],
+				data: FIRST.en[0].text[0],
 				bubbles: true,
 				cancelable: true,
 			})
@@ -128,7 +142,7 @@ describe('HomePage', () => {
 
 		// strict: a wrong key holds the caret, the right one then corrects it
 		insert(field, 'x');
-		insert(field, SAMPLE_TEXTS.en[0][0].text[0]);
+		insert(field, FIRST.en[0].text[0]);
 
 		expect(container.querySelector('[data-index="0"]')).toHaveClass(
 			'text-typing-corrected'
@@ -146,7 +160,7 @@ describe('HomePage', () => {
 				JSON.stringify({ typing: { typography } })
 			);
 			const { field, container } = renderHome();
-			// the sample's first curly apostrophe ("baker’s"), found in the text
+			// the first Practice text's first curly apostrophe ("baker’s"), found in the text
 			const curly = () =>
 				[...container.querySelectorAll('[data-index]')].find(
 					(char) => char.textContent === '\u2019'
@@ -177,7 +191,7 @@ describe('HomePage', () => {
 		expect(first()).toHaveClass('text-typing-pending');
 
 		insert(field, 'x');
-		insert(field, SAMPLE_TEXTS.en[0][0].text[0]);
+		insert(field, FIRST.en[0].text[0]);
 		expect(first()).toHaveClass('text-typing-corrected');
 	});
 
@@ -197,7 +211,7 @@ describe('HomePage', () => {
 		// a new run, and a strict one: a wrong key holds the caret
 		expect(first()).toHaveClass('text-typing-pending');
 		insert(field, 'x');
-		insert(field, SAMPLE_TEXTS.en[0][0].text[0]);
+		insert(field, FIRST.en[0].text[0]);
 		expect(first()).toHaveClass('text-typing-corrected');
 	});
 
@@ -321,7 +335,7 @@ describe('HomePage', () => {
 	it('closes the settings on Esc without starting the run again', async () => {
 		const user = userEvent.setup();
 		const { field, container } = renderHome();
-		insert(field, SAMPLE_TEXTS.en[0][0].text[0]);
+		insert(field, FIRST.en[0].text[0]);
 
 		await user.click(screen.getByRole('button', { name: en.TYPING.SETTINGS }));
 		expect(await screen.findByRole('dialog')).toBeInTheDocument();
@@ -389,26 +403,39 @@ function serve(
 }
 
 /**
+ * Shows the address's query, as the page last left it.
+ *
+ * @returns The query.
+ */
+function Address() {
+	return <span data-testid="address">{useLocation().search}</span>;
+}
+
+/**
  * Renders the home page at an address.
  *
- * @param address - The page's address, query included.
+ * @param route - The page's address, query included.
  * @returns The text drawn (every character, in order), the line in the
- *   text's place, and Testing Library's result.
+ *   text's place, the address's query, and Testing Library's result.
  */
-function renderAt(address: string) {
+function renderAt(route: string) {
 	// inside the app's <main>, where focusPageStart() looks for the heading
 	const result = renderWithProviders(
-		<main id={MAIN_CONTENT_ID}>
-			<HomePage />
-		</main>,
-		{ route: address }
+		<>
+			<main id={MAIN_CONTENT_ID}>
+				<HomePage />
+			</main>
+			<Address />
+		</>,
+		{ route }
 	);
 	const drawnText = () =>
 		[...result.container.querySelectorAll('[data-index]')]
 			.map((char) => char.textContent)
 			.join('');
 	const status = () => screen.getByRole('status');
-	return { drawnText, status, ...result };
+	const address = () => screen.getByTestId('address').textContent;
+	return { drawnText, status, address, ...result };
 }
 
 describe('HomePage, with an article in its address (plan 11d)', () => {
@@ -445,7 +472,7 @@ describe('HomePage, with an article in its address (plan 11d)', () => {
 		expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 	});
 
-	it("says an article the backend doesn't have wasn't found, with a link to the sample (2a)", async () => {
+	it("says an article the backend doesn't have wasn't found, with a link to Practice (2a)", async () => {
 		serve({
 			status: 404,
 			body: { error: 'Article not found', code: 'ARTICLE_NOT_FOUND' },
@@ -468,7 +495,7 @@ describe('HomePage, with an article in its address (plan 11d)', () => {
 		expect(received).toHaveLength(0);
 	});
 
-	it('asks for French on the French page, and links to the French sample', async () => {
+	it('asks for French on the French page, and links to the French Practice', async () => {
 		await i18n.changeLanguage('fr');
 		const received = serve({
 			status: 404,
@@ -501,13 +528,59 @@ describe('HomePage, with an article in its address (plan 11d)', () => {
 		// the button that had focus is gone: the page's start takes it
 		expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
 	});
+});
 
-	it('keeps the sample text on a bare address, asking nothing', () => {
+describe('HomePage, the Practice texts (plan 11g)', () => {
+	it('picks one for a bare address, asking nothing, and writes its number in', async () => {
 		const received = serve({ status: 200 });
-		const { drawnText } = renderAt('/');
+		const { drawnText, address } = renderAt('/');
 
-		expect(drawnText()).toContain(SAMPLE_TEXTS.en[0][0].text);
+		expect(drawnText()).toContain(FIRST.en[0].text);
+		await waitFor(() => expect(address()).toBe('?kind=practice&id=1'));
 		expect(received).toHaveLength(0);
+	});
+
+	it('types the one its address names, in the page’s language', async () => {
+		await i18n.changeLanguage('fr');
+		const seventh = PRACTICE_TEXTS[6];
+		const { drawnText, address } = renderAt(
+			`/fr/?kind=practice&id=${seventh.id}`
+		);
+
+		expect(drawnText()).toContain(seventh.segments.fr[0].text);
+		expect(address()).toBe('?kind=practice&id=7');
+	});
+
+	it.each(['99', 'seven'])(
+		'says a number that is no text (%s) wasn’t found, with a link to Practice',
+		(id) => {
+			const { status } = renderAt(`/?kind=practice&id=${id}`);
+
+			expect(status()).toHaveTextContent(en.TYPING.TEXT_NOT_FOUND);
+			expect(
+				screen.getByRole('link', { name: en.TYPING.TYPE_SOMETHING_ELSE })
+			).toHaveAttribute('href', '/');
+		}
+	);
+
+	it('goes to one not seen yet with Next, a link, each with its address (owner, 11g)', async () => {
+		const user = userEvent.setup();
+		const { drawnText, container, address } = renderAt('/');
+		await waitFor(() => expect(address()).toBe('?kind=practice&id=1'));
+
+		typeToTheEnd(container);
+		const next = await screen.findByRole('link', { name: en.TYPING.NEXT });
+		expect(next).toHaveAttribute('href', '/?kind=practice');
+		await user.click(next);
+
+		// the first is seen: the first of the others
+		await waitFor(() => expect(address()).toBe('?kind=practice&id=2'));
+		expect(drawnText()).toContain(PRACTICE_TEXTS[1].segments.en[0].text);
+
+		typeToTheEnd(container);
+		await user.click(await screen.findByRole('link', { name: en.TYPING.NEXT }));
+		await waitFor(() => expect(address()).toBe('?kind=practice&id=3'));
+		expect(drawnText()).toContain(PRACTICE_TEXTS[2].segments.en[0].text);
 	});
 });
 
@@ -516,8 +589,8 @@ describe('HomePage, with an article in its address (plan 11d)', () => {
  * lenient mode (the default), so one character per character drawn
  * finishes it. Sent as one input event (the engine moves on character by
  * character within it), so the page draws once: a key at a time drew a
- * backup text about 260 times, and two of them took the test past 5 s
- * under a full run's load (found in 11f).
+ * backup text (a Practice text now) about 260 times, and two of them took
+ * the test past 5 s under a full run's load (found in 11f).
  *
  * @param container - The page.
  */
@@ -542,7 +615,7 @@ describe('HomePage, the paragraphs a run takes and Next (plan 11e)', () => {
 		).toHaveAttribute('href', `${ARTICLE_ADDRESS}&from=2`);
 	});
 
-	it("types the paragraph the address starts from; after the article's last, Next goes to the backup texts", async () => {
+	it("types the paragraph the address starts from; after the article's last, Next goes to Practice", async () => {
 		serve({ status: 200 });
 		const { drawnText, container } = renderAt(`${ARTICLE_ADDRESS}&from=2`);
 		await screen.findByRole('textbox');
@@ -553,7 +626,7 @@ describe('HomePage, the paragraphs a run takes and Next (plan 11e)', () => {
 
 		expect(
 			await screen.findByRole('link', { name: en.TYPING.NEXT })
-		).toHaveAttribute('href', '/');
+		).toHaveAttribute('href', '/?kind=practice');
 	});
 
 	it('types the whole article with 2 paragraphs a run, from the settings', async () => {
@@ -568,34 +641,16 @@ describe('HomePage, the paragraphs a run takes and Next (plan 11e)', () => {
 		expect(drawnText()).toContain('The cat won.');
 		expect(drawnText()).toContain('Nobody else ran.');
 	});
-
-	it('goes from one backup text to the other and back with Next (owner, 11e)', async () => {
-		const user = userEvent.setup();
-		const { drawnText, container } = renderAt('/');
-		expect(drawnText()).toContain(SAMPLE_TEXTS.en[0][0].text);
-
-		typeToTheEnd(container);
-		await user.click(
-			await screen.findByRole('button', { name: en.TYPING.NEXT })
-		);
-		expect(drawnText()).toContain(SAMPLE_TEXTS.en[1][0].text);
-
-		typeToTheEnd(container);
-		await user.click(
-			await screen.findByRole('button', { name: en.TYPING.NEXT })
-		);
-		expect(drawnText()).toContain(SAMPLE_TEXTS.en[0][0].text);
-	});
 });
 
 describe('HomePage, the language switched around a run (plan 11h)', () => {
 	it('starts again at once in the new language mid-run (owner, 11h: 1b)', async () => {
 		const { drawnText } = renderAt('/');
-		insert(screen.getByRole('textbox'), SAMPLE_TEXTS.en[0][0].text[0]);
+		insert(screen.getByRole('textbox'), FIRST.en[0].text[0]);
 
 		await act(() => i18n.changeLanguage('fr'));
 
-		expect(drawnText()).toContain(SAMPLE_TEXTS.fr[0][0].text);
+		expect(drawnText()).toContain(FIRST.fr[0].text);
 		expect(document.querySelector('[data-index="0"]')).toHaveClass(
 			'text-typing-pending'
 		);
@@ -616,7 +671,7 @@ describe('HomePage, the language switched around a run (plan 11h)', () => {
 			screen.getByRole('region', { name: fr.TYPING.RESULTS })
 		).toBeInTheDocument();
 		await user.click(screen.getByRole('button', { name: fr.TYPING.RESTART }));
-		expect(drawnText()).toContain(SAMPLE_TEXTS.fr[0][0].text);
+		expect(drawnText()).toContain(FIRST.fr[0].text);
 	});
 
 	it('gives the new text at once for a new paragraph count after the finish (11e, kept)', async () => {

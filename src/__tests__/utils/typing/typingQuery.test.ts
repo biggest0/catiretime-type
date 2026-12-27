@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { TYPING_QUERY } from '@/constants/routes';
-import { articleQuery, readTextRequest } from '@/utils/typing/typingQuery';
+import {
+	articleQuery,
+	practiceQuery,
+	readTextRequest,
+} from '@/utils/typing/typingQuery';
 
 const ID = '0ca44d28-1e3a-494d-bfbb-23948b6d4e96';
 
@@ -52,17 +56,41 @@ describe('readTextRequest', () => {
 		});
 	});
 
+	it('asks for a Practice text by its number (owner, 11g)', () => {
+		expect(requestFor('?kind=practice&id=7')).toEqual({
+			type: 'practice',
+			id: 7,
+		});
+	});
+
 	it.each([
 		['a bare address', ''],
+		['Practice with no number', '?kind=practice'],
+		['Practice with an empty number', '?kind=practice&id='],
 		['an id with no kind', `?id=${ID}`],
 		['a kind not built yet (Phase 12)', `?kind=quote&id=${ID}`],
 		['a kind that is none', `?kind=poem&id=${ID}`],
 		['a kind in capitals', `?kind=Article&id=${ID}`],
-		['an article with no id (a random one comes with 11g)', '?kind=article'],
+		['an article with no id (a random one comes with 11g-2)', '?kind=article'],
 		['an article with an empty id', '?kind=article&id='],
-	])('gives the sample text for %s (owner, 11d: 4a)', (_label, query) => {
-		expect(requestFor(query)).toEqual({ type: 'sample' });
-	});
+	])(
+		'asks for a Practice text to pick for %s (owner, 11d: 4a; 11g)',
+		(_label, query) => {
+			expect(requestFor(query)).toEqual({ type: 'practice', id: null });
+		}
+	);
+
+	it.each(['0', '07', '-1', 'seven', '1.5', '7x', ' 7', '1000'])(
+		'gives "not found" for a Practice number of %j, which is none',
+		(id) => {
+			const params = new URLSearchParams({ kind: 'practice', id });
+
+			expect(readTextRequest(params)).toEqual({
+				type: 'notFound',
+				kind: 'practice',
+			});
+		}
+	);
 
 	it.each([
 		['a made-up word', 'cats'],
@@ -77,7 +105,10 @@ describe('readTextRequest', () => {
 		(_label, id) => {
 			const params = new URLSearchParams({ kind: 'article', id });
 
-			expect(readTextRequest(params)).toEqual({ type: 'notFound' });
+			expect(readTextRequest(params)).toEqual({
+				type: 'notFound',
+				kind: 'article',
+			});
 		}
 	);
 });
@@ -97,6 +128,23 @@ describe('articleQuery', () => {
 			type: 'article',
 			id: ID,
 			from: 2,
+		});
+	});
+});
+
+describe('practiceQuery', () => {
+	it('writes the query for a Practice text by its number', () => {
+		expect(practiceQuery(7)).toBe('?kind=practice&id=7');
+	});
+
+	it('writes the query for one to pick, with no number', () => {
+		expect(practiceQuery()).toBe('?kind=practice');
+	});
+
+	it.each([[7], [undefined]])('reads back as what it wrote (%s)', (id) => {
+		expect(readTextRequest(new URLSearchParams(practiceQuery(id)))).toEqual({
+			type: 'practice',
+			id: id ?? null,
 		});
 	});
 });

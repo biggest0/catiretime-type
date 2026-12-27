@@ -12,29 +12,36 @@ import { TEXT_LINK } from '@/components/ui/textLink';
 import { PAGE_ROUTES } from '@/constants/routes';
 import { useAppSettings } from '@/hooks/useAppSettings';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useChosenText } from '@/hooks/useChosenText';
 import { useStableText } from '@/hooks/useStableText';
 import { type NextText, useTypingContent } from '@/hooks/useTypingContent';
 import { localePath } from '@/i18n/languageAddress';
 import { focusPageStart } from '@/utils/a11y/pageFocus';
-import { articleQuery, readTextRequest } from '@/utils/typing/typingQuery';
+import {
+	articleQuery,
+	practiceQuery,
+	readTextRequest,
+} from '@/utils/typing/typingQuery';
 
 /**
  * The home page, the typing page (plan D21, 9.3d). Its address says what
- * to type (11d): a run of an article's paragraphs (`/?kind=article&id=…`,
- * as many as the Paragraphs setting says from the address's `from`: 11e;
- * loaded from the backend in the page's language and credited under the
- * text, "From Çatire Time"), or a backup text (a bare address, or anything
- * it can't load yet: owner, 11d: 4a), in the page's language either way
- * (another language, another run). Next, under the results, goes on to the
- * article's next paragraphs, then to the backup texts, which take turns
- * (owner, 11e); which one is shown is kept here, not in the address (4a),
- * so a reload starts at the first. A language switch mid-run starts the
- * run again in the new language; after the finish, the results stay, and
- * Restart or Next gives the new language (owner, 11h: 1b, 2a;
- * `useStableText`). While an article loads, if it isn't found, or if
- * loading fails, a message takes the text's place (`TextStatus`; owner,
- * 11d: 1a, 2a, 3a), and the page stays: it's the home page, searchable,
- * `PageMeta` unchanged (the query isn't part of its search address).
+ * to type (11d, 11g): a Practice text, one of the twenty built into the
+ * app (`/?kind=practice&id=7`; a bare address, or anything the page can't
+ * load yet, picks one this tab hasn't shown and writes its number in:
+ * `useChosenText`; owner, 11g), or a run of an article's paragraphs
+ * (`/?kind=article&id=…`, as many as the Paragraphs setting says from the
+ * address's `from`: 11e; loaded from the backend in the page's language and
+ * credited under the text, "From Çatire Time"), in the page's language
+ * either way (another language, another run). Next, under the results,
+ * goes on to the article's next paragraphs, and on a Practice text or
+ * after an article's last, to a Practice text not seen yet. A language
+ * switch mid-run starts the run again in the new language; after the
+ * finish, the results stay, and Restart or Next gives the new language
+ * (owner, 11h: 1b, 2a; `useStableText`). While an article loads, if a text
+ * isn't found, or if loading fails, a message takes the text's place
+ * (`TextStatus`; owner, 11d: 1a, 2a, 3a), and the page stays: it's the
+ * home page, searchable, `PageMeta` unchanged (the query isn't part of its
+ * search address).
  *
  * The run is typed with the saved typing settings (9.3f; a change, here or
  * in another tab, starts a new run, unless the run is finished: 10c) and
@@ -52,8 +59,6 @@ export default function HomePage() {
 	const { t } = useTranslation();
 	const language = useLanguage();
 	const [params] = useSearchParams();
-	// which backup text: they take turns on Next (owner, 11e)
-	const [backup, setBackup] = useState(0);
 	// whether the run on screen is finished (11h: its text then outlasts a
 	// language switch)
 	const [finished, setFinished] = useState(false);
@@ -72,38 +77,36 @@ export default function HomePage() {
 		fontSize,
 		font,
 	} = useAppSettings().appSetting.typing;
-	const request = readTextRequest(params);
-	const asked = useTypingContent(request, {
-		paragraphs: paragraphsPerRun,
-		backup,
-	});
+	const request = useChosenText(readTextRequest(params));
+	const asked = useTypingContent(request, { paragraphs: paragraphsPerRun });
 	// a finished run keeps its text through a language switch (owner, 11h:
-	// 2a): the same text asked for (the request, the count, which backup
-	// text), whatever its language
+	// 2a): the same text asked for (the request and the count), whatever
+	// its language
 	const content = useStableText(
 		asked,
-		JSON.stringify([request, paragraphsPerRun, backup]),
+		JSON.stringify([request, paragraphsPerRun]),
 		finished
 	);
 
 	/**
-	 * What Next does for what comes next: a link to an address (the
-	 * article's next paragraphs, or the backup texts at `/`), or the other
-	 * backup text, which has no address.
+	 * What Next does for what comes next: a link to its address (the
+	 * article's next paragraphs, or Practice with no number, where the page
+	 * picks one not seen yet), so Back returns.
 	 *
 	 * @param next - What comes next.
 	 * @returns Next's action.
 	 */
 	const nextAction = (next: NextText): NextAction => {
-		const home = localePath(PAGE_ROUTES.HOME, language);
-		if (next.type === 'article') {
-			return {
-				to: { pathname: home, search: articleQuery(next.id, next.from) },
-			};
-		}
-		if (next.type === 'backup') return { to: home };
-		return { onSelect: () => setBackup((shown) => shown + 1) };
+		const search =
+			next.type === 'article'
+				? articleQuery(next.id, next.from)
+				: practiceQuery();
+		return { to: { pathname: localePath(PAGE_ROUTES.HOME, language), search } };
 	};
+
+	// which kind of text wasn't found: its own words for each
+	const notFoundKind =
+		request.type === 'notFound' ? request.kind : request.type;
 
 	/** Try Again's click: ask again, then focus the page's start (the button goes). */
 	const retry = () => {
@@ -120,7 +123,7 @@ export default function HomePage() {
 			<h1 className="sr-only">{t('SEO.HOME.TITLE')}</h1>
 			<div className="mx-auto w-full max-w-3xl">
 				{/* the row above the text: the settings on the right (owner,
-				    10a); the text's kind and search join it on the left (11g).
+				    10a); the text's kind and search join it on the left (11g-3).
 				    The page's, not the run's, so it stays while an article
 				    loads and a dialog open then stays open (plan 11d) */}
 				<div className="mb-2 flex justify-end">
@@ -148,7 +151,9 @@ export default function HomePage() {
 						{content.status === 'loading' && t('TYPING.ARTICLE_LOADING')}
 						{content.status === 'notFound' && (
 							<p>
-								{t('TYPING.ARTICLE_NOT_FOUND')}{' '}
+								{notFoundKind === 'practice'
+									? t('TYPING.TEXT_NOT_FOUND')
+									: t('TYPING.ARTICLE_NOT_FOUND')}{' '}
 								<Link
 									to={localePath(PAGE_ROUTES.HOME, language)}
 									className={TEXT_LINK}

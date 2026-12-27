@@ -50,23 +50,31 @@ export const PAGE_ROUTES = {
 export const LOCALIZED_PAGES = [PAGE_ROUTES.HOME, PAGE_ROUTES.BROWSE] as const;
 
 /**
- * The kinds of text the app runs, as the typing page's address will name
- * them (`/?kind=quote`, plan D21). Browse has a section for each.
+ * The kinds of text the app runs, as the typing page's address names them
+ * (`/?kind=practice`, plan D21): `practice`, the texts built into the app
+ * (plan 11g), then those the backend serves. Browse has a section for each
+ * kind with texts there.
  */
-export const TEXT_KINDS = ['article', 'passage', 'quote', 'drill'] as const;
+export const TEXT_KINDS = [
+	'practice',
+	'article',
+	'passage',
+	'quote',
+	'drill',
+] as const;
 
 /** A kind of text to type: one of `TEXT_KINDS`. */
 export type TextKind = (typeof TEXT_KINDS)[number];
 
 /**
- * The typing page's query parameters, by name (plan D21, 11d):
- * `/?kind=article&id=0ca44d28-…&from=2`. `src/utils/typing/typingQuery.ts`
- * reads and writes them.
+ * The typing page's query parameters, by name (plan D21, 11d, 11g):
+ * `/?kind=article&id=0ca44d28-…&from=2`, `/?kind=practice&id=7`.
+ * `src/utils/typing/typingQuery.ts` reads and writes them.
  */
 export const TYPING_QUERY = {
 	/** The kind of text, one of `TEXT_KINDS`. */
 	KIND: 'kind',
-	/** The text's id in its kind. */
+	/** The text's id in its kind (an article's, a Practice text's number). */
 	ID: 'id',
 	/** The paragraph a run starts from, from 1 (plan 11e; owner: 4a). */
 	FROM: 'from',

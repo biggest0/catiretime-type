@@ -2,12 +2,12 @@ import { act, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
-import { SAMPLE_TEXTS } from '@/constants/sampleText';
+import { PRACTICE_TEXTS } from '@/constants/practiceTexts';
 import { type TypingContent, useTypingContent } from '@/hooks/useTypingContent';
 import i18n from '@/i18n/config';
 import type { ParagraphCount } from '@/types/localStorageTypes';
 import type { ArticleDetailDTO } from '@/types/articleDto';
-import type { TextRequest } from '@/utils/typing/typingQuery';
+import type { ChosenRequest } from '@/utils/typing/typingQuery';
 
 const ID = '0ca44d28-1e3a-494d-bfbb-23948b6d4e96';
 
@@ -59,11 +59,9 @@ function fakeServer(
 let seen: TypingContent[] = [];
 
 interface ProbeProps {
-	request: TextRequest;
+	request: ChosenRequest;
 	/** Paragraphs a run takes; 2 (the whole article) unless a test says. */
 	paragraphs?: ParagraphCount;
-	/** Which backup text; the first unless a test says. */
-	backup?: number;
 }
 
 /**
@@ -72,8 +70,8 @@ interface ProbeProps {
  * @param props - What the address asks for, and the hook's options.
  * @returns Nothing on screen.
  */
-function Probe({ request, paragraphs = 2, backup = 0 }: ProbeProps) {
-	seen.push(useTypingContent(request, { paragraphs, backup }));
+function Probe({ request, paragraphs = 2 }: ProbeProps) {
+	seen.push(useTypingContent(request, { paragraphs }));
 	return null;
 }
 
@@ -81,11 +79,11 @@ function Probe({ request, paragraphs = 2, backup = 0 }: ProbeProps) {
  * Renders the probe.
  *
  * @param request - What the address asks for.
- * @param options - The paragraphs a run takes, and the backup text.
+ * @param options - The paragraphs a run takes.
  * @returns What it got last, and Testing Library's result.
  */
 function renderProbe(
-	request: TextRequest,
+	request: ChosenRequest,
 	options: Omit<ProbeProps, 'request'> = {}
 ) {
 	seen = [];
@@ -103,7 +101,10 @@ const textOf = (content: TypingContent) =>
 const segmentsOf = (content: TypingContent) =>
 	content.status === 'ready' ? content.segments : null;
 
-const ARTICLE: TextRequest = { type: 'article', id: ID, from: 1 };
+const ARTICLE: ChosenRequest = { type: 'article', id: ID, from: 1 };
+
+/** The seventh Practice text, by its number. */
+const SEVENTH = PRACTICE_TEXTS.find(({ id }) => id === 7)!;
 
 afterEach(async () => {
 	vi.restoreAllMocks();
@@ -112,25 +113,33 @@ afterEach(async () => {
 });
 
 describe('useTypingContent', () => {
-	it("gives the sample text in the page's language, asking nothing", async () => {
+	it("gives the Practice text asked for in the page's language, asking nothing (11g)", async () => {
 		const received = fakeServer({ status: 200, body: undefined });
-		const { last } = renderProbe({ type: 'sample' });
+		const { last } = renderProbe({ type: 'practice', id: 7 });
 		expect(last()).toEqual({
 			status: 'ready',
-			segments: SAMPLE_TEXTS.en[0],
+			segments: SEVENTH.segments.en,
 			text: null,
-			next: { type: 'otherBackup' },
+			next: { type: 'practice' },
 		});
 
 		await act(() => i18n.changeLanguage('fr'));
 
-		expect(last()).toMatchObject({ segments: SAMPLE_TEXTS.fr[0] });
+		expect(segmentsOf(last())).toBe(SEVENTH.segments.fr);
+		expect(received).toHaveLength(0);
+	});
+
+	it('gives "not found" for a Practice number that is no text', () => {
+		const received = fakeServer({ status: 200, body: undefined });
+		const { last } = renderProbe({ type: 'practice', id: 99 });
+
+		expect(last()).toEqual({ status: 'notFound' });
 		expect(received).toHaveLength(0);
 	});
 
 	it('gives "not found" for an id that can\'t be one, asking nothing', () => {
 		const received = fakeServer({ status: 200, body: undefined });
-		const { last } = renderProbe({ type: 'notFound' });
+		const { last } = renderProbe({ type: 'notFound', kind: 'article' });
 
 		expect(last()).toEqual({ status: 'notFound' });
 		expect(received).toHaveLength(0);
@@ -235,7 +244,7 @@ describe('useTypingContent', () => {
 		expect(textOf(last())).toBe('Second paragraph (en).');
 	});
 
-	it("says what comes next: the article's next paragraph, then the backup texts", async () => {
+	it("says what comes next: the article's next paragraph, then a Practice text", async () => {
 		fakeServer({ status: 200, body: undefined });
 		const first = renderProbe(ARTICLE, { paragraphs: 1 });
 		await waitFor(() => expect(first.last().status).toBe('ready'));
@@ -249,10 +258,10 @@ describe('useTypingContent', () => {
 			{ paragraphs: 1 }
 		);
 		await waitFor(() => expect(second.last().status).toBe('ready'));
-		expect(second.last()).toMatchObject({ next: { type: 'backup' } });
+		expect(second.last()).toMatchObject({ next: { type: 'practice' } });
 	});
 
-	it('gives the whole article, then the backup texts, for 2 paragraphs or more', async () => {
+	it('gives the whole article, then a Practice text, for 2 paragraphs or more', async () => {
 		fakeServer({ status: 200, body: undefined });
 		const { last } = renderProbe(ARTICLE, { paragraphs: 4 });
 
@@ -261,7 +270,7 @@ describe('useTypingContent', () => {
 		expect(textOf(last())).toBe(
 			'First paragraph (en). | Second paragraph (en).'
 		);
-		expect(last()).toMatchObject({ next: { type: 'backup' } });
+		expect(last()).toMatchObject({ next: { type: 'practice' } });
 	});
 
 	it('gives a new text for a new count: a new run', async () => {
@@ -272,19 +281,5 @@ describe('useTypingContent', () => {
 		rerender(<Probe request={ARTICLE} paragraphs={1} />);
 
 		expect(textOf(last())).toBe('First paragraph (en).');
-	});
-
-	it('gives the backup text asked for, the other one next (owner, 11e)', () => {
-		fakeServer({ status: 200, body: undefined });
-		const { last, rerender } = renderProbe({ type: 'sample' }, { backup: 1 });
-
-		expect(last()).toMatchObject({
-			segments: SAMPLE_TEXTS.en[1],
-			next: { type: 'otherBackup' },
-		});
-
-		// past the last, the first again: they loop
-		rerender(<Probe request={{ type: 'sample' }} backup={2} />);
-		expect(segmentsOf(last())).toBe(SAMPLE_TEXTS.en[0]);
 	});
 });

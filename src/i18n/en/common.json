@@ -359,6 +359,7 @@
     "FINISHED": "Finished: {{wpm}} wpm, {{accuracy}} accuracy.",
     "ARTICLE_LOADING": "Loading the article...",
     "ARTICLE_NOT_FOUND": "This article wasn't found.",
+    "TEXT_NOT_FOUND": "This text wasn't found.",
     "TYPE_SOMETHING_ELSE": "Type something else",
     "ARTICLE_LOAD_ERROR": "Couldn't load the article.",
     "CREDIT_FROM": "From",

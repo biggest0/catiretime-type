@@ -15,7 +15,7 @@ interface Kept {
  * and a new text starts a new run at once (`useTypingSession`), which
  * would replace the results. So while the run is finished and the same
  * text is asked for (`identity`: the kind, the id, the paragraph, the
- * count, which backup text, never the language), the text the run was
+ * count, never the language), the text the run was
  * typed on is given back, the same arrays. Anything else goes through at
  * once: mid-run, a new language starts the run again in it (owner, 11h:
  * 1b, "they deliberately selected the language change"), and Next, a new

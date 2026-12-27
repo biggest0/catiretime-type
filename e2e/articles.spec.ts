@@ -9,6 +9,7 @@ import {
 	stubArticle,
 	TEST_ARTICLE,
 } from './support/stubApi';
+import { homeAddress } from './support/home';
 
 // An article on the typing page, from its address (plan 11d): loaded in the
 // page's language and typed, credited under the text; and what takes the
@@ -89,7 +90,7 @@ test('the French page asks for the article in French', async ({ page }) => {
 	await expect(page.locator('main')).toContainText(fr.TYPING.CREDIT_FROM);
 });
 
-test("an article the backend doesn't have: not found, and a link to the sample", async ({
+test("an article the backend doesn't have: not found, and a link to Practice", async ({
 	page,
 }) => {
 	await stubArticle(page, {
@@ -102,7 +103,7 @@ test("an article the backend doesn't have: not found, and a link to the sample",
 	await expect(statusLine(page, en.TYPING.ARTICLE_NOT_FOUND)).toBeVisible();
 	await page.getByRole('link', { name: en.TYPING.TYPE_SOMETHING_ELSE }).click();
 
-	await expect(page).toHaveURL(/\/$/);
+	await expect(page).toHaveURL(homeAddress());
 	await expect(page.getByRole('textbox')).toBeAttached();
 	expect(await drawnText(page)).not.toContain(TEST_ARTICLE.paragraphs.en[0]);
 });
@@ -207,7 +208,7 @@ test('the settings opened while it loads stay open when it arrives (plan 11d)', 
 	await expect(page.getByRole('dialog')).toBeVisible();
 });
 
-test('Next goes on through the article, then to the backup texts; Back returns (plan 11e)', async ({
+test('Next goes on through the article, then to a Practice text; Back returns (plan 11e, 11g)', async ({
 	page,
 }) => {
 	await stubArticle(page);
@@ -225,12 +226,13 @@ test('Next goes on through the article, then to the backup texts; Back returns (
 	await page.keyboard.type(TEST_ARTICLE.paragraphs.en[1]);
 	await page.getByRole('link', { name: en.TYPING.NEXT }).click();
 
-	// past the article's last paragraph: the backup texts, at the bare
-	// address. Wait for one to be drawn, not just for the article's text to
-	// go: the address changes at once, and the page draws a moment later (a
-	// navigation is a transition), so the results, which draw no text, would
-	// pass that, and Back then would come before the new page was drawn
-	await expect(page).toHaveURL(/\/$/);
+	// past the article's last paragraph: a Practice text, its number written
+	// into the address. Wait for one to be drawn, not just for the article's
+	// text to go: the address changes at once, and the page draws a moment
+	// later (a navigation is a transition), so the results, which draw no
+	// text, would pass that, and Back then would come before the new page
+	// was drawn
+	await expect(page).toHaveURL(homeAddress());
 	await expect
 		.poll(async () => {
 			const text = await drawnText(page);

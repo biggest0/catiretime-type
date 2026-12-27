@@ -359,6 +359,7 @@
     "FINISHED": "Terminé. {{wpm}} mots/min, précision de {{accuracy}}.",
     "ARTICLE_LOADING": "Chargement de l'article en cours...",
     "ARTICLE_NOT_FOUND": "Cet article est introuvable.",
+    "TEXT_NOT_FOUND": "Ce texte est introuvable.",
     "TYPE_SOMETHING_ELSE": "Taper autre chose",
     "ARTICLE_LOAD_ERROR": "Impossible de charger l'article.",
     "CREDIT_FROM": "Tiré de",
