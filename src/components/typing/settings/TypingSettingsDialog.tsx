@@ -49,16 +49,17 @@ function Keys({ keys }: KeysProps) {
 /**
  * The typing settings (plan 10a): a gear above the text, on the right
  * (owner, 10a: the settings do another job than Restart, which stays alone
- * under the text; the text's filters and search join this row on its left
- * in Phase 11), opening a dialog: the accuracy settings first (10b), each a
+ * under the text; the row holds the kind, the search and New Text on its
+ * left: `TextChoices`, 11g-3), opening a dialog: the accuracy settings first (10b), each a
  * `SegmentedChoice` saved at once (owner, 10b: 2a, no Save button, as the
  * theme; the font a `SelectChoice` dropdown, 10g), then the paragraphs an
  * article's run takes (11e, a new run on a change), the display settings
  * (10d: the caret's look and motion; 10e: the live speed and accuracy, on
  * or off; 10f: the lines and the text's size; 10g: the font; applied at
- * once, never a new run), then the keyboard shortcuts (10a). An accuracy change starts a new run: the home
- * page passes the saved settings to the run, which restarts on new ones
- * (9.3f), mid-run too, without asking (owner, 10c: 1).
+ * once, never a new run), then the keyboard shortcuts (10a). An accuracy
+ * change starts a new run: the home page passes the saved settings to the
+ * run, which restarts on new ones (9.3f), mid-run too, without asking
+ * (owner, 10c: 1).
  *
  * The gear has no visible word: its name is for screen readers, and the
  * same words are its tooltip, as for the theme button. While the dialog is
