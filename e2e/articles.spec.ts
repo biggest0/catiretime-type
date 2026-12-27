@@ -414,3 +414,57 @@ for (const viewport of [
 			.toBe([SECOND.paragraphs.en[1], ...THIRD.paragraphs.en].join('↵'));
 	});
 }
+
+test('News chosen from the row gives a random article, focus kept there; a letter then goes to the text, the kind kept (plan 11g-3a)', async ({
+	page,
+}) => {
+	await stubArticle(page);
+	await stubRandomArticles(page);
+	await page.goto(`/?${TYPING_QUERY.KIND}=practice&${TYPING_QUERY.ID}=1`);
+	const kind = page.getByRole('combobox', { name: en.TYPING.KIND });
+	await expect(kind).toHaveValue('practice');
+
+	await kind.selectOption('article');
+	await kind.focus();
+
+	await expect(page).toHaveURL(runAddress(TEST_ARTICLE.id));
+	await expect.poll(() => drawnText(page)).toBe(TEST_ARTICLE.paragraphs.en[0]);
+	await expect(kind).toHaveValue('article');
+	await expect(kind).toBeFocused();
+	await expect(page.locator('main')).toContainText(
+		en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
+	);
+
+	// "P", as Practice starts: a dropdown would switch to it by its letter;
+	// here it's typed into the text (wrong: the text starts with "T")
+	await page.keyboard.press('P');
+
+	await expect(page.locator('main [data-index="0"]')).toHaveClass(
+		/text-typing-incorrect/
+	);
+	await expect(kind).toHaveValue('article');
+	await expect(page).toHaveURL(runAddress(TEST_ARTICLE.id));
+	await expect(page.getByRole('textbox')).toBeFocused();
+});
+
+test('New Text gives another article, focus kept on it; Back returns (plan 11g-3a)', async ({
+	page,
+}) => {
+	await stubArticle(page);
+	await stubRandomArticles(page);
+	await page.goto(ARTICLE_ADDRESS);
+	await expect.poll(() => drawnText(page)).toBe(TEST_ARTICLE.paragraphs.en[0]);
+
+	const newText = page.getByRole('link', { name: en.TYPING.NEW_TEXT });
+	await newText.focus();
+	await page.keyboard.press('Enter');
+
+	// the one typed left out: the next of the fake backend's
+	await expect(page).toHaveURL(runAddress(SECOND.id));
+	await expect.poll(() => drawnText(page)).toBe(SECOND.paragraphs.en[0]);
+	await expect(newText).toBeFocused();
+
+	await page.goBack();
+	await expect(page).toHaveURL(ARTICLE_ADDRESS);
+	await expect.poll(() => drawnText(page)).toBe(TEST_ARTICLE.paragraphs.en[0]);
+});

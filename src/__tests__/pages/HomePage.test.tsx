@@ -1,5 +1,6 @@
 import {
 	act,
+	cleanup,
 	fireEvent,
 	screen,
 	waitFor,
@@ -329,7 +330,8 @@ describe('HomePage', () => {
 		expect(
 			gear.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
-		expect(gear.parentElement).toHaveClass('justify-end');
+		// the row's right end, after New Text (plan 11g-3a)
+		expect(gear.parentElement).toHaveClass('ml-auto');
 	});
 
 	it('closes the settings on Esc without starting the run again', async () => {
@@ -775,5 +777,101 @@ describe('HomePage, the language switched around a run (plan 11h)', () => {
 
 		// the whole article, a new run: the count is part of the text asked for
 		expect(drawnText()).toContain('Nobody else ran.');
+	});
+});
+
+describe('HomePage, the row above the text (plan 11g-3a)', () => {
+	/** The kind's dropdown. */
+	const kindDropdown = () =>
+		screen.getByRole('combobox', { name: en.TYPING.KIND });
+
+	it("shows the text's kind: Practice for a Practice text, News for an article", async () => {
+		serve({ status: 200 });
+		renderAt('/?kind=practice&id=3');
+		expect(kindDropdown()).toHaveValue('practice');
+		expect(kindDropdown()).toHaveAccessibleDescription(
+			en.TYPING.KIND_PRACTICE_HINT
+		);
+		cleanup();
+
+		renderAt(ARTICLE_ADDRESS);
+		expect(kindDropdown()).toHaveValue('article');
+	});
+
+	it('shows the kind asked for while it loads, and when it is not found', () => {
+		serve('hold');
+		renderAt('/?kind=article&id=..');
+
+		expect(kindDropdown()).toHaveValue('article');
+	});
+
+	it('types a random article once News is chosen, its id written in', async () => {
+		const user = userEvent.setup();
+		const received = serve({ status: 200 });
+		const { address, drawnText } = renderAt('/?kind=practice&id=3');
+
+		await user.selectOptions(kindDropdown(), en.TYPING.KIND_ARTICLE);
+
+		await waitFor(() =>
+			expect(address()).toBe(`?kind=article&id=${RANDOM._id}`)
+		);
+		await waitFor(() => expect(drawnText()).toContain(RANDOM.paragraphs[0]));
+		expect(new URL(received[0].url).pathname).toBe('/api/articles/random');
+		expect(kindDropdown()).toHaveValue('article');
+		expect(kindDropdown()).toHaveFocus();
+	});
+
+	it('types a Practice text not seen yet once Practice is chosen', async () => {
+		const user = userEvent.setup();
+		serve({ status: 200 });
+		const { address, drawnText } = renderAt(ARTICLE_ADDRESS);
+		await screen.findByRole('textbox');
+
+		await user.selectOptions(kindDropdown(), en.TYPING.KIND_PRACTICE);
+
+		await waitFor(() => expect(address()).toBe('?kind=practice&id=1'));
+		expect(drawnText()).toContain(FIRST.en[0].text);
+	});
+
+	it('gives another text of the kind with New Text, mid-run at once (10c)', async () => {
+		const user = userEvent.setup();
+		const { address, drawnText } = renderAt('/');
+		await waitFor(() => expect(address()).toBe('?kind=practice&id=1'));
+		insert(screen.getByRole('textbox'), FIRST.en[0].text[0]);
+
+		const newText = screen.getByRole('link', { name: en.TYPING.NEW_TEXT });
+		expect(newText).toHaveAttribute('href', '/?kind=practice');
+		await user.click(newText);
+
+		// the first is seen: the next one, a new run from its start
+		await waitFor(() => expect(address()).toBe('?kind=practice&id=2'));
+		expect(drawnText()).toContain(PRACTICE_TEXTS[1].segments.en[0].text);
+		expect(document.querySelector('[data-index="0"]')).toHaveClass(
+			'text-typing-pending'
+		);
+	});
+
+	it('gives a random article with New Text on an article, the one typed left out', async () => {
+		const user = userEvent.setup();
+		const received = serve({ status: 200 });
+		const { address } = renderAt(ARTICLE_ADDRESS);
+		await screen.findByRole('textbox');
+
+		await user.click(screen.getByRole('link', { name: en.TYPING.NEW_TEXT }));
+
+		await waitFor(() =>
+			expect(address()).toBe(`?kind=article&id=${RANDOM._id}`)
+		);
+		const random = received.find((r) => r.url.includes('/random'))!;
+		expect(new URL(random.url).searchParams.get('exclude')).toBe(ARTICLE_ID);
+	});
+
+	it('links New Text to the French address on the French page', async () => {
+		await i18n.changeLanguage('fr');
+		renderAt('/fr/?kind=practice&id=3');
+
+		expect(
+			screen.getByRole('link', { name: fr.TYPING.NEW_TEXT })
+		).toHaveAttribute('href', '/fr/?kind=practice');
 	});
 });

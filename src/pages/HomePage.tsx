@@ -5,8 +5,10 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { SectionErrorMessage } from '@/components/common/feedback/SectionErrorMessage';
 import { PageMeta } from '@/components/common/seo/PageMeta';
 import { TextStatus } from '@/components/typing/content/TextStatus';
-import TypingSettingsDialog from '@/components/typing/settings/TypingSettingsDialog';
 import TypingPractice from '@/components/typing/TypingPractice';
+import TextChoices, {
+	type ShownKind,
+} from '@/components/typing/toolbar/TextChoices';
 import type { NextAction } from '@/components/typing/toolbar/TypingToolbar';
 import { TEXT_LINK } from '@/components/ui/textLink';
 import { PAGE_ROUTES } from '@/constants/routes';
@@ -54,8 +56,10 @@ import {
  * and the text sits in a 48rem column (about 80 to 90 characters a line
  * at the usual 20 px, 55 to 78 at the bigger sizes: plan 10f; WCAG 1.4.8
  * suggests 80), centred in the screen from tablet width. On a phone it
- * stays near the top, where the keyboard leaves room. Above the text, on
- * the right, the settings' gear (`TypingSettingsDialog`; owner, 10a).
+ * stays near the top, where the keyboard leaves room. Above the text, the
+ * row of choices (`TextChoices`, 11g-3a): the kind of text on the left (a
+ * dropdown: Practice, News), New Text and the settings' gear on the right
+ * (owner, 10a), what the kind is in a line under it.
  *
  * @returns The home page.
  */
@@ -109,9 +113,21 @@ export default function HomePage() {
 		return { to: { pathname: localePath(PAGE_ROUTES.HOME, language), search } };
 	};
 
-	// which kind of text wasn't found: its own words for each
-	const notFoundKind =
+	// the kind asked for: the row shows it, and "not found" uses its words
+	const kind: ShownKind =
 		request.type === 'notFound' ? request.kind : request.type;
+
+	/**
+	 * A kind's address: one of its texts, picked (Practice: one not seen
+	 * yet) or random (News), in the page's language.
+	 *
+	 * @param shown - The kind.
+	 * @returns Its address, e.g. `{ pathname: '/', search: '?kind=article' }`.
+	 */
+	const kindAddress = (shown: ShownKind) => ({
+		pathname: localePath(PAGE_ROUTES.HOME, language),
+		search: shown === 'practice' ? practiceQuery() : articleQuery([]),
+	});
 
 	/** Try Again's click: ask again, then focus the page's start (the button goes). */
 	const retry = () => {
@@ -127,13 +143,11 @@ export default function HomePage() {
 			<PageMeta title={t('SEO.HOME.TITLE')} />
 			<h1 className="sr-only">{t('SEO.HOME.TITLE')}</h1>
 			<div className="mx-auto w-full max-w-3xl">
-				{/* the row above the text: the settings on the right (owner,
-				    10a); the text's kind and search join it on the left (11g-3).
-				    The page's, not the run's, so it stays while an article
-				    loads and a dialog open then stays open (plan 11d) */}
-				<div className="mb-2 flex justify-end">
-					<TypingSettingsDialog />
-				</div>
+				{/* the row above the text: the kind, New Text, the settings
+				    (11g-3a; the search joins it in 11g-3b). The page's, not the
+				    run's, so it stays while an article loads and a dialog open
+				    then stays open (plan 11d) */}
+				<TextChoices kind={kind} addressOf={kindAddress} />
 				{content.status === 'ready' ? (
 					<TypingPractice
 						segments={content.segments}
@@ -156,7 +170,7 @@ export default function HomePage() {
 						{content.status === 'loading' && t('TYPING.ARTICLE_LOADING')}
 						{content.status === 'notFound' && (
 							<p>
-								{notFoundKind === 'practice'
+								{kind === 'practice'
 									? t('TYPING.TEXT_NOT_FOUND')
 									: t('TYPING.ARTICLE_NOT_FOUND')}{' '}
 								<Link

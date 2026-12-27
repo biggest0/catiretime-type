@@ -1,14 +1,17 @@
 import { useEffect } from 'react';
 
 /**
- * Where focus keeps its letters: a text field, an editable area, a menu (it
- * jumps to an item by its letter) or a dialog. A link or a button uses no
- * letters. A dialog on its way out (base-ui's `data-ending-style`, while it
+ * Where focus keeps its letters: a text field, an editable area, a
+ * dropdown or a menu (each jumps to an item by its letter) or a dialog. A
+ * link or a button uses no letters. A dropdown marked
+ * `data-letters-to-text` passes them on (the typing page's kind, plan
+ * 11g-3a: a visitor starting to type would switch kinds by their first
+ * letters). A dialog on its way out (base-ui's `data-ending-style`, while it
  * fades after Esc, about 200 ms) no longer keeps them: focus is still in
  * it, and a key typed at once was lost (plan 10b, measured in all three).
  */
 const TAKES_TYPING =
-	'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="menu"], [role="listbox"], [role="combobox"], [role="dialog"]:not([data-ending-style]), [role="alertdialog"]:not([data-ending-style])';
+	'input, textarea, select:not([data-letters-to-text]), [contenteditable]:not([contenteditable="false"]), [role="menu"], [role="listbox"], [role="combobox"], [role="dialog"]:not([data-ending-style]), [role="alertdialog"]:not([data-ending-style])';
 
 /**
  * Whether a key types a letter (or a digit, or a sign): one character
