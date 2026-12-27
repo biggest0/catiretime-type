@@ -47,13 +47,15 @@ const PLAIN_KEY: Readonly<Record<string, string>> = {
 const NO_BREAK_SPACES: ReadonlySet<string> = new Set(['\u00a0', '\u202f']);
 
 /**
- * The plain key typed for a glyph in relaxed typography.
+ * The plain key typed for a glyph in relaxed typography. A Practice
+ * search reads texts through it too (`textSearch.ts`, plan 11g-3b), so
+ * what the typing takes as the same, the search does.
  *
  * @param grapheme - One character of the text, or one typed.
  * @returns Its key in `PLAIN_KEY`, e.g. `'` for `’`; any other character
  *   itself.
  */
-function plainKey(grapheme: string): string {
+export function plainKey(grapheme: string): string {
 	return Object.hasOwn(PLAIN_KEY, grapheme) ? PLAIN_KEY[grapheme] : grapheme;
 }
 
