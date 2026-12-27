@@ -68,7 +68,7 @@ export type TextKind = (typeof TEXT_KINDS)[number];
 
 /**
  * The typing page's query parameters, by name (plan D21, 11d, 11g):
- * `/?kind=article&id=0ca44d28-…,7d1e…&from=2`, `/?kind=practice&id=7`.
+ * `/?kind=article&id=0ca44d28-…,7d1e…&from=2&q=cat`, `/?kind=practice&id=7`.
  * `src/utils/typing/typingQuery.ts` reads and writes them.
  */
 export const TYPING_QUERY = {
@@ -81,6 +81,8 @@ export const TYPING_QUERY = {
 	ID: 'id',
 	/** The paragraph a run starts from in its first article, from 1 (plan 11e; owner: 4a). */
 	FROM: 'from',
+	/** The search, on whatever kind is shown (plan 11g-3b; D21). */
+	SEARCH: 'q',
 } as const;
 
 /**

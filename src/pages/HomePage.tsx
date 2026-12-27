@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
 import { SectionErrorMessage } from '@/components/common/feedback/SectionErrorMessage';
 import { PageMeta } from '@/components/common/seo/PageMeta';
@@ -22,6 +22,7 @@ import { focusPageStart } from '@/utils/a11y/pageFocus';
 import {
 	articleQuery,
 	practiceQuery,
+	readSearch,
 	readTextRequest,
 } from '@/utils/typing/typingQuery';
 
@@ -58,8 +59,14 @@ import {
  * suggests 80), centred in the screen from tablet width. On a phone it
  * stays near the top, where the keyboard leaves room. Above the text, the
  * row of choices (`TextChoices`, 11g-3a): the kind of text on the left (a
- * dropdown: Practice, News), New Text and the settings' gear on the right
- * (owner, 10a), what the kind is in a line under it.
+ * dropdown: Practice, News), the search, New Text and the settings' gear
+ * on the right (owner, 10a), what the kind is in a line under it. **The
+ * search** (`?q=…`, 11g-3b) searches the kind shown: a Practice text
+ * holding it, picked in the app (`useChosenText`), or a random article
+ * matching it, from the backend (`useArticleFill`); it stays in the
+ * address through Next, New Text and a change of kind, and once its text
+ * comes, focus goes there (owner, 11g: 3a). With none matching, "No
+ * article matches “C++”." and "Clear the search" (4a).
  *
  * @returns The home page.
  */
@@ -67,6 +74,8 @@ export default function HomePage() {
 	const { t } = useTranslation();
 	const language = useLanguage();
 	const [params] = useSearchParams();
+	const location = useLocation();
+	const search = readSearch(params);
 	// whether the run on screen is finished (11h: its text then outlasts a
 	// language switch)
 	const [finished, setFinished] = useState(false);
@@ -85,16 +94,30 @@ export default function HomePage() {
 		fontSize,
 		font,
 	} = useAppSettings().appSetting.typing;
-	const request = useChosenText(readTextRequest(params));
-	const asked = useTypingContent(request, { paragraphs: paragraphsPerRun });
+	const request = useChosenText(readTextRequest(params), search);
+	const asked = useTypingContent(request, {
+		paragraphs: paragraphsPerRun,
+		search,
+	});
 	// a finished run keeps its text through a language switch (owner, 11h:
-	// 2a): the same text asked for (the request and the count), whatever
-	// its language
+	// 2a): the same text asked for (the request, the count and the
+	// search), whatever its language
 	const content = useStableText(
 		asked,
-		JSON.stringify([request, paragraphsPerRun]),
+		JSON.stringify([request, paragraphsPerRun, search]),
 		finished
 	);
+
+	// after a search, focus goes to the text once it comes (owner, 11g: 3a):
+	// the entry the search left, then the first text shown on another one
+	const [searchedFrom, setSearchedFrom] = useState<string | null>(null);
+	const leftSearch = searchedFrom !== null && searchedFrom !== location.key;
+	const focusText = leftSearch && content.status === 'ready';
+	// once it's there, or none came (no match, not found, failed), nothing
+	// more waits
+	useEffect(() => {
+		if (leftSearch && content.status !== 'loading') setSearchedFrom(null);
+	}, [leftSearch, content.status]);
 
 	/**
 	 * What Next does for what comes next: a link to its address (the run's
@@ -106,27 +129,36 @@ export default function HomePage() {
 	 * @returns Next's action.
 	 */
 	const nextAction = (next: NextText): NextAction => {
-		const search =
+		// the search kept: another match
+		const query =
 			next.type === 'article'
-				? articleQuery(next.ids, next.from)
-				: practiceQuery();
-		return { to: { pathname: localePath(PAGE_ROUTES.HOME, language), search } };
+				? articleQuery(next.ids, next.from, search)
+				: practiceQuery(undefined, search);
+		return {
+			to: { pathname: localePath(PAGE_ROUTES.HOME, language), search: query },
+		};
 	};
 
 	// the kind asked for: the row shows it, and "not found" uses its words
 	const kind: ShownKind =
-		request.type === 'notFound' ? request.kind : request.type;
+		request.type === 'notFound' || request.type === 'noMatch'
+			? request.kind
+			: request.type;
 
 	/**
 	 * A kind's address: one of its texts, picked (Practice: one not seen
-	 * yet) or random (News), in the page's language.
+	 * yet) or random (News), in the page's language, matching a search.
 	 *
 	 * @param shown - The kind.
-	 * @returns Its address, e.g. `{ pathname: '/', search: '?kind=article' }`.
+	 * @param withSearch - The search to keep, or `null` for none.
+	 * @returns Its address, e.g. `{ pathname: '/', search: '?kind=article&q=cat' }`.
 	 */
-	const kindAddress = (shown: ShownKind) => ({
+	const kindAddress = (shown: ShownKind, withSearch: string | null) => ({
 		pathname: localePath(PAGE_ROUTES.HOME, language),
-		search: shown === 'practice' ? practiceQuery() : articleQuery([]),
+		search:
+			shown === 'practice'
+				? practiceQuery(undefined, withSearch)
+				: articleQuery([], 1, withSearch),
 	});
 
 	/** Try Again's click: ask again, then focus the page's start (the button goes). */
@@ -147,7 +179,12 @@ export default function HomePage() {
 				    (11g-3a; the search joins it in 11g-3b). The page's, not the
 				    run's, so it stays while an article loads and a dialog open
 				    then stays open (plan 11d) */}
-				<TextChoices kind={kind} addressOf={kindAddress} />
+				<TextChoices
+					kind={kind}
+					search={search}
+					addressOf={kindAddress}
+					onSearch={() => setSearchedFrom(location.key)}
+				/>
 				{content.status === 'ready' ? (
 					<TypingPractice
 						segments={content.segments}
@@ -164,6 +201,7 @@ export default function HomePage() {
 						credits={content.texts}
 						next={nextAction(content.next)}
 						onFinishedChange={setFinished}
+						focusOnStart={focusText}
 					/>
 				) : (
 					<TextStatus display={{ visibleLines, fontSize }}>
@@ -178,6 +216,19 @@ export default function HomePage() {
 									className={TEXT_LINK}
 								>
 									{t('TYPING.TYPE_SOMETHING_ELSE')}
+								</Link>
+							</p>
+						)}
+						{content.status === 'noMatch' && (
+							<p>
+								{t(
+									kind === 'practice'
+										? 'TYPING.NO_MATCH_PRACTICE'
+										: 'TYPING.NO_MATCH_ARTICLE',
+									{ search: search ?? '' }
+								)}{' '}
+								<Link to={kindAddress(kind, null)} className={TEXT_LINK}>
+									{t('TYPING.SEARCH_CLEAR')}
 								</Link>
 							</p>
 						)}

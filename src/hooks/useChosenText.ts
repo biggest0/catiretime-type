@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { PRACTICE_TEXTS } from '@/constants/practiceTexts';
+import { useLanguage } from '@/hooks/useLanguage';
+import type { Language } from '@/i18n/types';
 import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
 import { readSeen, writeSeen } from '@/utils/storage/seenTexts';
 import { addSeen, pickUnseen } from '@/utils/typing/pickText';
+import { matchesSearch } from '@/utils/typing/textSearch';
 import {
 	type ChosenRequest,
 	practiceQuery,
@@ -18,8 +21,30 @@ const PRACTICE_IDS = PRACTICE_TEXTS.map(({ id }) => id);
 interface Pick {
 	/** The entry's `location.key`. */
 	key: string;
-	/** The text's number. */
-	id: number;
+	/** The text's number; `null` when none holds the search. */
+	id: number | null;
+}
+
+/**
+ * Picks a Practice text this tab hasn't shown (`pickUnseen`), among those
+ * holding the search when there is one (`matchesSearch`, in the page's
+ * language; plan 11g-3b).
+ *
+ * @param search - The address's search, or `null`.
+ * @param language - The page's language.
+ * @returns The text's number, or `null` when none holds the search.
+ */
+function pickPractice(
+	search: string | null,
+	language: Language
+): number | null {
+	const ids =
+		search === null
+			? PRACTICE_IDS
+			: PRACTICE_TEXTS.filter(({ segments }) =>
+					matchesSearch(segments[language], search, language)
+				).map(({ id }) => id);
+	return ids.length > 0 ? pickUnseen(ids, readSeen().practice) : null;
 }
 
 /**
@@ -40,12 +65,21 @@ interface Pick {
  * later one, shows the same text, and the address gets that one. A new
  * entry with no number (Next) gets a new pick.
  *
+ * With a search in the address (plan 11g-3b), the pick is among the texts
+ * holding it, in the page's language, and the search stays in the address
+ * written; with none holding it, `noMatch` (the address left as it is).
+ *
  * @param request - What the address asks for (`readTextRequest`).
+ * @param search - The address's search (`readSearch`), or `null`.
  * @returns The request with its text chosen, e.g. `{ type: 'practice', id: 7 }`.
  */
-export function useChosenText(request: TextRequest): ChosenRequest {
+export function useChosenText(
+	request: TextRequest,
+	search: string | null
+): ChosenRequest {
 	const location = useLocation();
 	const navigate = useNavigate();
+	const language = useLanguage();
 	const [pick, setPick] = useState<Pick | null>(null);
 
 	let chosen: ChosenRequest;
@@ -59,24 +93,26 @@ export function useChosenText(request: TextRequest): ChosenRequest {
 		const current =
 			pick?.key === location.key
 				? pick
-				: {
-						key: location.key,
-						id: pickUnseen(PRACTICE_IDS, readSeen().practice),
-					};
+				: { key: location.key, id: pickPractice(search, language) };
 		if (current !== pick) setPick(current);
-		chosen = { type: 'practice', id: current.id };
-		pickedId = current.id;
+		if (current.id === null) {
+			chosen = { type: 'noMatch', kind: 'practice' };
+		} else {
+			chosen = { type: 'practice', id: current.id };
+			pickedId = current.id;
+		}
 	}
 	const practiceId = chosen.type === 'practice' ? chosen.id : null;
 
-	// the pick goes into the address, in place, as the page's own change
+	// the pick goes into the address, in place, as the page's own change,
+	// the search kept
 	useEffect(() => {
 		if (pickedId === null) return;
 		navigate(
-			{ search: practiceQuery(pickedId), hash: location.hash },
+			{ search: practiceQuery(pickedId, search), hash: location.hash },
 			{ replace: true, state: IN_PAGE_NAVIGATION }
 		);
-	}, [pickedId, navigate, location.hash]);
+	}, [pickedId, search, navigate, location.hash]);
 
 	// each Practice text shown is seen, once per text
 	useEffect(() => {

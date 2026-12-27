@@ -20,6 +20,7 @@ import fr from '@/i18n/fr/common.json';
 import HomePage from '@/pages/HomePage';
 import type { ArticleDetailDTO } from '@/types/articleDto';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
+import { matchesSearch } from '@/utils/typing/textSearch';
 
 /**
  * Renders the home page and gives its parts.
@@ -873,5 +874,136 @@ describe('HomePage, the row above the text (plan 11g-3a)', () => {
 		expect(
 			screen.getByRole('link', { name: fr.TYPING.NEW_TEXT })
 		).toHaveAttribute('href', '/fr/?kind=practice');
+	});
+});
+
+describe('HomePage, the search (plan 11g-3b)', () => {
+	/** The typing field. */
+	const typingField = () =>
+		screen.getByRole('textbox', { name: en.TYPING.INPUT_LABEL });
+
+	/** A fetch that has no article matching anything. */
+	const noArticleMatches = () =>
+		vi
+			.spyOn(globalThis, 'fetch')
+			.mockImplementation(
+				async () =>
+					new Response(
+						JSON.stringify({ error: 'No matching article', code: 'NO_MATCH' }),
+						{ status: 404, headers: { 'Content-Type': 'application/json' } }
+					)
+			);
+
+	it('types a Practice text holding the search, focus in the text (owner, 11g: 3a)', async () => {
+		const user = userEvent.setup();
+		const [found] = PRACTICE_TEXTS.filter(({ segments }) =>
+			matchesSearch(segments.en, 'umbrella', 'en')
+		);
+		const { address, drawnText } = renderAt('/?kind=practice&id=1');
+
+		await user.type(
+			screen.getByRole('searchbox', { name: en.TYPING.SEARCH_PRACTICE }),
+			'umbrella{Enter}'
+		);
+
+		await waitFor(() =>
+			expect(address()).toBe(`?kind=practice&id=${found.id}&q=umbrella`)
+		);
+		expect(drawnText()).toContain(found.segments.en[0].text);
+		await waitFor(() => expect(typingField()).toHaveFocus());
+	});
+
+	it('says no Practice text matches, with a link that clears the search (4a)', async () => {
+		const user = userEvent.setup();
+		const { status, address } = renderAt('/?kind=practice&q=zzzz');
+
+		expect(status()).toHaveTextContent(
+			en.TYPING.NO_MATCH_PRACTICE.replace('{{search}}', 'zzzz')
+		);
+		const clear = screen.getByRole('link', { name: en.TYPING.SEARCH_CLEAR });
+		expect(clear).toHaveAttribute('href', '/?kind=practice');
+		await user.click(clear);
+
+		await waitFor(() => expect(address()).toBe('?kind=practice&id=1'));
+	});
+
+	it('searches the news through the backend, the match typed, focus in the text', async () => {
+		const user = userEvent.setup();
+		const received = serve({ status: 200 });
+		const { address } = renderAt(ARTICLE_ADDRESS);
+		await screen.findByRole('textbox', { name: en.TYPING.INPUT_LABEL });
+
+		await user.type(
+			screen.getByRole('searchbox', { name: en.TYPING.SEARCH_ARTICLE }),
+			'dog{Enter}'
+		);
+
+		await waitFor(() =>
+			expect(address()).toBe(`?kind=article&id=${RANDOM._id}&q=dog`)
+		);
+		const random = received.find((r) => r.url.includes('/random'))!;
+		expect(new URL(random.url).searchParams.get('q')).toBe('dog');
+		await waitFor(() => expect(typingField()).toHaveFocus());
+	});
+
+	it('says no article matches, the search kept in its field (4a)', async () => {
+		noArticleMatches();
+		const { status } = renderAt('/?kind=article&q=zzzz');
+
+		await waitFor(() =>
+			expect(status()).toHaveTextContent(
+				en.TYPING.NO_MATCH_ARTICLE.replace('{{search}}', 'zzzz')
+			)
+		);
+		expect(
+			screen.getByRole('searchbox', { name: en.TYPING.SEARCH_ARTICLE })
+		).toHaveValue('zzzz');
+		expect(
+			screen.getByRole('link', { name: en.TYPING.SEARCH_CLEAR })
+		).toHaveAttribute('href', '/?kind=article');
+	});
+
+	it('writes the French no-match with its spaces, on the French page', async () => {
+		await i18n.changeLanguage('fr');
+		const { status } = renderAt('/fr/?kind=practice&q=zzzz');
+
+		expect(status().textContent).toContain(
+			fr.TYPING.NO_MATCH_PRACTICE.replace('{{search}}', 'zzzz')
+		);
+		expect(
+			screen.getByRole('link', { name: fr.TYPING.SEARCH_CLEAR })
+		).toHaveAttribute('href', '/fr/?kind=practice');
+	});
+
+	it('keeps the search for Next: another match', async () => {
+		const { container, address } = renderAt('/?kind=practice&q=the');
+		await waitFor(() => expect(address()).toMatch(/&q=the$/));
+
+		typeToTheEnd(container);
+
+		expect(
+			await screen.findByRole('link', { name: en.TYPING.NEXT })
+		).toHaveAttribute('href', '/?kind=practice&q=the');
+	});
+
+	it('keeps the search when News is chosen: the news searched for it (3a)', async () => {
+		const user = userEvent.setup();
+		const received = serve({ status: 200 });
+		renderAt('/?kind=practice&q=dog');
+		// no Practice text has the word: the no-match message
+		expect(screen.getByRole('status')).toHaveTextContent(
+			en.TYPING.NO_MATCH_PRACTICE.replace('{{search}}', 'dog')
+		);
+
+		await user.selectOptions(
+			screen.getByRole('combobox', { name: en.TYPING.KIND }),
+			en.TYPING.KIND_ARTICLE
+		);
+
+		await waitFor(() =>
+			expect(received.some((r) => r.url.includes('/random'))).toBe(true)
+		);
+		const random = received.find((r) => r.url.includes('/random'))!;
+		expect(new URL(random.url).searchParams.get('q')).toBe('dog');
 	});
 });

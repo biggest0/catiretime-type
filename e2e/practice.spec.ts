@@ -82,3 +82,33 @@ test('Next goes to one not seen yet, with its own address; Back returns', async 
 	await expect.poll(() => practiceNumber(page)).toBe(first);
 	await expect.poll(() => drawnText(page)).toBe(firstText);
 });
+
+test('a Practice search types a text holding it, focus in the text; none matching says so (plan 11g-3b)', async ({
+	page,
+}) => {
+	await page.goto('/?kind=practice&id=1');
+	await expect(page.locator('main [data-index]').first()).toBeVisible();
+
+	const field = page.getByRole('searchbox', {
+		name: en.TYPING.SEARCH_PRACTICE,
+	});
+	// letter case ignored (owner, 11g-3: 4a)
+	await field.fill('UMBRELLA');
+	await field.press('Enter');
+
+	await expect(page).toHaveURL(/[?&]kind=practice&id=\d+&q=UMBRELLA$/);
+	const drawn = await page
+		.locator('main [data-index]')
+		.evaluateAll((chars) => chars.map((char) => char.textContent).join(''));
+	expect(drawn.toLowerCase()).toContain('umbrella');
+	await expect(page.getByRole('textbox')).toBeFocused();
+
+	await field.fill('zzzz');
+	await field.press('Enter');
+	await expect(
+		page.getByRole('status').filter({
+			hasText: en.TYPING.NO_MATCH_PRACTICE.replace('{{search}}', 'zzzz'),
+		})
+	).toBeVisible();
+	await expect(field).toBeFocused();
+});

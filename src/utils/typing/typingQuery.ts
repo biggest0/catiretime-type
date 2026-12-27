@@ -50,10 +50,13 @@ export type TextRequest =
 
 /**
  * A request with its text chosen (`useChosenText`): a Practice text always
- * by its number.
+ * by its number, or none matching the search.
  */
 export type ChosenRequest =
-	Exclude<TextRequest, { type: 'practice' }> | { type: 'practice'; id: number };
+	| Exclude<TextRequest, { type: 'practice' }>
+	| { type: 'practice'; id: number }
+	/** No Practice text holds the search (plan 11g-3b). */
+	| { type: 'noMatch'; kind: 'practice' };
 
 /**
  * Reads what the typing page's query asks to type (`/?kind=practice&id=7`,
@@ -107,14 +110,20 @@ export function readTextRequest(params: URLSearchParams): TextRequest {
  *
  * @param ids - The run's articles, in order; none for random ones.
  * @param from - The paragraph the run starts from in the first (1 by default).
- * @returns The query, e.g. `'?kind=article&id=0ca44d28-…,7d1e…&from=2'`.
+ * @param search - The search, kept last (11g-3b); none by default.
+ * @returns The query, e.g. `'?kind=article&id=0ca44d28-…,7d1e…&from=2&q=cat'`.
  */
-export function articleQuery(ids: readonly string[], from = 1): string {
+export function articleQuery(
+	ids: readonly string[],
+	from = 1,
+	search: string | null = null
+): string {
 	const params = new URLSearchParams({ [TYPING_QUERY.KIND]: 'article' });
 	if (ids.length > 0) {
 		params.set(TYPING_QUERY.ID, ids.join(ID_SEPARATOR));
 		if (from > 1) params.set(TYPING_QUERY.FROM, String(from));
 	}
+	if (search !== null) params.set(TYPING_QUERY.SEARCH, search);
 	// the comma between ids as typed: URLSearchParams writes it %2C, which
 	// reads back the same but not to the eye (an id never holds one)
 	return `?${params.toString().replaceAll('%2C', ID_SEPARATOR)}`;
@@ -126,10 +135,54 @@ export function articleQuery(ids: readonly string[], from = 1): string {
  * `readTextRequest` reads it back.
  *
  * @param id - The text's number; none for one to pick.
- * @returns The query, e.g. `'?kind=practice&id=7'` or `'?kind=practice'`.
+ * @param search - The search, kept last (11g-3b); none by default.
+ * @returns The query, e.g. `'?kind=practice&id=7'`, `'?kind=practice'` or
+ *   `'?kind=practice&id=7&q=cat'`.
  */
-export function practiceQuery(id?: number): string {
+export function practiceQuery(
+	id?: number,
+	search: string | null = null
+): string {
 	const params = new URLSearchParams({ [TYPING_QUERY.KIND]: 'practice' });
 	if (id !== undefined) params.set(TYPING_QUERY.ID, String(id));
+	if (search !== null) params.set(TYPING_QUERY.SEARCH, search);
 	return `?${params}`;
+}
+
+/**
+ * The longest search kept (plan 11g-3b): the backend's
+ * (`SEARCH_TEXT_MAX_LENGTH`, handoff §19), so the field takes no more and
+ * an address's longer one is cut as the backend would cut it.
+ */
+export const SEARCH_MAX_LENGTH = 200;
+
+/**
+ * A search as it's kept and sent (plan 11g-3b): its ends trimmed, each run
+ * of spaces one space (the no-break ones too), its first
+ * `SEARCH_MAX_LENGTH` characters.
+ *
+ * @param text - What was typed, or what the address says.
+ * @returns The search, e.g. `'cat food'`, or `null` for none (empty, or
+ *   only spaces).
+ */
+export function cleanSearch(text: string): string | null {
+	const tidy = text
+		.replace(/\s+/g, ' ')
+		.trim()
+		.slice(0, SEARCH_MAX_LENGTH)
+		.trim();
+	return tidy === '' ? null : tidy;
+}
+
+/**
+ * The search the typing page's address holds (`?q=…`, plan 11g-3b; D21: in
+ * the query, so a reload, Back or a shared link keeps it). It's read apart
+ * from the text asked for: it applies to whatever kind is shown.
+ *
+ * @param params - The address's query (`useSearchParams()`).
+ * @returns The search, e.g. `'cat'`, or `null`.
+ */
+export function readSearch(params: URLSearchParams): string | null {
+	const search = params.get(TYPING_QUERY.SEARCH);
+	return search === null ? null : cleanSearch(search);
 }

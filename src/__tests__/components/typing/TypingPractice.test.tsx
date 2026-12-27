@@ -482,6 +482,29 @@ describe('TypingPractice', () => {
 		expect(screen.queryByRole('link')).not.toBeInTheDocument();
 	});
 
+	it('puts focus in the field as it is shown when asked: after a search (plan 11g-3b: 3a)', () => {
+		renderWithProviders(
+			<TypingPractice
+				segments={TEXT}
+				options={OPTIONS}
+				display={DISPLAY}
+				focusOnStart
+			/>
+		);
+
+		expect(
+			screen.getByRole('textbox', { name: en.TYPING.INPUT_LABEL })
+		).toHaveFocus();
+	});
+
+	it('leaves focus where it is otherwise', () => {
+		renderPractice();
+
+		expect(
+			screen.getByRole('textbox', { name: en.TYPING.INPUT_LABEL })
+		).not.toHaveFocus();
+	});
+
 	it('credits each article of a run over several, in order (plan 11g-2)', () => {
 		const second = {
 			title: 'Dog Joins Senate',

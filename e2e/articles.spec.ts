@@ -468,3 +468,96 @@ test('New Text gives another article, focus kept on it; Back returns (plan 11g-3
 	await expect(page).toHaveURL(ARTICLE_ADDRESS);
 	await expect.poll(() => drawnText(page)).toBe(TEST_ARTICLE.paragraphs.en[0]);
 });
+
+test('a search of the news types a match, focus in the text; Next keeps the search (plan 11g-3b)', async ({
+	page,
+}) => {
+	await stubArticle(page);
+	const random = await stubRandomArticles(page);
+	await page.goto(ARTICLE_ADDRESS);
+	await expect.poll(() => drawnText(page)).toBe(TEST_ARTICLE.paragraphs.en[0]);
+
+	const field = page.getByRole('searchbox', { name: en.TYPING.SEARCH_ARTICLE });
+	await field.fill('owl');
+	await field.press('Enter');
+
+	await expect(page).toHaveURL(
+		`${runAddress(THIRD.id)}&${TYPING_QUERY.SEARCH}=owl`
+	);
+	await expect.poll(() => drawnText(page)).toBe(THIRD.paragraphs.en[0]);
+	expect(random().at(-1)!.searchParams.get('q')).toBe('owl');
+	// focus in the text once it came (owner, 11g: 3a): the next key types
+	await expect(page.getByRole('textbox')).toBeFocused();
+	await page.keyboard.type(THIRD.paragraphs.en[0]);
+
+	await expect(
+		page.getByRole('link', { name: en.TYPING.NEXT })
+	).toHaveAttribute('href', `${runAddress(THIRD.id)}&from=2&q=owl`);
+});
+
+test('no article matches: the message, and Clear the search gives a text (plan 11g-3b: 4a)', async ({
+	page,
+}) => {
+	await stubArticle(page);
+	await stubRandomArticles(page);
+	await page.goto(`/?${TYPING_QUERY.KIND}=article&${TYPING_QUERY.SEARCH}=zzzz`);
+
+	await expect(
+		statusLine(page, en.TYPING.NO_MATCH_ARTICLE.replace('{{search}}', 'zzzz'))
+	).toBeVisible();
+	await expect(
+		page.getByRole('searchbox', { name: en.TYPING.SEARCH_ARTICLE })
+	).toHaveValue('zzzz');
+
+	await page.getByRole('link', { name: en.TYPING.SEARCH_CLEAR }).click();
+
+	await expect(page).toHaveURL(runAddress(TEST_ARTICLE.id));
+	await expect.poll(() => drawnText(page)).toBe(TEST_ARTICLE.paragraphs.en[0]);
+});
+
+test('on a phone, the search opens in the row’s place; ✕ closes it, focus back on its button (owner, 11g-3b: 2a)', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 375, height: 667 });
+	await stubArticle(page);
+	await stubRandomArticles(page);
+	await page.goto(ARTICLE_ADDRESS);
+	await expect(page.getByRole('textbox')).toBeAttached();
+	const kind = page.getByRole('combobox', { name: en.TYPING.KIND });
+	const field = page.getByRole('searchbox', { name: en.TYPING.SEARCH_ARTICLE });
+	const open = page.getByRole('button', {
+		name: en.TYPING.SEARCH,
+		expanded: false,
+	});
+	await expect(field).toBeHidden();
+	await expect(kind).toBeVisible();
+
+	await open.click();
+
+	await expect(field).toBeVisible();
+	await expect(field).toBeFocused();
+	await expect(kind).toBeHidden();
+	await expect(
+		page.getByRole('link', { name: en.TYPING.NEW_TEXT })
+	).toBeHidden();
+
+	await page.getByRole('button', { name: en.TYPING.SEARCH_CLOSE }).click();
+
+	await expect(field).toBeHidden();
+	await expect(kind).toBeVisible();
+	await expect(open).toBeFocused();
+
+	// a search: the field stays, showing it, with ✕ to clear it
+	await open.click();
+	await field.fill('dog');
+	await field.press('Enter');
+	await expect(page).toHaveURL(
+		`${runAddress(SECOND.id)}&${TYPING_QUERY.SEARCH}=dog`
+	);
+	await expect(field).toHaveValue('dog');
+	await expect(field).toBeVisible();
+	await expect(page.getByRole('textbox')).toBeFocused();
+	await page.getByRole('button', { name: en.TYPING.SEARCH_CLEAR }).click();
+	await expect(page).not.toHaveURL(/[?&]q=/);
+	await expect(kind).toBeVisible();
+});

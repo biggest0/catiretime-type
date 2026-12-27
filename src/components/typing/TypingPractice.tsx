@@ -55,6 +55,11 @@ interface TypingPracticeProps {
 	 * home page keeps a finished run's text through a language switch.
 	 */
 	onFinishedChange?: (finished: boolean) => void;
+	/**
+	 * Puts focus in the typing field as it's shown (11g-3b): after a search,
+	 * focus goes to the text once it comes (owner, 11g: 3a).
+	 */
+	focusOnStart?: boolean;
 }
 
 /**
@@ -85,7 +90,8 @@ interface TypingPracticeProps {
  * the field (measured in all three browsers).
  *
  * @param props - The text, the run's settings, the display settings, the
- *   text's credits, what Next does, and who to tell when it finishes.
+ *   text's credits, what Next does, who to tell when it finishes, and
+ *   whether to take focus as it's shown.
  * @returns The run on screen.
  */
 export default function TypingPractice({
@@ -95,6 +101,7 @@ export default function TypingPractice({
 	credits = [],
 	next,
 	onFinishedChange,
+	focusOnStart = false,
 }: TypingPracticeProps) {
 	const { t } = useTranslation();
 	const language = useLanguage();
@@ -115,6 +122,11 @@ export default function TypingPractice({
 	useLayoutEffect(() => {
 		onFinishedChange?.(finished);
 	}, [finished, onFinishedChange]);
+
+	// focus in the field when asked (after a search), so the next key types
+	useEffect(() => {
+		if (focusOnStart) focusField();
+	}, [focusOnStart, focusField]);
 
 	// the results' file starts loading at the first key
 	useEffect(() => {

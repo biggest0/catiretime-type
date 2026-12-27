@@ -10,6 +10,7 @@ import type { ParagraphCount } from '@/types/localStorageTypes';
 import type { ArticleDetailDTO } from '@/types/articleDto';
 import {
 	type ChosenRequest,
+	readSearch,
 	readTextRequest,
 } from '@/utils/typing/typingQuery';
 
@@ -98,7 +99,7 @@ interface ProbeProps {
  * @returns Nothing on screen.
  */
 function Probe({ request, paragraphs = 2 }: ProbeProps) {
-	seen.push(useTypingContent(request, { paragraphs }));
+	seen.push(useTypingContent(request, { paragraphs, search: null }));
 	return null;
 }
 
@@ -118,7 +119,9 @@ function AddressProbe({ paragraphs }: { paragraphs: ParagraphCount }) {
 		request.type === 'practice'
 			? { type: 'practice', id: request.id ?? 1 }
 			: request;
-	seen.push(useTypingContent(chosen, { paragraphs }));
+	seen.push(
+		useTypingContent(chosen, { paragraphs, search: readSearch(params) })
+	);
 	return <span data-testid="address">{useLocation().search}</span>;
 }
 
@@ -470,5 +473,41 @@ describe('useTypingContent, a run over several articles (plan 11g-2)', () => {
 
 		await waitFor(() => expect(last().status).toBe('ready'));
 		expect(randomCalls).toBe(2);
+	});
+
+	it('says no article matches a search with none at all (plan 11g-3b)', async () => {
+		vi.spyOn(globalThis, 'fetch').mockImplementation(
+			async () =>
+				new Response(
+					JSON.stringify({ error: 'No matching article', code: 'NO_MATCH' }),
+					{ status: 404, headers: { 'Content-Type': 'application/json' } }
+				)
+		);
+		const { last } = renderAddressProbe('/?kind=article&q=zzzz', 1);
+
+		await waitFor(() => expect(last()).toEqual({ status: 'noMatch' }));
+	});
+
+	it('says not found, not no match, with no search and no article at all', async () => {
+		vi.spyOn(globalThis, 'fetch').mockImplementation(
+			async () =>
+				new Response(
+					JSON.stringify({ error: 'No matching article', code: 'NO_MATCH' }),
+					{ status: 404, headers: { 'Content-Type': 'application/json' } }
+				)
+		);
+		const { last } = renderAddressProbe('/?kind=article', 1);
+
+		await waitFor(() => expect(last()).toEqual({ status: 'notFound' }));
+	});
+});
+
+describe('useTypingContent, a Practice search with no match (plan 11g-3b)', () => {
+	it('says no Practice text matches, asking nothing', () => {
+		const received = fakeServer({ status: 200, body: undefined });
+		const { last } = renderProbe({ type: 'noMatch', kind: 'practice' });
+
+		expect(last()).toEqual({ status: 'noMatch' });
+		expect(received).toHaveLength(0);
 	});
 });

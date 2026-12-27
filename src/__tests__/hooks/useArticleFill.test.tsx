@@ -13,7 +13,7 @@ import { useGetArticleDetailQuery } from '@/store/api/articleEndpoints';
 import type { ArticleDetailDTO } from '@/types/articleDto';
 import { isInPageNavigation } from '@/utils/a11y/inPageNavigation';
 import { readSeen, writeSeen } from '@/utils/storage/seenTexts';
-import { readTextRequest } from '@/utils/typing/typingQuery';
+import { readSearch, readTextRequest } from '@/utils/typing/typingQuery';
 
 const A = '0ca44d28-1e3a-494d-bfbb-23948b6d4e96';
 const B = '7d1e5f3a-2b4c-4d6e-8f90-a1b2c3d4e5f6';
@@ -126,6 +126,7 @@ function Probe({ count }: ProbeProps) {
 		from: 1,
 		missing: count - given,
 		taken: ids.slice(0, Math.ceil(given / 2)),
+		search: readSearch(params),
 	});
 	return (
 		<>
@@ -347,5 +348,26 @@ describe('useArticleFill (plan 11g-2)', () => {
 		await act(async () => {});
 
 		expect(random).toHaveLength(1);
+	});
+
+	it('sends the search, and keeps it in the address it writes (plan 11g-3b)', async () => {
+		const { random } = fakeServer(some(B));
+		renderAt('/?kind=article&q=cat', 2);
+
+		await waitFor(() => expect(address()).toBe(`?kind=article&id=${B}&q=cat`));
+		expect(random[0].searchParams.get('q')).toBe('cat');
+	});
+
+	it('starts no new round for a search with none left: the memory stays', async () => {
+		writeSeen({ practice: [], article: SEEN });
+		const { random } = fakeServer(NONE_LEFT);
+		renderAt('/?kind=article&q=zzzz', 2);
+
+		await waitFor(() => expect(fillState()).toBe('done'));
+
+		// asked leaving out fewer each time, then none: no other match
+		expect(random.length).toBeGreaterThan(1);
+		expect(readSeen().article).toEqual(SEEN);
+		expect(address()).toBe('?kind=article&q=zzzz');
 	});
 });

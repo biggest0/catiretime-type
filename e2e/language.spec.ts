@@ -448,6 +448,97 @@ test(`the results' Restart and Next fit at ${NARROWEST} px in French Classic`, a
 // The typing settings' dialog (plan 10a) at its narrowest, in French
 // Classic's spaced capitals: its title clears the close button (it ran
 // under it, measured), and no key's name breaks inside its box.
+test(`the search open on a phone keeps the row to one line at ${NARROWEST} px in French Classic (plan 11g-3b: 2a)`, async ({
+	page,
+}) => {
+	await page.addInitScript(
+		([languageKey, settingKey]) => {
+			localStorage.setItem(languageKey, 'fr');
+			localStorage.setItem(
+				settingKey,
+				JSON.stringify({ themeMode: 'light', visualStyle: 'classic' })
+			);
+		},
+		[UI_LANGUAGE, APP_SETTING]
+	);
+	await page.setViewportSize({ width: NARROWEST, height: 760 });
+	await page.goto('/fr/?kind=practice&q=zzzz');
+	await page.evaluate(() => document.fonts.ready);
+
+	const row = [
+		page.getByRole('searchbox', { name: fr.TYPING.SEARCH_PRACTICE }),
+		page.getByRole('button', { name: fr.TYPING.SEARCH }),
+		page.getByRole('button', { name: fr.TYPING.SEARCH_CLEAR }),
+	];
+	const boxes = await Promise.all(row.map((control) => control.boundingBox()));
+	const middles = boxes.map((box) => box!.y + box!.height / 2);
+	expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(1);
+	expect(boxes[0]!.x).toBeGreaterThanOrEqual(16);
+	expect(boxes[2]!.x + boxes[2]!.width).toBeLessThanOrEqual(
+		NARROWEST - 16 + 0.5
+	);
+	// the field keeps room for what's typed (its hint: the test below)
+	expect(boxes[0]!.width).toBeGreaterThan(150);
+});
+
+for (const visualStyle of ['classic', 'modern'] as const) {
+	test(`each search hint fits its field open on a phone at ${NARROWEST} px in French (${visualStyle}; plan 11g-3b)`, async ({
+		page,
+	}) => {
+		await page.addInitScript(
+			([languageKey, settingKey, style]) => {
+				localStorage.setItem(languageKey, 'fr');
+				localStorage.setItem(
+					settingKey,
+					JSON.stringify({ themeMode: 'light', visualStyle: style })
+				);
+			},
+			[UI_LANGUAGE, APP_SETTING, visualStyle]
+		);
+		await page.setViewportSize({ width: NARROWEST, height: 760 });
+		await stubArticle(page);
+		for (const [kind, hint] of [
+			['practice', fr.TYPING.SEARCH_PRACTICE],
+			['article', fr.TYPING.SEARCH_ARTICLE],
+		] as const) {
+			await page.goto(
+				kind === 'practice'
+					? '/fr/?kind=practice&id=1'
+					: `/fr/?kind=article&id=${TEST_ARTICLE.id}`
+			);
+			await page.evaluate(() => document.fonts.ready);
+			await page
+				.getByRole('button', { name: fr.TYPING.SEARCH, expanded: false })
+				.click();
+			const field = page.getByRole('searchbox', { name: hint });
+			await expect(field).toBeFocused();
+
+			// a browser cuts a focused field's hint at its edge, with no "…":
+			// the hint must fit, measured in the field's own font
+			const { room, width } = await field.evaluate((input) => {
+				const style = getComputedStyle(input);
+				const probe = document.createElement('span');
+				probe.style.font = style.font;
+				probe.style.letterSpacing = style.letterSpacing;
+				probe.style.whiteSpace = 'pre';
+				probe.style.position = 'absolute';
+				probe.textContent = (input as HTMLInputElement).placeholder;
+				document.body.append(probe);
+				const drawn = probe.getBoundingClientRect().width;
+				probe.remove();
+				return {
+					room:
+						input.clientWidth -
+						parseFloat(style.paddingLeft) -
+						parseFloat(style.paddingRight),
+					width: drawn,
+				};
+			});
+			expect(width, hint).toBeLessThanOrEqual(room);
+		}
+	});
+}
+
 for (const kind of ['practice', 'article'] as const) {
 	test(`the row above the text keeps to one line at ${NARROWEST} px in French Classic: ${kind} (plan 11g-3a; owner, 11g-3: 2b)`, async ({
 		page,
@@ -474,6 +565,8 @@ for (const kind of ['practice', 'article'] as const) {
 
 		const row = [
 			page.getByRole('combobox', { name: fr.TYPING.KIND }),
+			// the search's way in on a phone (11g-3b)
+			page.getByRole('button', { name: fr.TYPING.SEARCH }),
 			page.getByRole('link', { name: fr.TYPING.NEW_TEXT }),
 			page.getByRole('button', { name: fr.TYPING.SETTINGS }),
 		];
@@ -485,7 +578,7 @@ for (const kind of ['practice', 'article'] as const) {
 		expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(1);
 		// inside the page's 16 px gutters, none over another
 		expect(boxes[0]!.x).toBeGreaterThanOrEqual(16);
-		expect(boxes[2]!.x + boxes[2]!.width).toBeLessThanOrEqual(
+		expect(boxes[3]!.x + boxes[3]!.width).toBeLessThanOrEqual(
 			NARROWEST - 16 + 0.5
 		);
 		expect(boxes[0]!.x + boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x);

@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { TYPING_QUERY } from '@/constants/routes';
 import {
 	articleQuery,
+	cleanSearch,
 	isArticleId,
 	practiceQuery,
+	readSearch,
 	readTextRequest,
+	SEARCH_MAX_LENGTH,
 } from '@/utils/typing/typingQuery';
 
 const ID = '0ca44d28-1e3a-494d-bfbb-23948b6d4e96';
@@ -201,5 +204,51 @@ describe('practiceQuery', () => {
 			type: 'practice',
 			id: id ?? null,
 		});
+	});
+});
+
+describe('the search in the address (plan 11g-3b)', () => {
+	it('reads the search, its spaces tidied', () => {
+		expect(readSearch(new URLSearchParams('?kind=article&q=cat'))).toBe('cat');
+		expect(readSearch(new URLSearchParams({ q: '  cat \t food  ' }))).toBe(
+			'cat food'
+		);
+	});
+
+	it.each([
+		['no search', '?kind=article'],
+		['an empty one', '?kind=article&q='],
+		['only spaces', '?kind=article&q=+++'],
+	])('reads no search for %s', (_label, query) => {
+		expect(readSearch(new URLSearchParams(query))).toBeNull();
+	});
+
+	it(`keeps the first ${SEARCH_MAX_LENGTH} characters, as the backend does (handoff §19)`, () => {
+		const long = 'a'.repeat(SEARCH_MAX_LENGTH + 20);
+
+		expect(readSearch(new URLSearchParams({ q: long }))).toBe(
+			'a'.repeat(SEARCH_MAX_LENGTH)
+		);
+		expect(cleanSearch(long)).toHaveLength(SEARCH_MAX_LENGTH);
+	});
+
+	it('writes the search last in an article’s query, and reads it back', () => {
+		const query = articleQuery([ID, SECOND], 2, 'cat food');
+
+		expect(query).toBe(`?kind=article&id=${ID},${SECOND}&from=2&q=cat+food`);
+		expect(readSearch(new URLSearchParams(query))).toBe('cat food');
+		expect(articleQuery([], 1, 'C++')).toBe('?kind=article&q=C%2B%2B');
+	});
+
+	it('writes the search in a Practice text’s query, with its number or none', () => {
+		expect(practiceQuery(7, 'cat')).toBe('?kind=practice&id=7&q=cat');
+		expect(practiceQuery(undefined, 'cat')).toBe('?kind=practice&q=cat');
+		expect(practiceQuery(7, null)).toBe('?kind=practice&id=7');
+	});
+
+	it('keeps the request as it was: the search is read on its own', () => {
+		expect(
+			readTextRequest(new URLSearchParams('?kind=practice&id=7&q=cat'))
+		).toEqual({ type: 'practice', id: 7 });
 	});
 });

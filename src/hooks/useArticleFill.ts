@@ -29,6 +29,8 @@ export interface FillRequest {
 	missing: number;
 	/** The articles the run takes paragraphs from, remembered once it's whole. */
 	taken: readonly string[];
+	/** The search the random ones must match (11g-3b), or `null`. */
+	search: string | null;
 }
 
 /** Where the fill is (plan 11g-2). */
@@ -127,6 +129,11 @@ function takeArticles(
  * other article at all, the run is typed as it is (owner, 11e: 3a). Every
  * article of a whole run is remembered (`addSeenArticles`).
  *
+ * With a search (plan 11g-3b), the random ones must match it (`q`), and the
+ * search stays in the address written. "None left" then may mean no match
+ * at all, so leaving out fewer starts no new round: the tab forgets nothing
+ * for a search that finds nothing.
+ *
  * @param run - What the run asks for; `null` when it isn't a run of
  *   articles, or they aren't loaded yet.
  * @returns Where the fill is, e.g. `{ status: 'filling' }`.
@@ -165,6 +172,7 @@ export function useArticleFill(run: FillRequest | null): ArticleFill {
 					count: wanted.missing,
 					exclude: asking.exclude,
 					lang: language,
+					q: wanted.search ?? undefined,
 					entry: asking.key,
 				}
 			: skipToken
@@ -177,7 +185,11 @@ export function useArticleFill(run: FillRequest | null): ArticleFill {
 			: null;
 	const filled =
 		wanted && fill && fill.length > 0
-			? articleQuery([...wanted.ids, ...fill.map(({ id }) => id)], wanted.from)
+			? articleQuery(
+					[...wanted.ids, ...fill.map(({ id }) => id)],
+					wanted.from,
+					wanted.search
+				)
 			: null;
 
 	// once this entry's request has answered (never one made this render)
@@ -220,8 +232,10 @@ export function useArticleFill(run: FillRequest | null): ArticleFill {
 		);
 	}, [filled, currentData, language, dispatch, navigate, location.hash]);
 
-	// a new round: the tab forgets all the articles shown but the last
-	const newRound = asking?.level === 1 ? asking.key : null;
+	// a new round: the tab forgets all the articles shown but the last (not
+	// for a search: its "none left" may be no match at all)
+	const newRound =
+		asking?.level === 1 && wanted?.search === null ? asking.key : null;
 	useEffect(() => {
 		if (newRound === null) return;
 		const seen = readSeen();

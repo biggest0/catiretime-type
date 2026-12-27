@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
 	Link,
@@ -13,7 +13,13 @@ import { PRACTICE_TEXTS } from '@/constants/practiceTexts';
 import { useChosenText } from '@/hooks/useChosenText';
 import { isInPageNavigation } from '@/utils/a11y/inPageNavigation';
 import { readSeen, writeSeen } from '@/utils/storage/seenTexts';
-import { practiceQuery, readTextRequest } from '@/utils/typing/typingQuery';
+import i18n from '@/i18n/config';
+import { matchesSearch } from '@/utils/typing/textSearch';
+import {
+	practiceQuery,
+	readSearch,
+	readTextRequest,
+} from '@/utils/typing/typingQuery';
 
 const ARTICLE_ID = '0ca44d28-1e3a-494d-bfbb-23948b6d4e96';
 
@@ -27,7 +33,7 @@ function Probe() {
 	const [params] = useSearchParams();
 	const location = useLocation();
 	const navigationType = useNavigationType();
-	const chosen = useChosenText(readTextRequest(params));
+	const chosen = useChosenText(readTextRequest(params), readSearch(params));
 	return (
 		<>
 			<span data-testid="chosen">{JSON.stringify(chosen)}</span>
@@ -57,10 +63,24 @@ const chosen = () => JSON.parse(screen.getByTestId('chosen').textContent!);
 /** The address's query. */
 const address = () => screen.getByTestId('address').textContent;
 
-afterEach(() => {
+afterEach(async () => {
 	vi.restoreAllMocks();
 	sessionStorage.clear();
+	await i18n.changeLanguage('en');
+	localStorage.clear();
 });
+
+/**
+ * The Practice texts holding a search, by number.
+ *
+ * @param search - What's searched.
+ * @param language - The texts' language.
+ * @returns Their numbers, in order.
+ */
+const matching = (search: string, language: 'en' | 'fr' = 'en') =>
+	PRACTICE_TEXTS.filter(({ segments }) =>
+		matchesSearch(segments[language], search, language)
+	).map(({ id }) => id);
 
 describe('useChosenText', () => {
 	it('keeps the Practice text the address names, and the address', () => {
@@ -142,5 +162,53 @@ describe('useChosenText', () => {
 		expect(chosen()).toEqual({ type: 'article', ids: [ARTICLE_ID], from: 1 });
 		expect(address()).toBe(`?kind=article&id=${ARTICLE_ID}`);
 		expect(readSeen().practice).toEqual([]);
+	});
+
+	it('picks among the Practice texts that hold the search, and keeps it in the address (plan 11g-3b)', async () => {
+		pickFirstUnseen();
+		const found = matching('umbrella');
+		expect(found.length).toBeGreaterThan(0);
+		renderWithProviders(<Probe />, { route: '/?kind=practice&q=umbrella' });
+
+		expect(chosen()).toEqual({ type: 'practice', id: found[0] });
+		await waitFor(() =>
+			expect(address()).toBe(`?kind=practice&id=${found[0]}&q=umbrella`)
+		);
+		expect(screen.getByTestId('how')).toHaveTextContent('REPLACE, in the page');
+	});
+
+	it('picks one of them not seen yet', () => {
+		const found = matching('the');
+		expect(found.length).toBeGreaterThan(1);
+		writeSeen({ practice: [found[0]], article: [] });
+		pickFirstUnseen();
+		renderWithProviders(<Probe />, { route: '/?kind=practice&q=the' });
+
+		expect(chosen()).toEqual({ type: 'practice', id: found[1] });
+	});
+
+	it('searches the texts in the page’s language', async () => {
+		await i18n.changeLanguage('fr');
+		pickFirstUnseen();
+		const found = matching('parapluie', 'fr');
+		expect(found.length).toBeGreaterThan(0);
+		renderWithProviders(<Probe />, { route: '/fr/?kind=practice&q=parapluie' });
+
+		expect(chosen()).toEqual({ type: 'practice', id: found[0] });
+	});
+
+	it('says no Practice text matches, leaving the address as it is (owner, 11g: 4a)', async () => {
+		renderWithProviders(<Probe />, { route: '/?kind=practice&q=zzzz' });
+
+		expect(chosen()).toEqual({ type: 'noMatch', kind: 'practice' });
+		await act(async () => {});
+		expect(address()).toBe('?kind=practice&q=zzzz');
+		expect(readSeen().practice).toEqual([]);
+	});
+
+	it('keeps the text an address names, whatever the search', () => {
+		renderWithProviders(<Probe />, { route: '/?kind=practice&id=7&q=zzzz' });
+
+		expect(chosen()).toEqual({ type: 'practice', id: 7 });
 	});
 });

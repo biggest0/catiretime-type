@@ -34,6 +34,8 @@ export type TypingContent =
 	| { status: 'loading' }
 	/** No such article, or one with nothing to type. */
 	| { status: 'notFound' }
+	/** No text of the kind holds the search (plan 11g-3b). */
+	| { status: 'noMatch' }
 	/** The request failed; `retry` asks again. */
 	| { status: 'failed'; retry: () => void };
 
@@ -41,6 +43,8 @@ export type TypingContent =
 export interface TypingContentOptions {
 	/** How many paragraphs a run of articles takes (the setting). */
 	paragraphs: ParagraphCount;
+	/** The address's search (`readSearch`, 11g-3b): random articles match it. */
+	search: string | null;
 }
 
 /** The address's articles, read by id. */
@@ -144,16 +148,18 @@ function useListedArticles(
  * same text must be the same array at every render.
  *
  * "Not found": a 404 for a listed article, or a first article with
- * nothing to type, or no article at all. Next goes on from where the run
- * stopped: the listed articles' next paragraph, then random ones.
+ * nothing to type, or no article at all; with a search (11g-3b), no
+ * article at all is "no match", as is a Practice search none holds. Next
+ * goes on from where the run stopped: the listed articles' next paragraph,
+ * then random ones.
  *
  * @param request - What the address asks for, its text chosen (`useChosenText`).
- * @param options - The paragraphs a run takes.
+ * @param options - The paragraphs a run takes, and the search.
  * @returns What to show, e.g. `{ status: 'ready', segments, texts, next }`.
  */
 export function useTypingContent(
 	request: ChosenRequest,
-	{ paragraphs }: TypingContentOptions
+	{ paragraphs, search }: TypingContentOptions
 ): TypingContent {
 	const language = useLanguage();
 	const ids = request.type === 'article' ? request.ids : NO_IDS;
@@ -171,6 +177,7 @@ export function useTypingContent(
 					from,
 					missing: run.missing,
 					taken: run.taken.map(({ id }) => id),
+					search,
 				}
 			: null
 	);
@@ -186,6 +193,7 @@ export function useTypingContent(
 		};
 	}
 	if (request.type === 'notFound') return { status: 'notFound' };
+	if (request.type === 'noMatch') return { status: 'noMatch' };
 
 	if (listed.status === 'failed') return listed;
 	if (listed.status === 'notFound') return { status: 'notFound' };
@@ -196,8 +204,10 @@ export function useTypingContent(
 	}
 	if (fill.status === 'failed') return fill;
 	if (fill.status === 'filling') return { status: 'loading' };
-	// no article at all to type
-	if (run.segments.length === 0) return { status: 'notFound' };
+	// no article at all to type: none matches the search, or none at all
+	if (run.segments.length === 0) {
+		return { status: search === null ? 'notFound' : 'noMatch' };
+	}
 
 	return {
 		status: 'ready',

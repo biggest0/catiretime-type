@@ -423,9 +423,9 @@ export async function stubArticle(
 
 /**
  * Answers the random route (`/api/articles/random`, plan 11g-2) as the
- * backend does: the first `count` of `TEST_ARTICLES` not in `exclude`, in
- * the language asked for, or 404 `NO_MATCH` when none is left; or a
- * refusal. In order, not at random, so a test knows which come.
+ * backend does: the first `count` of `TEST_ARTICLES` not in `exclude`
+ * whose title holds the search `q` if one is sent (11g-3b), in the
+ * language asked for, or 404 `NO_MATCH` when none is left; or a refusal. In order, not at random, so a test knows which come.
  *
  * @param page - The test's page.
  * @param refusal - The error answer to give instead.
@@ -447,8 +447,14 @@ export async function stubRandomArticles(
 			}
 			const exclude = (url.searchParams.get('exclude') ?? '').split(',');
 			const count = Number(url.searchParams.get('count') ?? 1);
+			// a search matches the title, letter case ignored (the backend
+			// matches the title and the summary; these have none)
+			const q = url.searchParams.get('q')?.toLowerCase();
+			const lang = langOf(url);
 			const left = TEST_ARTICLES.filter(
-				(article) => !exclude.includes(article.id)
+				(article) =>
+					!exclude.includes(article.id) &&
+					(!q || article.title[lang].toLowerCase().includes(q))
 			).slice(0, count);
 			if (left.length === 0) {
 				return route.fulfill({
@@ -459,7 +465,7 @@ export async function stubRandomArticles(
 			return route.fulfill({
 				status: 200,
 				json: {
-					articles: left.map((article) => articleBody(article, langOf(url))),
+					articles: left.map((article) => articleBody(article, lang)),
 				},
 			});
 		}
