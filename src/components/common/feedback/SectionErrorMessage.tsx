@@ -1,10 +1,14 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/components/ui/Button';
 
 interface SectionErrorMessageProps {
-	/** What failed, in the caller's words, e.g. "Couldn't load the article." */
-	message: string;
+	/**
+	 * What failed, in the caller's words, e.g. "Couldn't load the article.",
+	 * and a link on from there if it has one (the typing page's, 11g-2: 2b).
+	 */
+	message: ReactNode;
 	/** Asks again: the failed query's `refetch`. */
 	onRetry: () => void;
 	/** Extra classes (spacing), merged last. */

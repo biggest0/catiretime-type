@@ -14,7 +14,7 @@ import type { TextSegment } from '@/types/typingTypes';
 const ready = (text: string): TypingContent => ({
 	status: 'ready',
 	segments: [{ text, breakAfter: 'end' }] as TextSegment[],
-	text: null,
+	texts: [],
 	next: { type: 'practice' },
 });
 

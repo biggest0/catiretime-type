@@ -362,7 +362,9 @@
     "TEXT_NOT_FOUND": "This text wasn't found.",
     "TYPE_SOMETHING_ELSE": "Type something else",
     "ARTICLE_LOAD_ERROR": "Couldn't load the article.",
+    "TYPE_PRACTICE": "Type a Practice text",
     "CREDIT_FROM": "From",
-    "CREDIT_LINK": "Read “{{title}}” on {{publisher}} (opens in a new tab)"
+    "CREDIT_LINK": "Read “{{title}}” on {{publisher}} (opens in a new tab)",
+    "CREDIT_FROM_SEVERAL": "From {{publisher}}:"
   }
 }

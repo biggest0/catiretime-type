@@ -378,8 +378,17 @@ const ARTICLE: ArticleDetailDTO = {
 	paragraphs: ['The cat won.', 'Nobody else ran.'],
 };
 
+/** The article the random route gives (plan 11g-2). */
+const RANDOM: ArticleDetailDTO = {
+	...ARTICLE,
+	_id: '7d1e5f3a-2b4c-4d6e-8f90-a1b2c3d4e5f6',
+	title: 'Dog Joins Senate',
+	paragraphs: ['The dog took a seat.', 'It sat well.'],
+};
+
 /**
- * Replaces fetch: each answer in turn (the last one again after that).
+ * Replaces fetch: each answer in turn (the last one again after that) for
+ * the article; the random route gives `RANDOM` (11g-2), and so does its id.
  *
  * @param answers - Each answer's status and body (the article by default),
  *   or `'hold'` for one still on its way.
@@ -389,15 +398,24 @@ function serve(
 	...answers: ({ status: number; body?: unknown } | 'hold')[]
 ): Request[] {
 	const received: Request[] = [];
+	let asked = 0;
 	vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
 		const request = input instanceof Request ? input : new Request(input);
 		received.push(request);
-		const answer = answers[Math.min(received.length, answers.length) - 1];
+		const json = (status: number, body: unknown) =>
+			new Response(JSON.stringify(body), {
+				status,
+				headers: { 'Content-Type': 'application/json' },
+			});
+		const { pathname } = new URL(request.url);
+		if (pathname === '/api/articles/random') {
+			return json(200, { articles: [RANDOM] });
+		}
+		if (pathname.endsWith(RANDOM._id)) return json(200, RANDOM);
+		asked += 1;
+		const answer = answers[Math.min(asked, answers.length) - 1];
 		if (answer === 'hold') return new Promise<Response>(() => {});
-		return new Response(JSON.stringify(answer.body ?? ARTICLE), {
-			status: answer.status,
-			headers: { 'Content-Type': 'application/json' },
-		});
+		return json(answer.status, answer.body ?? ARTICLE);
 	});
 	return received;
 }
@@ -528,6 +546,33 @@ describe('HomePage, with an article in its address (plan 11d)', () => {
 		// the button that had focus is gone: the page's start takes it
 		expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
 	});
+
+	it('offers a Practice text after a failed load, which needs no server (owner, 11g-2: 2b)', async () => {
+		serve({ status: 500, body: { error: 'Internal server error' } });
+		const { status } = renderAt(ARTICLE_ADDRESS);
+
+		const link = await screen.findByRole('link', {
+			name: en.TYPING.TYPE_PRACTICE,
+		});
+
+		expect(status()).toHaveTextContent(
+			`${en.TYPING.ARTICLE_LOAD_ERROR} ${en.TYPING.TYPE_PRACTICE}`
+		);
+		expect(link).toHaveAttribute('href', '/?kind=practice');
+		expect(
+			screen.getByRole('button', { name: en.COMMON.RETRY })
+		).toBeInTheDocument();
+	});
+
+	it('links to the French Practice texts on the French page', async () => {
+		await i18n.changeLanguage('fr');
+		serve({ status: 500, body: { error: 'Internal server error' } });
+		renderAt(`/fr${ARTICLE_ADDRESS}`);
+
+		expect(
+			await screen.findByRole('link', { name: fr.TYPING.TYPE_PRACTICE })
+		).toHaveAttribute('href', '/fr/?kind=practice');
+	});
 });
 
 describe('HomePage, the Practice texts (plan 11g)', () => {
@@ -615,18 +660,57 @@ describe('HomePage, the paragraphs a run takes and Next (plan 11e)', () => {
 		).toHaveAttribute('href', `${ARTICLE_ADDRESS}&from=2`);
 	});
 
-	it("types the paragraph the address starts from; after the article's last, Next goes to Practice", async () => {
+	it("types the paragraph the address starts from; after the article's last, Next goes to random articles (11g-2)", async () => {
+		const user = userEvent.setup();
 		serve({ status: 200 });
-		const { drawnText, container } = renderAt(`${ARTICLE_ADDRESS}&from=2`);
+		const { drawnText, container, address } = renderAt(
+			`${ARTICLE_ADDRESS}&from=2`
+		);
 		await screen.findByRole('textbox');
 
 		expect(drawnText()).toContain('Nobody else ran.');
 		expect(drawnText()).not.toContain('The cat won.');
 		typeToTheEnd(container);
 
-		expect(
-			await screen.findByRole('link', { name: en.TYPING.NEXT })
-		).toHaveAttribute('href', '/?kind=practice');
+		const next = await screen.findByRole('link', { name: en.TYPING.NEXT });
+		expect(next).toHaveAttribute('href', '/?kind=article');
+		await user.click(next);
+
+		// a random one, its id written in
+		await waitFor(() =>
+			expect(address()).toBe(`?kind=article&id=${RANDOM._id}`)
+		);
+		await waitFor(() => expect(drawnText()).toContain(RANDOM.paragraphs[0]));
+	});
+
+	it('fills a run of 3 from a random article, crediting both, both in the address (11g-2)', async () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { paragraphsPerRun: 3 } })
+		);
+		const received = serve({ status: 200 });
+		const { drawnText, address, status } = renderAt(ARTICLE_ADDRESS);
+		expect(status()).toHaveTextContent(en.TYPING.ARTICLE_LOADING);
+
+		await screen.findByRole('textbox');
+
+		expect(drawnText()).toContain('The cat won.');
+		expect(drawnText()).toContain('Nobody else ran.');
+		expect(drawnText()).toContain(RANDOM.paragraphs[0]);
+		expect(drawnText()).not.toContain(RANDOM.paragraphs[1]);
+		expect(address()).toBe(`?kind=article&id=${ARTICLE_ID},${RANDOM._id}`);
+		for (const title of [ARTICLE.title, RANDOM.title]) {
+			expect(
+				screen.getByRole('link', {
+					name: en.TYPING.CREDIT_LINK.replace('{{title}}', title).replace(
+						'{{publisher}}',
+						PARENT_SITE.name
+					),
+				})
+			).toHaveTextContent(title);
+		}
+		// no second request for the random one, read by its id
+		expect(received).toHaveLength(2);
 	});
 
 	it('types the whole article with 2 paragraphs a run, from the settings', async () => {

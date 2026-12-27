@@ -318,9 +318,73 @@ export const TEST_ARTICLE = {
 } as const;
 
 /**
+ * The fake backend's articles (plan 11g-2), `TEST_ARTICLE` first: the
+ * random route gives them in this order, none of those left out.
+ */
+export const TEST_ARTICLES = [
+	TEST_ARTICLE,
+	{
+		id: '7d1e5f3a-2b4c-4d6e-8f90-a1b2c3d4e5f6',
+		title: { en: 'Dog Joins Senate', fr: 'Un chien entre au Sénat' },
+		paragraphs: {
+			en: ['The dog took a seat.', 'It sat well.'],
+			fr: ['Le chien a pris place.', 'Il s’est bien assis.'],
+		},
+	},
+	{
+		id: 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e',
+		title: { en: 'Owl Runs Night Shift', fr: 'Un hibou fait le quart de nuit' },
+		paragraphs: {
+			en: ['The owl stayed up.', 'Nobody minded.'],
+			fr: ['Le hibou a veillé.', 'Personne ne s’en est plaint.'],
+		},
+	},
+] as const;
+
+/** One of the fake backend's articles. */
+type TestArticle = (typeof TEST_ARTICLES)[number];
+
+/** The random route's address (plan 11g-2, handoff §20). */
+const RANDOM_PATH = '/api/articles/random';
+
+/**
+ * An article as the backend sends it, in one language.
+ *
+ * @param article - One of `TEST_ARTICLES`.
+ * @param lang - The language asked for.
+ * @returns The answer's body, the by-id route's shape.
+ */
+function articleBody(article: TestArticle, lang: 'en' | 'fr') {
+	return {
+		_id: article.id,
+		content_type: 'satire',
+		title: article.title[lang],
+		summary: '',
+		date_published: '2026-03-27T10:00:00.000Z',
+		main_category: 'politics',
+		sub_category: [],
+		viewed: 0,
+		like_count: 0,
+		paragraphs: article.paragraphs[lang],
+		url: 'https://example.com/report',
+		source: 'Example News',
+	};
+}
+
+/**
+ * The language a request asks for.
+ *
+ * @param url - The request's address.
+ * @returns `fr` when it asks for French, else `en`.
+ */
+const langOf = (url: URL) =>
+	url.searchParams.get('lang') === 'fr' ? 'fr' : 'en';
+
+/**
  * Answers the one-article route (`/api/articles/<id>`) as the backend does:
- * `TEST_ARTICLE` in the language asked for (`lang`), or a refusal. Any id
- * gets the article; a test that wants "not found" passes a 404.
+ * that one of `TEST_ARTICLES` in the language asked for (`lang`), or a
+ * refusal. Any other id gets `TEST_ARTICLE`; a test that wants "not found"
+ * passes a 404. The random route is `stubRandomArticles`'.
  *
  * @param page - The test's page.
  * @param refusal - The error answer to give instead.
@@ -332,7 +396,8 @@ export async function stubArticle(
 ): Promise<() => URL[]> {
 	const asked: URL[] = [];
 	await page.route(
-		(url) => url.pathname.startsWith('/api/articles/'),
+		(url) =>
+			url.pathname.startsWith('/api/articles/') && url.pathname !== RANDOM_PATH,
 		(route) => {
 			const url = new URL(route.request().url());
 			asked.push(url);
@@ -340,22 +405,57 @@ export async function stubArticle(
 				const { status, error, code } = refusal;
 				return route.fulfill({ status, json: { error, code } });
 			}
-			const lang = url.searchParams.get('lang') === 'fr' ? 'fr' : 'en';
+			const id = url.pathname.split('/').pop();
+			const article =
+				TEST_ARTICLES.find((one) => one.id === id) ?? TEST_ARTICLE;
+			return route.fulfill({
+				status: 200,
+				json: articleBody(article, langOf(url)),
+			});
+		}
+	);
+	return () => asked;
+}
+
+/**
+ * Answers the random route (`/api/articles/random`, plan 11g-2) as the
+ * backend does: the first `count` of `TEST_ARTICLES` not in `exclude`, in
+ * the language asked for, or 404 `NO_MATCH` when none is left; or a
+ * refusal. In order, not at random, so a test knows which come.
+ *
+ * @param page - The test's page.
+ * @param refusal - The error answer to give instead.
+ * @returns The addresses asked for so far, read when called.
+ */
+export async function stubRandomArticles(
+	page: Page,
+	refusal?: Refusal
+): Promise<() => URL[]> {
+	const asked: URL[] = [];
+	await page.route(
+		(url) => url.pathname === RANDOM_PATH,
+		(route) => {
+			const url = new URL(route.request().url());
+			asked.push(url);
+			if (refusal) {
+				const { status, error, code } = refusal;
+				return route.fulfill({ status, json: { error, code } });
+			}
+			const exclude = (url.searchParams.get('exclude') ?? '').split(',');
+			const count = Number(url.searchParams.get('count') ?? 1);
+			const left = TEST_ARTICLES.filter(
+				(article) => !exclude.includes(article.id)
+			).slice(0, count);
+			if (left.length === 0) {
+				return route.fulfill({
+					status: 404,
+					json: { error: 'No matching article', code: 'NO_MATCH' },
+				});
+			}
 			return route.fulfill({
 				status: 200,
 				json: {
-					_id: TEST_ARTICLE.id,
-					content_type: 'satire',
-					title: TEST_ARTICLE.title[lang],
-					summary: '',
-					date_published: '2026-03-27T10:00:00.000Z',
-					main_category: 'politics',
-					sub_category: [],
-					viewed: 0,
-					like_count: 0,
-					paragraphs: TEST_ARTICLE.paragraphs[lang],
-					url: 'https://example.com/report',
-					source: 'Example News',
+					articles: left.map((article) => articleBody(article, langOf(url))),
 				},
 			});
 		}

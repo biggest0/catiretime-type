@@ -362,7 +362,9 @@
     "TEXT_NOT_FOUND": "Ce texte est introuvable.",
     "TYPE_SOMETHING_ELSE": "Taper autre chose",
     "ARTICLE_LOAD_ERROR": "Impossible de charger l'article.",
+    "TYPE_PRACTICE": "Taper un texte d'entraînement",
     "CREDIT_FROM": "Tiré de",
-    "CREDIT_LINK": "Lire «\u00a0{{title}}\u00a0» sur {{publisher}} (s'ouvre dans un nouvel onglet)"
+    "CREDIT_LINK": "Lire «\u00a0{{title}}\u00a0» sur {{publisher}} (s'ouvre dans un nouvel onglet)",
+    "CREDIT_FROM_SEVERAL": "Tiré de {{publisher}}\u00a0:"
   }
 }

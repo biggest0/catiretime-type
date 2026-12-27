@@ -1,5 +1,6 @@
-import { act, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor } from '@testing-library/react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { PRACTICE_TEXTS } from '@/constants/practiceTexts';
@@ -7,7 +8,10 @@ import { type TypingContent, useTypingContent } from '@/hooks/useTypingContent';
 import i18n from '@/i18n/config';
 import type { ParagraphCount } from '@/types/localStorageTypes';
 import type { ArticleDetailDTO } from '@/types/articleDto';
-import type { ChosenRequest } from '@/utils/typing/typingQuery';
+import {
+	type ChosenRequest,
+	readTextRequest,
+} from '@/utils/typing/typingQuery';
 
 const ID = '0ca44d28-1e3a-494d-bfbb-23948b6d4e96';
 
@@ -27,9 +31,18 @@ const articleIn = (lang: string): ArticleDetailDTO => ({
 	paragraphs: [`First paragraph (${lang}).`, `Second paragraph (${lang}).`],
 });
 
+/** Another article, by its id, as the backend sends it (11g-2). */
+const otherArticle = (id: string, lang = 'en'): ArticleDetailDTO => ({
+	...articleIn(lang),
+	_id: id,
+	title: `Other ${id.slice(0, 4)}`,
+	paragraphs: [`${id.slice(0, 4)} one.`, `${id.slice(0, 4)} two.`],
+});
+
 /**
- * Replaces fetch: each answer in turn (the last one again after that), and
- * records what was asked.
+ * Replaces fetch: each answer in turn for the article (the last one again
+ * after that), and records what was asked. Another article's id gets that
+ * article, and the random route (11g-2) gives `random`'s.
  *
  * @param answers - Each answer's status and body; a body of `'hold'` never
  *   answers (a request still on its way).
@@ -39,21 +52,35 @@ function fakeServer(
 	...answers: { status: number; body: unknown | 'hold' }[]
 ): Request[] {
 	const received: Request[] = [];
+	let asked = 0;
 	vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
 		const request = input instanceof Request ? input : new Request(input);
 		received.push(request);
-		const { status, body } =
-			answers[Math.min(received.length, answers.length) - 1];
+		const url = new URL(request.url);
+		const lang = url.searchParams.get('lang') ?? 'en';
+		const id = url.pathname.split('/').pop()!;
+		const json = (status: number, body: unknown) =>
+			new Response(JSON.stringify(body), {
+				status,
+				headers: { 'Content-Type': 'application/json' },
+			});
+		if (id === 'random') {
+			return json(200, {
+				articles: random.map((one) => otherArticle(one, lang)),
+			});
+		}
+		if (id !== ID) return json(200, otherArticle(id, lang));
+		asked += 1;
+		const { status, body } = answers[Math.min(asked, answers.length) - 1];
 		if (body === 'hold') return new Promise<Response>(() => {});
 		// the article in the language asked for, unless the body is given
-		const lang = new URL(request.url).searchParams.get('lang') ?? 'en';
-		return new Response(JSON.stringify(body ?? articleIn(lang)), {
-			status,
-			headers: { 'Content-Type': 'application/json' },
-		});
+		return json(status, body ?? articleIn(lang));
 	});
 	return received;
 }
+
+/** The random route's articles, by id (11g-2). */
+let random: string[] = [];
 
 /** What each render of the probe got, in order. */
 let seen: TypingContent[] = [];
@@ -73,6 +100,45 @@ interface ProbeProps {
 function Probe({ request, paragraphs = 2 }: ProbeProps) {
 	seen.push(useTypingContent(request, { paragraphs }));
 	return null;
+}
+
+/**
+ * Calls the hook on the address's request, as the home page does: the
+ * fill writes the articles it got into the address, and the request
+ * follows (a probe given a fixed request would ask again for ever).
+ *
+ * @param props.paragraphs - Paragraphs a run takes.
+ * @returns The address's query.
+ */
+function AddressProbe({ paragraphs }: { paragraphs: ParagraphCount }) {
+	const [params] = useSearchParams();
+	const request = readTextRequest(params);
+	// a Practice text to pick isn't this file's: the first, here
+	const chosen: ChosenRequest =
+		request.type === 'practice'
+			? { type: 'practice', id: request.id ?? 1 }
+			: request;
+	seen.push(useTypingContent(chosen, { paragraphs }));
+	return <span data-testid="address">{useLocation().search}</span>;
+}
+
+/**
+ * Renders the address probe.
+ *
+ * @param route - The page's address.
+ * @param paragraphs - Paragraphs a run takes.
+ * @returns What it got last, the address, and Testing Library's result.
+ */
+function renderAddressProbe(route: string, paragraphs: ParagraphCount) {
+	seen = [];
+	const result = renderWithProviders(<AddressProbe paragraphs={paragraphs} />, {
+		route,
+	});
+	return {
+		last: () => seen[seen.length - 1],
+		address: () => screen.getByTestId('address').textContent,
+		...result,
+	};
 }
 
 /**
@@ -97,19 +163,34 @@ const textOf = (content: TypingContent) =>
 		? content.segments.map(({ text }) => text).join(' | ')
 		: content.status;
 
+/** The ids of a ready result's articles, in order (11g-2). */
+const creditedIds = (content: TypingContent) =>
+	content.status === 'ready' ? content.texts.map(({ id }) => id) : [];
+
 /** A ready result's segments (the array itself), or `null`. */
 const segmentsOf = (content: TypingContent) =>
 	content.status === 'ready' ? content.segments : null;
 
-const ARTICLE: ChosenRequest = { type: 'article', id: ID, from: 1 };
+const SECOND = '7d1e5f3a-2b4c-4d6e-8f90-a1b2c3d4e5f6';
+const THIRD = 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e';
+
+const ARTICLE: ChosenRequest = { type: 'article', ids: [ID], from: 1 };
 
 /** The seventh Practice text, by its number. */
 const SEVENTH = PRACTICE_TEXTS.find(({ id }) => id === 7)!;
+
+beforeEach(() => {
+	random = [SECOND, THIRD];
+	// a new number at each call, as React Router makes each entry's key
+	let call = 0;
+	vi.spyOn(Math, 'random').mockImplementation(() => 0.01 + ++call * 1e-6);
+});
 
 afterEach(async () => {
 	vi.restoreAllMocks();
 	await i18n.changeLanguage('en');
 	localStorage.clear();
+	sessionStorage.clear();
 });
 
 describe('useTypingContent', () => {
@@ -119,7 +200,7 @@ describe('useTypingContent', () => {
 		expect(last()).toEqual({
 			status: 'ready',
 			segments: SEVENTH.segments.en,
-			text: null,
+			texts: [],
 			next: { type: 'practice' },
 		});
 
@@ -156,7 +237,7 @@ describe('useTypingContent', () => {
 			'First paragraph (en). | Second paragraph (en).'
 		);
 		expect(last()).toMatchObject({
-			text: { id: ID, title: 'Cat Wins Election (en)' },
+			texts: [{ id: ID, title: 'Cat Wins Election (en)' }],
 		});
 		const asked = new URL(received[0].url);
 		expect(asked.pathname).toBe(`/api/articles/${ID}`);
@@ -169,7 +250,7 @@ describe('useTypingContent', () => {
 		await waitFor(() => expect(last().status).toBe('ready'));
 		const first = segmentsOf(last());
 
-		rerender(<Probe request={{ type: 'article', id: ID, from: 1 }} />);
+		rerender(<Probe request={{ type: 'article', ids: [ID], from: 1 }} />);
 
 		expect(first).not.toBeNull();
 		expect(segmentsOf(last())).toBe(first);
@@ -194,7 +275,7 @@ describe('useTypingContent', () => {
 		await waitFor(() => expect(last()).toEqual({ status: 'notFound' }));
 	});
 
-	it('gives "not found" for an article with no paragraphs: nothing to type', async () => {
+	it('gives "not found" for a first article with no paragraphs: nothing to type', async () => {
 		fakeServer({ status: 200, body: { ...articleIn('en'), paragraphs: [] } });
 		const { last } = renderProbe(ARTICLE);
 
@@ -235,7 +316,7 @@ describe('useTypingContent', () => {
 	it("takes the paragraphs the setting asks for, from the address's own (plan 11e)", async () => {
 		fakeServer({ status: 200, body: undefined });
 		const { last } = renderProbe(
-			{ type: 'article', id: ID, from: 2 },
+			{ type: 'article', ids: [ID], from: 2 },
 			{ paragraphs: 1 }
 		);
 
@@ -244,33 +325,37 @@ describe('useTypingContent', () => {
 		expect(textOf(last())).toBe('Second paragraph (en).');
 	});
 
-	it("says what comes next: the article's next paragraph, then a Practice text", async () => {
+	it("says what comes next: the article's next paragraph, then random articles (11g-2)", async () => {
 		fakeServer({ status: 200, body: undefined });
 		const first = renderProbe(ARTICLE, { paragraphs: 1 });
 		await waitFor(() => expect(first.last().status).toBe('ready'));
 		expect(first.last()).toMatchObject({
-			next: { type: 'article', id: ID, from: 2 },
+			next: { type: 'article', ids: [ID], from: 2 },
 		});
 		first.unmount();
 
 		const second = renderProbe(
-			{ type: 'article', id: ID, from: 2 },
+			{ type: 'article', ids: [ID], from: 2 },
 			{ paragraphs: 1 }
 		);
 		await waitFor(() => expect(second.last().status).toBe('ready'));
-		expect(second.last()).toMatchObject({ next: { type: 'practice' } });
+		expect(second.last()).toMatchObject({
+			next: { type: 'article', ids: [], from: 1 },
+		});
 	});
 
-	it('gives the whole article, then a Practice text, for 2 paragraphs or more', async () => {
+	it('gives the whole article for 2 paragraphs, Next to random ones', async () => {
 		fakeServer({ status: 200, body: undefined });
-		const { last } = renderProbe(ARTICLE, { paragraphs: 4 });
+		const { last } = renderProbe(ARTICLE, { paragraphs: 2 });
 
 		await waitFor(() => expect(last().status).toBe('ready'));
 
 		expect(textOf(last())).toBe(
 			'First paragraph (en). | Second paragraph (en).'
 		);
-		expect(last()).toMatchObject({ next: { type: 'practice' } });
+		expect(last()).toMatchObject({
+			next: { type: 'article', ids: [], from: 1 },
+		});
 	});
 
 	it('gives a new text for a new count: a new run', async () => {
@@ -281,5 +366,109 @@ describe('useTypingContent', () => {
 		rerender(<Probe request={ARTICLE} paragraphs={1} />);
 
 		expect(textOf(last())).toBe('First paragraph (en).');
+	});
+});
+
+describe('useTypingContent, a run over several articles (plan 11g-2)', () => {
+	it('goes on into the next article the address lists, crediting both', async () => {
+		fakeServer({ status: 200, body: undefined });
+		const { last } = renderProbe(
+			{ type: 'article', ids: [ID, SECOND], from: 1 },
+			{ paragraphs: 3 }
+		);
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+
+		expect(textOf(last())).toBe(
+			'First paragraph (en). | Second paragraph (en). | 7d1e one.'
+		);
+		expect(creditedIds(last())).toEqual([ID, SECOND]);
+		expect(last()).toMatchObject({
+			next: { type: 'article', ids: [SECOND], from: 2 },
+		});
+	});
+
+	it('fills a run past the article with a random one: loading, then both in the address', async () => {
+		const received = fakeServer({ status: 200, body: undefined });
+		const { last, address } = renderAddressProbe(`/?kind=article&id=${ID}`, 3);
+		expect(last()).toEqual({ status: 'loading' });
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+
+		expect(address()).toBe(`?kind=article&id=${ID},${SECOND}`);
+		expect(textOf(last())).toBe(
+			'First paragraph (en). | Second paragraph (en). | 7d1e one.'
+		);
+		expect(creditedIds(last())).toEqual([ID, SECOND]);
+		// one by id, one random: the random one read from where it was put
+		expect(received.map((r) => new URL(r.url).pathname)).toEqual([
+			`/api/articles/${ID}`,
+			'/api/articles/random',
+		]);
+	});
+
+	it('types random articles alone for an address with none', async () => {
+		const received = fakeServer({ status: 200, body: undefined });
+		const { last, address } = renderAddressProbe('/?kind=article', 1);
+		expect(last()).toEqual({ status: 'loading' });
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+
+		expect(address()).toBe(`?kind=article&id=${SECOND}`);
+		expect(textOf(last())).toBe('7d1e one.');
+		expect(received).toHaveLength(1);
+	});
+
+	it('gives "not found" when one article listed is not there', async () => {
+		vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+			const url = new URL(input instanceof Request ? input.url : String(input));
+			return url.pathname.endsWith(SECOND)
+				? new Response(
+						JSON.stringify({
+							error: 'Article not found',
+							code: 'ARTICLE_NOT_FOUND',
+						}),
+						{ status: 404, headers: { 'Content-Type': 'application/json' } }
+					)
+				: new Response(JSON.stringify(articleIn('en')), {
+						status: 200,
+						headers: { 'Content-Type': 'application/json' },
+					});
+		});
+		const { last } = renderProbe(
+			{ type: 'article', ids: [ID, SECOND], from: 1 },
+			{ paragraphs: 3 }
+		);
+
+		await waitFor(() => expect(last()).toEqual({ status: 'notFound' }));
+	});
+
+	it('gives "failed" when the random articles fail, and its retry asks again', async () => {
+		let randomCalls = 0;
+		vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+			const url = new URL(input instanceof Request ? input.url : String(input));
+			const json = (status: number, body: unknown) =>
+				new Response(JSON.stringify(body), {
+					status,
+					headers: { 'Content-Type': 'application/json' },
+				});
+			if (url.pathname === '/api/articles/random') {
+				randomCalls += 1;
+				return randomCalls === 1
+					? json(500, { error: 'Internal server error' })
+					: json(200, { articles: [otherArticle(SECOND)] });
+			}
+			return json(200, articleIn('en'));
+		});
+		const { last } = renderAddressProbe('/?kind=article', 1);
+		await waitFor(() => expect(last().status).toBe('failed'));
+
+		const failed = last();
+		act(() => {
+			if (failed.status === 'failed') failed.retry();
+		});
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+		expect(randomCalls).toBe(2);
 	});
 });

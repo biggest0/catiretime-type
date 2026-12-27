@@ -67,7 +67,7 @@ function renderPractice(
 			segments={TEXT}
 			options={OPTIONS}
 			display={DISPLAY}
-			credit={credit}
+			credits={credit && [credit]}
 			next={next}
 		/>
 	);
@@ -480,6 +480,28 @@ describe('TypingPractice', () => {
 		renderPractice();
 
 		expect(screen.queryByRole('link')).not.toBeInTheDocument();
+	});
+
+	it('credits each article of a run over several, in order (plan 11g-2)', () => {
+		const second = {
+			title: 'Dog Joins Senate',
+			attribution: {
+				...CREDIT.attribution,
+				sourceUrl: `${PARENT_SITE.url}/article/7d1e5f3a-2b4c-4d6e-8f90-a1b2c3d4e5f6`,
+			},
+		};
+		renderWithProviders(
+			<TypingPractice
+				segments={TEXT}
+				options={OPTIONS}
+				display={DISPLAY}
+				credits={[CREDIT, second]}
+			/>
+		);
+
+		expect(
+			screen.getAllByRole('link').map((link) => link.getAttribute('href'))
+		).toEqual([CREDIT.attribution.sourceUrl, second.attribution.sourceUrl]);
 	});
 
 	it('offers Next only once the run is finished (owner, 11e: 2a)', async () => {

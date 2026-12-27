@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
+import { APP_SETTING } from '../src/constants/keys';
 import { TYPING_QUERY } from '../src/constants/routes';
 import { PARENT_SITE } from '../src/constants/site';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
@@ -7,13 +8,17 @@ import fr from '../src/i18n/fr/common.json' with { type: 'json' };
 import {
 	stubAnonymousVisitor,
 	stubArticle,
+	stubRandomArticles,
 	TEST_ARTICLE,
+	TEST_ARTICLES,
 } from './support/stubApi';
 import { homeAddress } from './support/home';
 
 // An article on the typing page, from its address (plan 11d): loaded in the
 // page's language and typed, credited under the text; and what takes the
 // text's place while it loads, when it isn't found, or when loading fails.
+// Random articles fill what the address's can't give, written into it
+// (plan 11g-2).
 
 test.beforeEach(async ({ page }) => {
 	await stubAnonymousVisitor(page);
@@ -32,6 +37,36 @@ function drawnText(page: Page): Promise<string> {
 	return page
 		.locator('main [data-index]')
 		.evaluateAll((chars) => chars.map((char) => char.textContent).join(''));
+}
+
+/** The second and third of the fake backend's articles. */
+const [, SECOND, THIRD] = TEST_ARTICLES;
+
+/**
+ * The typing page's address for a run of articles.
+ *
+ * @param ids - The run's articles.
+ * @returns E.g. `/?kind=article&id=A,B`.
+ */
+const runAddress = (...ids: string[]) =>
+	`/?${TYPING_QUERY.KIND}=article&${TYPING_QUERY.ID}=${ids.join(',')}`;
+
+/**
+ * Saves the Paragraphs setting before the page loads, as a visitor's choice
+ * is.
+ *
+ * @param page - The test's page.
+ * @param count - Paragraphs a run takes.
+ */
+async function saveParagraphs(page: Page, count: number) {
+	await page.addInitScript(
+		([key, paragraphs]) =>
+			localStorage.setItem(
+				key,
+				JSON.stringify({ typing: { paragraphsPerRun: paragraphs } })
+			),
+		[APP_SETTING, count] as const
+	);
 }
 
 /**
@@ -145,6 +180,24 @@ test('a failed load: Try Again loads the article', async ({ page }) => {
 	expect(await drawnText(page)).toContain(TEST_ARTICLE.paragraphs.en[0]);
 });
 
+test('a failed load offers a Practice text, which needs no server (owner, 11g-2: 2b)', async ({
+	page,
+}) => {
+	await stubArticle(page, {
+		status: 500,
+		error: 'Internal server error',
+		code: 'INTERNAL_ERROR',
+	});
+	await page.goto(ARTICLE_ADDRESS);
+
+	await expect(statusLine(page, en.TYPING.ARTICLE_LOAD_ERROR)).toBeVisible();
+	await page.getByRole('link', { name: en.TYPING.TYPE_PRACTICE }).click();
+
+	await expect(page).toHaveURL(homeAddress());
+	await expect(page.getByRole('textbox')).toBeAttached();
+	expect(await drawnText(page)).not.toBe('');
+});
+
 for (const viewport of [
 	{ width: 1280, height: 900 },
 	{ width: 375, height: 667 },
@@ -208,10 +261,11 @@ test('the settings opened while it loads stay open when it arrives (plan 11d)', 
 	await expect(page.getByRole('dialog')).toBeVisible();
 });
 
-test('Next goes on through the article, then to a Practice text; Back returns (plan 11e, 11g)', async ({
+test('Next goes on through the article, then to a random one, its id written in; Back returns (plan 11e, 11g-2)', async ({
 	page,
 }) => {
 	await stubArticle(page);
+	const random = await stubRandomArticles(page);
 	await page.goto(ARTICLE_ADDRESS);
 	await expect(page.getByRole('textbox')).toBeAttached();
 	// one paragraph a run, by default
@@ -226,22 +280,97 @@ test('Next goes on through the article, then to a Practice text; Back returns (p
 	await page.keyboard.type(TEST_ARTICLE.paragraphs.en[1]);
 	await page.getByRole('link', { name: en.TYPING.NEXT }).click();
 
-	// past the article's last paragraph: a Practice text, its number written
-	// into the address. Wait for one to be drawn, not just for the article's
-	// text to go: the address changes at once, and the page draws a moment
-	// later (a navigation is a transition), so the results, which draw no
-	// text, would pass that, and Back then would come before the new page
-	// was drawn
-	await expect(page).toHaveURL(homeAddress());
-	await expect
-		.poll(async () => {
-			const text = await drawnText(page);
-			return text !== '' && !text.includes(TEST_ARTICLE.paragraphs.en[1]);
-		})
-		.toBe(true);
+	// past the article's last paragraph: a random one, the article typed
+	// left out, its id written into the address. Wait for its text to be
+	// drawn, not just for the address: the address changes at once, and
+	// the page draws a moment later (a navigation is a transition)
+	await expect(page).toHaveURL(runAddress(SECOND.id));
+	await expect.poll(() => drawnText(page)).toBe(SECOND.paragraphs.en[0]);
+	expect(random()).toHaveLength(1);
+	expect(random()[0].searchParams.get('exclude')).toBe(TEST_ARTICLE.id);
 
-	// Back: the article's second paragraph again
+	// Back: the article's second paragraph again (the address with none was
+	// rewritten in place, so Back skips it)
 	await page.goBack();
 	await expect(page).toHaveURL(/[?&]from=2(&|$)/);
 	await expect.poll(() => drawnText(page)).toBe(TEST_ARTICLE.paragraphs.en[1]);
 });
+
+test('an address with no article gets a random one, written in; a reload asks no more (plan 11g-2)', async ({
+	page,
+}) => {
+	const byId = await stubArticle(page);
+	const random = await stubRandomArticles(page);
+	await page.goto(`/?${TYPING_QUERY.KIND}=article`);
+
+	await expect(page).toHaveURL(runAddress(TEST_ARTICLE.id));
+	await expect.poll(() => drawnText(page)).toBe(TEST_ARTICLE.paragraphs.en[0]);
+	expect(random()[0].searchParams.get('lang')).toBe('en');
+	expect(random()[0].searchParams.get('count')).toBe('1');
+	// the random one is read from where it was put: no request by its id
+	expect(byId()).toHaveLength(0);
+
+	await page.reload();
+
+	await expect.poll(() => drawnText(page)).toBe(TEST_ARTICLE.paragraphs.en[0]);
+	expect(random()).toHaveLength(1);
+	expect(byId()).toHaveLength(1);
+});
+
+for (const viewport of [
+	{ width: 1280, height: 900 },
+	{ width: 375, height: 667 },
+]) {
+	test(`a run of 3 paragraphs goes on into a random article, both credited on one line, at ${viewport.width} px (owner, 11g: 5a)`, async ({
+		page,
+	}) => {
+		await page.setViewportSize(viewport);
+		await saveParagraphs(page, 3);
+		await stubArticle(page);
+		await stubRandomArticles(page);
+		await page.goto(ARTICLE_ADDRESS);
+
+		await expect(page).toHaveURL(runAddress(TEST_ARTICLE.id, SECOND.id));
+		await expect
+			.poll(() => drawnText(page))
+			.toBe([...TEST_ARTICLE.paragraphs.en, SECOND.paragraphs.en[0]].join('↵'));
+
+		// "From Çatire Time: A · B", each title a link to its article
+		const links = [TEST_ARTICLE, SECOND].map((article) =>
+			page.getByRole('link', {
+				name: en.TYPING.CREDIT_LINK.replace(
+					'{{title}}',
+					article.title.en
+				).replace('{{publisher}}', PARENT_SITE.name),
+			})
+		);
+		for (const [index, article] of [TEST_ARTICLE, SECOND].entries()) {
+			await expect(links[index]).toHaveAttribute(
+				'href',
+				`${PARENT_SITE.url}/article/${article.id}`
+			);
+		}
+		const line = links[0].locator('..');
+		await expect(line).toHaveText(
+			`${en.TYPING.CREDIT_FROM_SEVERAL.replace('{{publisher}}', PARENT_SITE.name)} ${TEST_ARTICLE.title.en} · ${SECOND.title.en}`
+		);
+		// one line, as tall as a single article's
+		const box = await line.boundingBox();
+		const lineHeight = await line.evaluate((p) =>
+			parseFloat(getComputedStyle(p).lineHeight)
+		);
+		expect(box!.height).toBeLessThanOrEqual(lineHeight + 1);
+
+		// Next goes on in the second article, then a random one fills the run
+		await page.keyboard.type(
+			[...TEST_ARTICLE.paragraphs.en, SECOND.paragraphs.en[0]].join('\n')
+		);
+		await page.getByRole('link', { name: en.TYPING.NEXT }).click();
+		await expect(page).toHaveURL(
+			`${runAddress(SECOND.id, THIRD.id)}&${TYPING_QUERY.FROM}=2`
+		);
+		await expect
+			.poll(() => drawnText(page))
+			.toBe([SECOND.paragraphs.en[1], ...THIRD.paragraphs.en].join('↵'));
+	});
+}

@@ -28,20 +28,24 @@ import {
  * to type (11d, 11g): a Practice text, one of the twenty built into the
  * app (`/?kind=practice&id=7`; a bare address, or anything the page can't
  * load yet, picks one this tab hasn't shown and writes its number in:
- * `useChosenText`; owner, 11g), or a run of an article's paragraphs
- * (`/?kind=article&id=…`, as many as the Paragraphs setting says from the
- * address's `from`: 11e; loaded from the backend in the page's language and
- * credited under the text, "From Çatire Time"), in the page's language
- * either way (another language, another run). Next, under the results,
- * goes on to the article's next paragraphs, and on a Practice text or
- * after an article's last, to a Practice text not seen yet. A language
- * switch mid-run starts the run again in the new language; after the
- * finish, the results stay, and Restart or Next gives the new language
- * (owner, 11h: 1b, 2a; `useStableText`). While an article loads, if a text
- * isn't found, or if loading fails, a message takes the text's place
- * (`TextStatus`; owner, 11d: 1a, 2a, 3a), and the page stays: it's the
- * home page, searchable, `PageMeta` unchanged (the query isn't part of its
- * search address).
+ * `useChosenText`; owner, 11g), or a run of articles' paragraphs
+ * (`/?kind=article&id=A,B`, as many as the Paragraphs setting says from
+ * the address's `from` in the first, then on into the next: 11e, 11g-2;
+ * loaded from the backend in the page's language and credited under the
+ * text, "From Çatire Time"). What the listed articles can't give (none
+ * listed, or past the last one's end) comes from random articles this tab
+ * hasn't shown, written into the address (`useArticleFill`, 11g-2). In the
+ * page's language either way (another language, another run). Next, under
+ * the results, goes on from where the run stopped (the articles' next
+ * paragraph, then random ones), or on a Practice text to another not seen
+ * yet. A language switch mid-run starts the run again in the new
+ * language; after the finish, the results stay, and Restart or Next gives
+ * the new language (owner, 11h: 1b, 2a; `useStableText`). While an article
+ * loads, if a text isn't found, or if loading fails, a message takes the
+ * text's place (`TextStatus`; owner, 11d: 1a, 2a, 3a; a failure also
+ * offers a Practice text, which needs no server: owner, 11g-2: 2b), and
+ * the page stays: it's the home page, searchable, `PageMeta` unchanged
+ * (the query isn't part of its search address).
  *
  * The run is typed with the saved typing settings (9.3f; a change, here or
  * in another tab, starts a new run, unless the run is finished: 10c) and
@@ -89,9 +93,10 @@ export default function HomePage() {
 	);
 
 	/**
-	 * What Next does for what comes next: a link to its address (the
-	 * article's next paragraphs, or Practice with no number, where the page
-	 * picks one not seen yet), so Back returns.
+	 * What Next does for what comes next: a link to its address (the run's
+	 * articles from where it stopped, none listed for random ones, or
+	 * Practice with no number, where the page picks one not seen yet), so
+	 * Back returns.
 	 *
 	 * @param next - What comes next.
 	 * @returns Next's action.
@@ -99,7 +104,7 @@ export default function HomePage() {
 	const nextAction = (next: NextText): NextAction => {
 		const search =
 			next.type === 'article'
-				? articleQuery(next.id, next.from)
+				? articleQuery(next.ids, next.from)
 				: practiceQuery();
 		return { to: { pathname: localePath(PAGE_ROUTES.HOME, language), search } };
 	};
@@ -142,7 +147,7 @@ export default function HomePage() {
 							fontSize,
 							font,
 						}}
-						credit={content.text ?? undefined}
+						credits={content.texts}
 						next={nextAction(content.next)}
 						onFinishedChange={setFinished}
 					/>
@@ -164,7 +169,21 @@ export default function HomePage() {
 						)}
 						{content.status === 'failed' && (
 							<SectionErrorMessage
-								message={t('TYPING.ARTICLE_LOAD_ERROR')}
+								message={
+									<>
+										{t('TYPING.ARTICLE_LOAD_ERROR')}{' '}
+										{/* built into the app: no server needed (2b) */}
+										<Link
+											to={{
+												pathname: localePath(PAGE_ROUTES.HOME, language),
+												search: practiceQuery(),
+											}}
+											className={TEXT_LINK}
+										>
+											{t('TYPING.TYPE_PRACTICE')}
+										</Link>
+									</>
+								}
 								onRetry={retry}
 							/>
 						)}

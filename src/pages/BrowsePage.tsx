@@ -181,7 +181,7 @@ export default function BrowsePage() {
 									summary={article.summary}
 									to={{
 										pathname: localePath(PAGE_ROUTES.HOME, language),
-										search: articleQuery(article.id),
+										search: articleQuery([article.id]),
 									}}
 									actionLabel={t('PAGES.BROWSE.TYPE_THIS')}
 									actionName={t('PAGES.BROWSE.TYPE_THIS_NAMED', {

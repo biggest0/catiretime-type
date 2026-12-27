@@ -3,11 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { TYPING_QUERY } from '@/constants/routes';
 import {
 	articleQuery,
+	isArticleId,
 	practiceQuery,
 	readTextRequest,
 } from '@/utils/typing/typingQuery';
 
 const ID = '0ca44d28-1e3a-494d-bfbb-23948b6d4e96';
+const SECOND = '7d1e5f3a-2b4c-4d6e-8f90-a1b2c3d4e5f6';
+const THIRD = 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e';
+const FOURTH = 'c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f';
 
 /**
  * What the typing page's address asks for.
@@ -22,10 +26,33 @@ describe('readTextRequest', () => {
 	it('asks for an article by its id, from its first paragraph', () => {
 		expect(requestFor(`?kind=article&id=${ID}`)).toEqual({
 			type: 'article',
-			id: ID,
+			ids: [ID],
 			from: 1,
 		});
 	});
+
+	it('asks for a run of several articles, in their order (plan 11g-2)', () => {
+		expect(requestFor(`?kind=article&id=${ID},${SECOND}&from=2`)).toEqual({
+			type: 'article',
+			ids: [ID, SECOND],
+			from: 2,
+		});
+		// as URLSearchParams writes the comma, too
+		expect(requestFor(`?kind=article&id=${ID}%2C${SECOND}`)).toMatchObject({
+			ids: [ID, SECOND],
+		});
+	});
+
+	it.each([
+		['no id', '?kind=article'],
+		['an empty id', '?kind=article&id='],
+		['no id and a from, which then means nothing', '?kind=article&from=2'],
+	])(
+		'asks for random articles for an article with %s (plan 11g-2)',
+		(_label, query) => {
+			expect(requestFor(query)).toEqual({ type: 'article', ids: [], from: 1 });
+		}
+	);
 
 	it('starts from the paragraph the address names (owner, 11e: 4a)', () => {
 		expect(requestFor(`?kind=article&id=${ID}&from=2`)).toMatchObject({
@@ -51,7 +78,7 @@ describe('readTextRequest', () => {
 
 		expect(readTextRequest(params)).toEqual({
 			type: 'article',
-			id: ID,
+			ids: [ID],
 			from: 1,
 		});
 	});
@@ -71,8 +98,6 @@ describe('readTextRequest', () => {
 		['a kind not built yet (Phase 12)', `?kind=quote&id=${ID}`],
 		['a kind that is none', `?kind=poem&id=${ID}`],
 		['a kind in capitals', `?kind=Article&id=${ID}`],
-		['an article with no id (a random one comes with 11g-2)', '?kind=article'],
-		['an article with an empty id', '?kind=article&id='],
 	])(
 		'asks for a Practice text to pick for %s (owner, 11d: 4a; 11g)',
 		(_label, query) => {
@@ -99,7 +124,15 @@ describe('readTextRequest', () => {
 		['an id in capitals', ID.toUpperCase()],
 		['an id with a space', ` ${ID}`],
 		['an id one character short', ID.slice(1)],
-		['two ids (comes with 11e)', `${ID},${ID}`],
+		['the same id twice (the page never writes it)', `${ID},${ID}`],
+		['a good id then a bad one', `${ID},cats`],
+		['an empty id after a comma', `${ID},`],
+		[
+			'five ids, one more than a run can take',
+			[ID, SECOND, THIRD, FOURTH, '0ca44d28-1e3a-494d-bfbb-23948b6d4e97'].join(
+				','
+			),
+		],
 	])(
 		'gives "not found", with no request, for %s (owner, 11d: 2a)',
 		(_label, id) => {
@@ -115,20 +148,42 @@ describe('readTextRequest', () => {
 
 describe('articleQuery', () => {
 	it('writes the query for an article from its first paragraph, without a from', () => {
-		expect(articleQuery(ID)).toBe(`?kind=article&id=${ID}`);
-		expect(articleQuery(ID, 1)).toBe(`?kind=article&id=${ID}`);
+		expect(articleQuery([ID])).toBe(`?kind=article&id=${ID}`);
+		expect(articleQuery([ID], 1)).toBe(`?kind=article&id=${ID}`);
 	});
 
 	it('writes the paragraph to start from after the first', () => {
-		expect(articleQuery(ID, 3)).toBe(`?kind=article&id=${ID}&from=3`);
+		expect(articleQuery([ID], 3)).toBe(`?kind=article&id=${ID}&from=3`);
 	});
 
-	it('reads back as what it wrote', () => {
-		expect(readTextRequest(new URLSearchParams(articleQuery(ID, 2)))).toEqual({
-			type: 'article',
-			id: ID,
-			from: 2,
-		});
+	it('lists a run of several articles with a plain comma (plan 11g-2)', () => {
+		expect(articleQuery([ID, SECOND], 2)).toBe(
+			`?kind=article&id=${ID},${SECOND}&from=2`
+		);
+	});
+
+	it('asks for random articles with none, and no from', () => {
+		expect(articleQuery([])).toBe('?kind=article');
+		expect(articleQuery([], 2)).toBe('?kind=article');
+	});
+
+	it.each([
+		[[ID], 2],
+		[[ID, SECOND, THIRD], 1],
+		[[], 1],
+	])('reads back as what it wrote (%j from %i)', (ids, from) => {
+		expect(
+			readTextRequest(new URLSearchParams(articleQuery(ids, from)))
+		).toEqual({ type: 'article', ids, from });
+	});
+});
+
+describe('isArticleId', () => {
+	it('takes a lowercase UUID only', () => {
+		expect(isArticleId(ID)).toBe(true);
+		expect(isArticleId(ID.toUpperCase())).toBe(false);
+		expect(isArticleId('..')).toBe(false);
+		expect(isArticleId('')).toBe(false);
 	});
 });
 

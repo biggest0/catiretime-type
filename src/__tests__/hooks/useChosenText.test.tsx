@@ -96,7 +96,10 @@ describe('useChosenText', () => {
 	});
 
 	it('picks one not seen yet in this tab', () => {
-		writeSeen({ practice: PRACTICE_TEXTS.slice(1).map(({ id }) => id) });
+		writeSeen({
+			practice: PRACTICE_TEXTS.slice(1).map(({ id }) => id),
+			article: [],
+		});
 		vi.spyOn(Math, 'random').mockReturnValue(0.99);
 		renderWithProviders(<Probe />, { route: '/?kind=practice' });
 
@@ -136,7 +139,7 @@ describe('useChosenText', () => {
 		const route = `/?kind=article&id=${ARTICLE_ID}`;
 		renderWithProviders(<Probe />, { route });
 
-		expect(chosen()).toEqual({ type: 'article', id: ARTICLE_ID, from: 1 });
+		expect(chosen()).toEqual({ type: 'article', ids: [ARTICLE_ID], from: 1 });
 		expect(address()).toBe(`?kind=article&id=${ARTICLE_ID}`);
 		expect(readSeen().practice).toEqual([]);
 	});

@@ -8,7 +8,10 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AttributionLine } from '@/components/typing/content/AttributionLine';
+import {
+	AttributionLine,
+	type Credit,
+} from '@/components/typing/content/AttributionLine';
 import LiveStats from '@/components/typing/stats/LiveStats';
 import ProgressBar from '@/components/typing/stats/ProgressBar';
 import TextLength from '@/components/typing/stats/TextLength';
@@ -22,7 +25,7 @@ import { useTypeToFocus } from '@/hooks/useTypeToFocus';
 import { useTypingInput } from '@/hooks/useTypingInput';
 import { useTypingSession } from '@/hooks/useTypingSession';
 import type { TypingDisplay } from '@/types/localStorageTypes';
-import type { RunOptions, TextSegment, TypingText } from '@/types/typingTypes';
+import type { RunOptions, TextSegment } from '@/types/typingTypes';
 import { progressFraction } from '@/utils/typing/liveFigures';
 import { percentText, wholePercent } from '@/utils/typing/resultFigures';
 
@@ -40,8 +43,11 @@ interface TypingPracticeProps {
 	options: RunOptions;
 	/** How the text is drawn (plan 10d); a change never starts a new run. */
 	display: TypingDisplay;
-	/** The text's credit, for an article (plan 11d); none for a Practice text. */
-	credit?: Pick<TypingText, 'title' | 'attribution'>;
+	/**
+	 * The run's articles' credits, in order (plan 11d; several, 11g-2); none
+	 * for a Practice text.
+	 */
+	credits?: readonly Credit[];
 	/** What Next does, offered beside Restart once the run is finished (11e). */
 	next?: NextAction;
 	/**
@@ -57,7 +63,8 @@ interface TypingPracticeProps {
  * `HiddenInput`), the text (`TypingSurface`), a bar that fills as it's
  * typed (`ProgressBar`), its length and the live figures under that
  * (`TextLength`, `LiveStats`: one row, 9.3i), the text's credit when it
- * has one (`AttributionLine`, an article's: "From Çatire Time", 11d) and
+ * has one (`AttributionLine`: "From Çatire Time", 11d; each article of a
+ * run over several, 11g-2) and
  * Restart (`TypingToolbar`, 9.3h), with Next beside it once the run is
  * finished (11e: a link to the next text's address, 11g). The settings'
  * gear above it is the page's (11d). Once the run is finished, its results
@@ -78,14 +85,14 @@ interface TypingPracticeProps {
  * the field (measured in all three browsers).
  *
  * @param props - The text, the run's settings, the display settings, the
- *   text's credit, what Next does, and who to tell when it finishes.
+ *   text's credits, what Next does, and who to tell when it finishes.
  * @returns The run on screen.
  */
 export default function TypingPractice({
 	segments,
 	options,
 	display,
-	credit,
+	credits = [],
 	next,
 	onFinishedChange,
 }: TypingPracticeProps) {
@@ -164,12 +171,7 @@ export default function TypingPractice({
 				</div>
 			)}
 			{/* under the text's length, or the results: the same text */}
-			{credit && (
-				<AttributionLine
-					title={credit.title}
-					attribution={credit.attribution}
-				/>
-			)}
+			{credits.length > 0 && <AttributionLine credits={credits} />}
 			<p role="status" className="sr-only">
 				{summary}
 			</p>
