@@ -321,19 +321,47 @@ for (const viewport of [
 	{ width: 1280, height: 900 },
 	{ width: 375, height: 667 },
 ]) {
-	test(`a run of 3 paragraphs goes on into a random article, both credited on one line, at ${viewport.width} px (owner, 11g: 5a)`, async ({
+	test(`a run of 3 paragraphs goes on into a random article, both credited, nothing moving, at ${viewport.width} px (owner, 11g: 5a; 11g-2: b)`, async ({
 		page,
 	}) => {
 		await page.setViewportSize(viewport);
 		await saveParagraphs(page, 3);
 		await stubArticle(page);
 		await stubRandomArticles(page);
+		// the first random request held, to measure the page before the
+		// text; the route added last runs first (Playwright's order)
+		let held: Route | undefined;
+		let randomCalls = 0;
+		await page.route(
+			(url) => url.pathname === '/api/articles/random',
+			(route) => {
+				randomCalls += 1;
+				if (randomCalls > 1) return route.fallback();
+				held = route;
+			}
+		);
 		await page.goto(ARTICLE_ADDRESS);
+		const gear = page.getByRole('button', { name: en.TYPING.SETTINGS });
+		const loading = statusLine(page, en.TYPING.ARTICLE_LOADING);
+		await expect(loading).toBeVisible();
+		await expect.poll(() => held !== undefined).toBe(true);
+		const gearBefore = await gear.boundingBox();
+		const textBefore = await loading.boundingBox();
+
+		await held!.fallback();
 
 		await expect(page).toHaveURL(runAddress(TEST_ARTICLE.id, SECOND.id));
 		await expect
 			.poll(() => drawnText(page))
 			.toBe([...TEST_ARTICLE.paragraphs.en, SECOND.paragraphs.en[0]].join('↵'));
+
+		// nothing on screen moved as the text arrived, however tall the
+		// credit's line (owner, 11d: 1a)
+		const window = page
+			.locator('main [aria-hidden="true"].overflow-hidden')
+			.filter({ has: page.locator('[data-index]') });
+		expect((await gear.boundingBox())!.y).toBeCloseTo(gearBefore!.y, 0);
+		expect((await window.boundingBox())!.y).toBeCloseTo(textBefore!.y, 0);
 
 		// "From Çatire Time: A · B", each title a link to its article
 		const links = [TEST_ARTICLE, SECOND].map((article) =>
@@ -354,12 +382,24 @@ for (const viewport of [
 		await expect(line).toHaveText(
 			`${en.TYPING.CREDIT_FROM_SEVERAL.replace('{{publisher}}', PARENT_SITE.name)} ${TEST_ARTICLE.title.en} · ${SECOND.title.en}`
 		);
-		// one line, as tall as a single article's
 		const box = await line.boundingBox();
 		const lineHeight = await line.evaluate((p) =>
 			parseFloat(getComputedStyle(p).lineHeight)
 		);
-		expect(box!.height).toBeLessThanOrEqual(lineHeight + 1);
+		const titleCut = (link: (typeof links)[number]) =>
+			link
+				.locator('span')
+				.first()
+				.evaluate((span) => getComputedStyle(span).textOverflow === 'ellipsis');
+		if (viewport.width >= 768) {
+			// where the text is centred: one line, a title cut where it would wrap
+			expect(box!.height).toBeLessThanOrEqual(lineHeight + 1);
+			expect(await titleCut(links[1])).toBe(true);
+		} else {
+			// a phone: the line wraps, every title whole (owner, 11g-2: b)
+			expect(box!.height).toBeGreaterThan(lineHeight + 1);
+			for (const link of links) expect(await titleCut(link)).toBe(false);
+		}
 
 		// Next goes on in the second article, then a random one fills the run
 		await page.keyboard.type(

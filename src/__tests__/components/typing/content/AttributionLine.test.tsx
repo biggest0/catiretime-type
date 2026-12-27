@@ -122,17 +122,31 @@ describe('AttributionLine, a run over several articles (owner, 11g: 5a)', () => 
 		}
 	});
 
-	it('keeps to one line: each title cut short with "…" where it would wrap', () => {
+	it('keeps to one line from tablet width, each title cut short with "…" there', () => {
 		renderWithProviders(<AttributionLine credits={[FIRST, SECOND]} />);
 
-		// one line, so nothing under it moves as the text arrives (11d: 1a)
+		// one line where the text is centred, so nothing moves as it arrives
+		// (11d: 1a); jsdom draws nothing, so e2e/articles.spec.ts measures it
 		const line = screen.getAllByRole('link')[0].closest('p');
-		expect(line).toHaveClass('flex');
+		expect(line).toHaveClass('md:flex', 'md:whitespace-nowrap');
 		for (const link of screen.getAllByRole('link')) {
-			expect(link).toHaveClass('min-w-0');
-			expect(link.querySelector('.truncate')).not.toBeNull();
+			expect(link).toHaveClass('md:min-w-0');
+			expect(link.querySelector('.md\\:truncate')).not.toBeNull();
 			// the whole title, for a pointer resting on a cut one
 			expect(link).toHaveAttribute('title');
+		}
+	});
+
+	it('wraps on a phone, every title whole (owner, 11g-2: b)', () => {
+		renderWithProviders(<AttributionLine credits={[FIRST, SECOND]} />);
+
+		// nothing that keeps it on one line or cuts a title below md
+		const line = screen.getAllByRole('link')[0].closest('p')!;
+		const classes = [line, ...line.querySelectorAll('*')].flatMap((element) =>
+			[...element.classList].filter((name) => !name.includes(':'))
+		);
+		for (const name of ['flex', 'whitespace-nowrap', 'truncate']) {
+			expect(classes).not.toContain(name);
 		}
 	});
 

@@ -325,7 +325,11 @@ export const TEST_ARTICLES = [
 	TEST_ARTICLE,
 	{
 		id: '7d1e5f3a-2b4c-4d6e-8f90-a1b2c3d4e5f6',
-		title: { en: 'Dog Joins Senate', fr: 'Un chien entre au Sénat' },
+		title: {
+			// long enough to wrap on a phone (plan 11g-2: b)
+			en: 'Dog Joins Senate and Promises to Fetch Every Bill Before the Vote',
+			fr: 'Un chien entre au Sénat et promet de rapporter chaque projet de loi',
+		},
 		paragraphs: {
 			en: ['The dog took a seat.', 'It sat well.'],
 			fr: ['Le chien a pris place.', 'Il s’est bien assis.'],
