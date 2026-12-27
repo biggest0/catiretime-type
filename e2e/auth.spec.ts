@@ -15,6 +15,7 @@ import {
 	stubSignedInVisitor,
 	TEST_USER,
 } from './support/stubApi';
+import { homeAddress } from './support/home';
 
 // Signing in, in the built app, against the fake backend.
 
@@ -103,7 +104,7 @@ test('signing in on a login page opened directly leads home', async ({
 	await page.getByLabel('Password').fill('a password');
 	await page.getByRole('button', { name: 'Log In' }).click();
 
-	await expect(page).toHaveURL('/');
+	await expect(page).toHaveURL(homeAddress());
 	// Back doesn't return to the form
 	await page.goBack();
 	await expect(page).not.toHaveURL('/login');
@@ -176,7 +177,7 @@ test.describe('another tab of the app', () => {
 		await other.goto('/account');
 		await other.getByRole('button', { name: en.AUTH.LOGOUT }).click();
 
-		await expect(page).toHaveURL('/');
+		await expect(page).toHaveURL(homeAddress());
 		await expect(
 			page.getByRole('banner').getByRole('link', { name: 'Log In' })
 		).toBeVisible();

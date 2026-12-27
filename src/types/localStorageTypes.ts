@@ -24,6 +24,13 @@ export type CaretStyle = 'line' | 'block' | 'underline';
 export type VisibleLines = 3 | 5;
 
 /**
+ * How many paragraphs of an article a run takes (plan 11e, D13; owner,
+ * 2026-12-25: 2a): every article has two, so 2 is a whole article, and 3
+ * or 4 go on into the next one once the backend can give one (11g).
+ */
+export type ParagraphCount = 1 | 2 | 3 | 4;
+
+/**
  * The typing text's size (plan 10f)
  */
 export type FontSize = 'md' | 'lg' | 'xl';
@@ -37,10 +44,11 @@ export type FontSize = 'md' | 'lg' | 'xl';
 export type TypingFont = 'style' | 'plex-mono';
 
 /**
- * The typing settings (plan §3.5): the three a run reads (9.3f) and the
- * display ones, each joining with the component that reads it (Phase 10:
- * the caret's in 10d, the live figures' in 10e, the lines and size in
- * 10f, the font in 10g); the drill ones in Phase 12 (D22).
+ * The typing settings (plan §3.5): the three a run reads (9.3f), how much
+ * of an article a run takes (11e), and the display ones, each joining with
+ * the component that reads it (Phase 10: the caret's in 10d, the live
+ * figures' in 10e, the lines and size in 10f, the font in 10g); the drill
+ * ones in Phase 12 (D22).
  */
 export interface TypingSetting {
 	/** Whether a wrong key holds the caret (`strict`) or moves on. */
@@ -49,6 +57,11 @@ export interface TypingSetting {
 	typography: Typography;
 	/** Whether a line break is typed with Enter only, or a space too. */
 	lineBreaks: LineBreaks;
+	/**
+	 * How many paragraphs of an article a run takes (plan 11e): it chooses
+	 * the text, so a change starts a new run.
+	 */
+	paragraphsPerRun: ParagraphCount;
 	/** The caret's look (display). */
 	caretStyle: CaretStyle;
 	/**

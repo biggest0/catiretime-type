@@ -4,6 +4,7 @@ import { SITE_NAME } from '../src/constants/site';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
 import fr from '../src/i18n/fr/common.json' with { type: 'json' };
 import { stubAnonymousVisitor, stubSignedInVisitor } from './support/stubApi';
+import { homeAddress } from './support/home';
 
 // Walks the app's pages as a visitor does, in the built app: each page from
 // its own address, then from page to page by links and the Back button.
@@ -121,7 +122,7 @@ for (const { name, viewport, hasMenu } of SIZES) {
 			await expectStatsPage(page);
 
 			await sections.getByRole('link', { name: en.NAVIGATION.TYPE }).click();
-			await expect(page).toHaveURL('/');
+			await expect(page).toHaveURL(homeAddress());
 			await expectHomePage(page);
 
 			await page.goBack();
@@ -137,7 +138,7 @@ for (const { name, viewport, hasMenu } of SIZES) {
 			await expectAccountPage(page);
 
 			await page.goBack();
-			await expect(page).toHaveURL('/');
+			await expect(page).toHaveURL(homeAddress());
 			await expectHomePage(page);
 		});
 
@@ -160,7 +161,7 @@ for (const { name, viewport, hasMenu } of SIZES) {
 
 			await page.getByRole('link', { name: en.PAGES.NOT_FOUND.HOME }).click();
 
-			await expect(page).toHaveURL('/');
+			await expect(page).toHaveURL(homeAddress());
 			await expectHomePage(page);
 		});
 

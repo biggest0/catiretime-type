@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { leafEntries } from '@/__tests__/helpers/translationEntries';
+import { PRACTICE_TEXTS } from '@/constants/practiceTexts';
 import frCommon from '@/i18n/fr/common.json';
 
 // The French is Quebec French (owner, plan 4.4 CB), spaced as the Office
@@ -56,6 +57,16 @@ describe('French punctuation (Quebec, owner CB)', () => {
 	it('spaces every ? ! ; : « » as the OQLF does', () => {
 		const wrong = leafEntries(frCommon).flatMap(([path, value]) =>
 			spacingProblems(String(value)).map((problem) => `${path}: ${problem}`)
+		);
+
+		expect(wrong).toEqual([]);
+	});
+
+	it('spaces the Practice texts the same way (plan 11g)', () => {
+		const wrong = PRACTICE_TEXTS.flatMap(({ id, segments }) =>
+			segments.fr.flatMap(({ text }) =>
+				spacingProblems(text).map((problem) => `text ${id}: ${problem}`)
+			)
 		);
 
 		expect(wrong).toEqual([]);

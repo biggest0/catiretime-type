@@ -18,6 +18,10 @@ import {
 	TYPING_FONT_NAME,
 } from '@/constants/typingFonts';
 import { useAppSettings } from '@/hooks/useAppSettings';
+import type { ParagraphCount } from '@/types/localStorageTypes';
+
+/** The paragraph counts offered (plan 11e), as the setting holds them. */
+const PARAGRAPH_COUNTS: readonly ParagraphCount[] = [1, 2, 3, 4];
 
 interface KeysProps {
 	/** The keys pressed together, by their names on the keyboard. */
@@ -45,15 +49,17 @@ function Keys({ keys }: KeysProps) {
 /**
  * The typing settings (plan 10a): a gear above the text, on the right
  * (owner, 10a: the settings do another job than Restart, which stays alone
- * under the text; the text's filters and search join this row on its left
- * in Phase 11), opening a dialog: the accuracy settings first (10b), each a
+ * under the text; the row holds the kind, the search and New Text on its
+ * left: `TextChoices`, 11g-3), opening a dialog: the accuracy settings first (10b), each a
  * `SegmentedChoice` saved at once (owner, 10b: 2a, no Save button, as the
- * theme; the font a `SelectChoice` dropdown, 10g), the display settings (10d: the caret's look and motion; 10e:
- * the live speed and accuracy, on or off; 10f: the lines and the text's
- * size; 10g: the font; applied at once, never a new run), then the
- * keyboard shortcuts (10a). An accuracy change starts a new run: the home
- * page passes the saved settings to the run, which restarts on new ones
- * (9.3f), mid-run too, without asking (owner, 10c: 1).
+ * theme; the font a `SelectChoice` dropdown, 10g), then the paragraphs an
+ * article's run takes (11e, a new run on a change), the display settings
+ * (10d: the caret's look and motion; 10e: the live speed and accuracy, on
+ * or off; 10f: the lines and the text's size; 10g: the font; applied at
+ * once, never a new run), then the keyboard shortcuts (10a). An accuracy
+ * change starts a new run: the home page passes the saved settings to the
+ * run, which restarts on new ones (9.3f), mid-run too, without asking
+ * (owner, 10c: 1).
  *
  * The gear has no visible word: its name is for screen readers, and the
  * same words are its tooltip, as for the theme button. While the dialog is
@@ -69,6 +75,7 @@ export default function TypingSettingsDialog() {
 	const { appSetting, updateTyping } = useAppSettings();
 	const { typing } = appSetting;
 	const accuracyId = useId();
+	const articlesId = useId();
 	const displayId = useId();
 	// read as the dialog draws: it's drawn afresh each time it opens
 	const reducedMotion = window.matchMedia(
@@ -153,6 +160,53 @@ export default function TypingSettingsDialog() {
 									value: 'space',
 									label: t('TYPING.BREAKS_SPACE'),
 									description: t('TYPING.BREAKS_SPACE_HINT'),
+								},
+							]}
+						/>
+					</div>
+				</section>
+				{/* how much of an article a run takes (11e): it chooses the
+				    text, so a change starts a new run */}
+				<section
+					aria-labelledby={articlesId}
+					className="border-t border-border-subtle p-6"
+				>
+					<h3
+						id={articlesId}
+						className="label-size label-case label-tracking font-semibold text-foreground"
+					>
+						{t('TYPING.SETTING_ARTICLES')}
+					</h3>
+					<div className="mt-4 space-y-5">
+						<SegmentedChoice
+							label={t('TYPING.SETTING_PARAGRAPHS')}
+							value={String(typing.paragraphsPerRun)}
+							onChange={(count) =>
+								updateTyping({
+									paragraphsPerRun:
+										PARAGRAPH_COUNTS.find((n) => String(n) === count) ?? 1,
+								})
+							}
+							options={[
+								{
+									value: '1',
+									label: t('TYPING.PARAGRAPHS_1'),
+									description: t('TYPING.PARAGRAPHS_1_HINT'),
+								},
+								{
+									value: '2',
+									label: t('TYPING.PARAGRAPHS_2'),
+									description: t('TYPING.PARAGRAPHS_2_HINT'),
+								},
+								{
+									value: '3',
+									label: t('TYPING.PARAGRAPHS_3'),
+									description: t('TYPING.PARAGRAPHS_3_HINT'),
+								},
+								{
+									value: '4',
+									label: t('TYPING.PARAGRAPHS_4'),
+									description: t('TYPING.PARAGRAPHS_4_HINT'),
 								},
 							]}
 						/>

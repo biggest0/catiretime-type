@@ -3,6 +3,7 @@ import type {
 	AppSetting,
 	CaretStyle,
 	FontSize,
+	ParagraphCount,
 	ThemeMode,
 	TypingFont,
 	TypingSetting,
@@ -16,6 +17,7 @@ const DEFAULT_TYPING: TypingSetting = {
 	errorMode: 'lenient',
 	typography: 'relaxed',
 	lineBreaks: 'enter',
+	paragraphsPerRun: 1,
 	caretStyle: 'line',
 	smoothCaret: true,
 	showLiveWpm: true,
@@ -117,6 +119,17 @@ function isVisibleLines(value: unknown): value is VisibleLines {
 }
 
 /**
+ * Checks that a stored value is one of the paragraph counts (plan 11e): the
+ * numbers 1 to 4 only.
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `1`, `2`, `3` or `4`.
+ */
+function isParagraphCount(value: unknown): value is ParagraphCount {
+	return value === 1 || value === 2 || value === 3 || value === 4;
+}
+
+/**
  * Checks that a stored value is one of the text sizes (plan 10f).
  *
  * @param value - Whatever was found in storage.
@@ -164,6 +177,7 @@ function readTyping(stored: unknown): TypingSetting {
 		errorMode,
 		typography,
 		lineBreaks,
+		paragraphsPerRun,
 		caretStyle,
 		smoothCaret,
 		showLiveWpm,
@@ -180,6 +194,9 @@ function readTyping(stored: unknown): TypingSetting {
 		lineBreaks: isLineBreaks(lineBreaks)
 			? lineBreaks
 			: DEFAULT_TYPING.lineBreaks,
+		paragraphsPerRun: isParagraphCount(paragraphsPerRun)
+			? paragraphsPerRun
+			: DEFAULT_TYPING.paragraphsPerRun,
 		caretStyle: isCaretStyle(caretStyle)
 			? caretStyle
 			: DEFAULT_TYPING.caretStyle,

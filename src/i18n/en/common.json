@@ -6,7 +6,24 @@
     "CLOSE": "Close",
     "PAGE_ERROR": "This page didn't load.",
     "RELOAD": "Reload",
-    "COMING_SOON": "Coming soon."
+    "COMING_SOON": "Coming soon.",
+    "RETRY": "Try Again",
+    "LOAD_ERROR": "Couldn't load this section.",
+    "PREVIOUS": "Previous",
+    "NEXT": "Next",
+    "PAGES": "Pages",
+    "PAGE_OF": "Page {{page, number}} of {{pages, number}}"
+  },
+  "CATEGORY": {
+    "ALL": "All",
+    "WORLD": "World",
+    "LIFESTYLE": "Lifestyle",
+    "SCIENCE": "Science",
+    "TECHNOLOGY": "Technology",
+    "BUSINESS": "Business",
+    "SPORT": "Sport",
+    "POLITICS": "Politics",
+    "OTHER": "Other"
   },
   "NAVIGATION": {
     "HOME": "Home",
@@ -174,21 +191,17 @@
     },
     "BROWSE": {
       "ARTICLE": {
-        "TITLE": "{{parentSite}} articles",
-        "BODY": "{{parentSite}}'s satirical articles, to type one paragraph at a time."
+        "TITLE": "News",
+        "BODY": "Satirical articles from {{parentSite}}."
       },
-      "PASSAGE": {
-        "TITLE": "Library",
-        "BODY": "Passages from classic novels and poems, in English and French."
-      },
-      "QUOTE": {
-        "TITLE": "Quotes",
-        "BODY": "Short quotes from writers and thinkers, by author and theme."
-      },
-      "DRILL": {
-        "TITLE": "Drills",
-        "BODY": "Common words, punctuation and numbers, to build speed and accuracy."
-      }
+      "SECTIONS": "Sections",
+      "CATEGORIES": "Categories",
+      "LOADING": "Loading the articles...",
+      "EMPTY_CATEGORY": "No articles in this category yet.",
+      "NO_SUCH_PAGE": "There are no articles on this page.",
+      "FIRST_PAGE": "Go to the first page",
+      "TYPE_THIS": "Type This",
+      "TYPE_THIS_NAMED": "Type This: {{title}}"
     },
     "STATS": {
       "BODY": "Your speed and accuracy over time, from the texts you type."
@@ -244,6 +257,20 @@
     "ACCURACY_VALUE": "{{value}} accuracy",
     "WPM": "{{value}} wpm",
     "RESTART": "Restart",
+    "NEXT": "Next",
+    "NEW_TEXT": "New Text",
+    "KIND": "Kind of text",
+    "KIND_PRACTICE": "Practice",
+    "KIND_PRACTICE_HINT": "Default typing practice texts.",
+    "KIND_ARTICLE": "News",
+    "KIND_ARTICLE_HINT": "Satirical articles from {{parentSite}}.",
+    "SEARCH": "Search",
+    "SEARCH_PRACTICE": "Search Practice texts",
+    "SEARCH_ARTICLE": "Search the news",
+    "SEARCH_CLEAR": "Clear the search",
+    "SEARCH_CLOSE": "Close the search",
+    "NO_MATCH_PRACTICE": "No Practice text matches “{{search}}”.",
+    "NO_MATCH_ARTICLE": "No article matches “{{search}}”.",
     "SETTINGS": "Typing settings",
     "SETTING_ACCURACY": "Accuracy",
     "SETTING_ERROR_MODE": "Mistakes",
@@ -261,6 +288,16 @@
     "BREAKS_ENTER_HINT": "Press Enter where a line ends (↵).",
     "BREAKS_SPACE": "Space",
     "BREAKS_SPACE_HINT": "Type a space where a line ends.",
+    "SETTING_ARTICLES": "Articles",
+    "SETTING_PARAGRAPHS": "Paragraphs",
+    "PARAGRAPHS_1": "1",
+    "PARAGRAPHS_1_HINT": "One paragraph at a time, about 65 words.",
+    "PARAGRAPHS_2": "2",
+    "PARAGRAPHS_2_HINT": "Two at a time, a whole article, about 135 words.",
+    "PARAGRAPHS_3": "3",
+    "PARAGRAPHS_3_HINT": "Three at a time, about 200 words.",
+    "PARAGRAPHS_4": "4",
+    "PARAGRAPHS_4_HINT": "Four at a time, about 270 words.",
     "SETTING_DISPLAY": "Display",
     "SETTING_CARET": "Caret",
     "CARET_LINE": "Line",
@@ -332,6 +369,15 @@
     "KEY_ALT": "Alt",
     "KEY_OPTION": "Option",
     "TOO_SHORT": "Too short to measure. A run needs at least a second.",
-    "FINISHED": "Finished: {{wpm}} wpm, {{accuracy}} accuracy."
+    "FINISHED": "Finished: {{wpm}} wpm, {{accuracy}} accuracy.",
+    "ARTICLE_LOADING": "Loading the article...",
+    "ARTICLE_NOT_FOUND": "This article wasn't found.",
+    "TEXT_NOT_FOUND": "This text wasn't found.",
+    "TYPE_SOMETHING_ELSE": "Type something else",
+    "ARTICLE_LOAD_ERROR": "Couldn't load the article.",
+    "TYPE_PRACTICE": "Type a Practice text",
+    "CREDIT_FROM": "From",
+    "CREDIT_LINK": "Read “{{title}}” on {{publisher}} (opens in a new tab)",
+    "CREDIT_FROM_SEVERAL": "From {{publisher}}:"
   }
 }

@@ -6,7 +6,24 @@
     "CLOSE": "Fermer",
     "PAGE_ERROR": "Cette page ne s'est pas chargée.",
     "RELOAD": "Recharger",
-    "COMING_SOON": "Bientôt disponible."
+    "COMING_SOON": "Bientôt disponible.",
+    "RETRY": "Réessayer",
+    "LOAD_ERROR": "Impossible de charger cette section.",
+    "PREVIOUS": "Précédent",
+    "NEXT": "Suivant",
+    "PAGES": "Pages",
+    "PAGE_OF": "Page {{page, number}} sur {{pages, number}}"
+  },
+  "CATEGORY": {
+    "ALL": "Tout",
+    "WORLD": "Monde",
+    "LIFESTYLE": "Style de vie",
+    "SCIENCE": "Science",
+    "TECHNOLOGY": "Technologie",
+    "BUSINESS": "Affaires",
+    "SPORT": "Sport",
+    "POLITICS": "Politique",
+    "OTHER": "Autre"
   },
   "NAVIGATION": {
     "HOME": "Accueil",
@@ -174,21 +191,17 @@
     },
     "BROWSE": {
       "ARTICLE": {
-        "TITLE": "Articles de {{parentSite}}",
-        "BODY": "Les articles satiriques de {{parentSite}}, à taper un paragraphe à la fois."
+        "TITLE": "Nouvelles",
+        "BODY": "Des articles satiriques de {{parentSite}}."
       },
-      "PASSAGE": {
-        "TITLE": "Bibliothèque",
-        "BODY": "Des extraits de romans et de poèmes classiques, en anglais et en français."
-      },
-      "QUOTE": {
-        "TITLE": "Citations",
-        "BODY": "De courtes citations d'écrivains et de penseurs, par auteur et par thème."
-      },
-      "DRILL": {
-        "TITLE": "Exercices",
-        "BODY": "Des mots courants, de la ponctuation et des chiffres, pour gagner en vitesse et en précision."
-      }
+      "SECTIONS": "Sections",
+      "CATEGORIES": "Catégories",
+      "LOADING": "Chargement des articles en cours...",
+      "EMPTY_CATEGORY": "Aucun article dans cette catégorie pour l'instant.",
+      "NO_SUCH_PAGE": "Il n'y a aucun article sur cette page.",
+      "FIRST_PAGE": "Aller à la première page",
+      "TYPE_THIS": "Taper ce texte",
+      "TYPE_THIS_NAMED": "Taper ce texte\u00a0: {{title}}"
     },
     "STATS": {
       "BODY": "Votre vitesse et votre précision au fil du temps, d'après les textes que vous tapez."
@@ -244,6 +257,20 @@
     "ACCURACY_VALUE": "{{value}} de précision",
     "WPM": "{{value}} mots/min",
     "RESTART": "Recommencer",
+    "NEXT": "Suivant",
+    "NEW_TEXT": "Nouveau texte",
+    "KIND": "Type de texte",
+    "KIND_PRACTICE": "Entraînement",
+    "KIND_PRACTICE_HINT": "Textes d'entraînement par défaut.",
+    "KIND_ARTICLE": "Nouvelles",
+    "KIND_ARTICLE_HINT": "Des articles satiriques de {{parentSite}}.",
+    "SEARCH": "Rechercher",
+    "SEARCH_PRACTICE": "Chercher un texte",
+    "SEARCH_ARTICLE": "Chercher une nouvelle",
+    "SEARCH_CLEAR": "Effacer la recherche",
+    "SEARCH_CLOSE": "Fermer la recherche",
+    "NO_MATCH_PRACTICE": "Aucun texte d'entraînement ne correspond à «\u00a0{{search}}\u00a0».",
+    "NO_MATCH_ARTICLE": "Aucun article ne correspond à «\u00a0{{search}}\u00a0».",
     "SETTINGS": "Paramètres de frappe",
     "SETTING_ACCURACY": "Précision",
     "SETTING_ERROR_MODE": "Erreurs",
@@ -261,6 +288,16 @@
     "BREAKS_ENTER_HINT": "Appuyez sur Entrée en fin de ligne (↵).",
     "BREAKS_SPACE": "Espace",
     "BREAKS_SPACE_HINT": "Tapez une espace en fin de ligne.",
+    "SETTING_ARTICLES": "Articles",
+    "SETTING_PARAGRAPHS": "Paragraphes",
+    "PARAGRAPHS_1": "1",
+    "PARAGRAPHS_1_HINT": "Un paragraphe à la fois, environ 65 mots.",
+    "PARAGRAPHS_2": "2",
+    "PARAGRAPHS_2_HINT": "Deux à la fois, un article entier, environ 135 mots.",
+    "PARAGRAPHS_3": "3",
+    "PARAGRAPHS_3_HINT": "Trois à la fois, environ 200 mots.",
+    "PARAGRAPHS_4": "4",
+    "PARAGRAPHS_4_HINT": "Quatre à la fois, environ 270 mots.",
     "SETTING_DISPLAY": "Affichage",
     "SETTING_CARET": "Curseur",
     "CARET_LINE": "Ligne",
@@ -332,6 +369,15 @@
     "KEY_ALT": "Alt",
     "KEY_OPTION": "Option",
     "TOO_SHORT": "Trop court pour être mesuré. Il faut taper au moins une seconde.",
-    "FINISHED": "Terminé. {{wpm}} mots/min, précision de {{accuracy}}."
+    "FINISHED": "Terminé. {{wpm}} mots/min, précision de {{accuracy}}.",
+    "ARTICLE_LOADING": "Chargement de l'article en cours...",
+    "ARTICLE_NOT_FOUND": "Cet article est introuvable.",
+    "TEXT_NOT_FOUND": "Ce texte est introuvable.",
+    "TYPE_SOMETHING_ELSE": "Taper autre chose",
+    "ARTICLE_LOAD_ERROR": "Impossible de charger l'article.",
+    "TYPE_PRACTICE": "Taper un texte d'entraînement",
+    "CREDIT_FROM": "Tiré de",
+    "CREDIT_LINK": "Lire «\u00a0{{title}}\u00a0» sur {{publisher}} (s'ouvre dans un nouvel onglet)",
+    "CREDIT_FROM_SEVERAL": "Tiré de {{publisher}}\u00a0:"
   }
 }

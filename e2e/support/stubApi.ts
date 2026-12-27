@@ -306,3 +306,222 @@ export async function stubGoogleExchange(
 		answerWithUser(page, route, refusal)
 	);
 }
+
+/** The article the fake backend serves (plan 11d), in each language. */
+export const TEST_ARTICLE = {
+	id: '0ca44d28-1e3a-494d-bfbb-23948b6d4e96',
+	title: { en: 'Cat Wins Election', fr: 'Un chat gagne l’élection' },
+	paragraphs: {
+		en: ['The cat won the vote.', 'Nobody else ran.'],
+		fr: ['Le chat a gagné le vote.', 'Personne d’autre ne se présentait.'],
+	},
+} as const;
+
+/**
+ * The fake backend's articles (plan 11g-2), `TEST_ARTICLE` first: the
+ * random route gives them in this order, none of those left out.
+ */
+export const TEST_ARTICLES = [
+	TEST_ARTICLE,
+	{
+		id: '7d1e5f3a-2b4c-4d6e-8f90-a1b2c3d4e5f6',
+		title: {
+			// long enough to wrap on a phone (plan 11g-2: b)
+			en: 'Dog Joins Senate and Promises to Fetch Every Bill Before the Vote',
+			fr: 'Un chien entre au Sénat et promet de rapporter chaque projet de loi',
+		},
+		paragraphs: {
+			en: ['The dog took a seat.', 'It sat well.'],
+			fr: ['Le chien a pris place.', 'Il s’est bien assis.'],
+		},
+	},
+	{
+		id: 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e',
+		title: { en: 'Owl Runs Night Shift', fr: 'Un hibou fait le quart de nuit' },
+		paragraphs: {
+			en: ['The owl stayed up.', 'Nobody minded.'],
+			fr: ['Le hibou a veillé.', 'Personne ne s’en est plaint.'],
+		},
+	},
+] as const;
+
+/** One of the fake backend's articles. */
+type TestArticle = (typeof TEST_ARTICLES)[number];
+
+/** The random route's address (plan 11g-2, handoff §20). */
+const RANDOM_PATH = '/api/articles/random';
+
+/**
+ * An article as the backend sends it, in one language.
+ *
+ * @param article - One of `TEST_ARTICLES`.
+ * @param lang - The language asked for.
+ * @returns The answer's body, the by-id route's shape.
+ */
+function articleBody(article: TestArticle, lang: 'en' | 'fr') {
+	return {
+		_id: article.id,
+		content_type: 'satire',
+		title: article.title[lang],
+		summary: '',
+		date_published: '2026-03-27T10:00:00.000Z',
+		main_category: 'politics',
+		sub_category: [],
+		viewed: 0,
+		like_count: 0,
+		paragraphs: article.paragraphs[lang],
+		url: 'https://example.com/report',
+		source: 'Example News',
+	};
+}
+
+/**
+ * The language a request asks for.
+ *
+ * @param url - The request's address.
+ * @returns `fr` when it asks for French, else `en`.
+ */
+const langOf = (url: URL) =>
+	url.searchParams.get('lang') === 'fr' ? 'fr' : 'en';
+
+/**
+ * Answers the one-article route (`/api/articles/<id>`) as the backend does:
+ * that one of `TEST_ARTICLES` in the language asked for (`lang`), or a
+ * refusal. Any other id gets `TEST_ARTICLE`; a test that wants "not found"
+ * passes a 404. The random route is `stubRandomArticles`'.
+ *
+ * @param page - The test's page.
+ * @param refusal - The error answer to give instead.
+ * @returns The addresses asked for so far, read when called.
+ */
+export async function stubArticle(
+	page: Page,
+	refusal?: Refusal
+): Promise<() => URL[]> {
+	const asked: URL[] = [];
+	await page.route(
+		(url) =>
+			url.pathname.startsWith('/api/articles/') && url.pathname !== RANDOM_PATH,
+		(route) => {
+			const url = new URL(route.request().url());
+			asked.push(url);
+			if (refusal) {
+				const { status, error, code } = refusal;
+				return route.fulfill({ status, json: { error, code } });
+			}
+			const id = url.pathname.split('/').pop();
+			const article =
+				TEST_ARTICLES.find((one) => one.id === id) ?? TEST_ARTICLE;
+			return route.fulfill({
+				status: 200,
+				json: articleBody(article, langOf(url)),
+			});
+		}
+	);
+	return () => asked;
+}
+
+/**
+ * Answers the random route (`/api/articles/random`, plan 11g-2) as the
+ * backend does: the first `count` of `TEST_ARTICLES` not in `exclude`
+ * whose title holds the search `q` if one is sent (11g-3b), in the
+ * language asked for, or 404 `NO_MATCH` when none is left; or a refusal.
+ * In order, not at random, so a test knows which come.
+ *
+ * @param page - The test's page.
+ * @param refusal - The error answer to give instead.
+ * @returns The addresses asked for so far, read when called.
+ */
+export async function stubRandomArticles(
+	page: Page,
+	refusal?: Refusal
+): Promise<() => URL[]> {
+	const asked: URL[] = [];
+	await page.route(
+		(url) => url.pathname === RANDOM_PATH,
+		(route) => {
+			const url = new URL(route.request().url());
+			asked.push(url);
+			if (refusal) {
+				const { status, error, code } = refusal;
+				return route.fulfill({ status, json: { error, code } });
+			}
+			const exclude = (url.searchParams.get('exclude') ?? '').split(',');
+			const count = Number(url.searchParams.get('count') ?? 1);
+			// a search matches the title, letter case ignored (the backend
+			// matches the title and the summary; these have none)
+			const q = url.searchParams.get('q')?.toLowerCase();
+			const lang = langOf(url);
+			const left = TEST_ARTICLES.filter(
+				(article) =>
+					!exclude.includes(article.id) &&
+					(!q || article.title[lang].toLowerCase().includes(q))
+			).slice(0, count);
+			if (left.length === 0) {
+				return route.fulfill({
+					status: 404,
+					json: { error: 'No matching article', code: 'NO_MATCH' },
+				});
+			}
+			return route.fulfill({
+				status: 200,
+				json: {
+					articles: left.map((article) => articleBody(article, lang)),
+				},
+			});
+		}
+	);
+	return () => asked;
+}
+
+/**
+ * The article list the fake backend serves (plan 11f): 23 briefs, 13 in
+ * World and 10 in Business, the newest first. The first is `TEST_ARTICLE`.
+ */
+export const TEST_LIST = Array.from({ length: 23 }, (_, i) => ({
+	_id:
+		i === 0
+			? TEST_ARTICLE.id
+			: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+	content_type: 'satire',
+	title: i === 0 ? TEST_ARTICLE.title.en : `Story ${i + 1}`,
+	summary: `What happened in story ${i + 1}.`,
+	date_published: '2026-03-27T12:00:00.000Z',
+	main_category: i < 13 ? 'world' : 'business',
+	sub_category: [],
+	viewed: 0,
+	like_count: 0,
+}));
+
+/**
+ * Answers the article list (`/api/articles`) as the backend does: briefs
+ * of `TEST_LIST` in the `category` asked for, `limit` of them from
+ * `page`, with the count of all that match.
+ *
+ * @param page - The test's page.
+ * @returns The list's addresses asked for so far, read when called.
+ */
+export async function stubArticleList(page: Page): Promise<() => URL[]> {
+	const asked: URL[] = [];
+	await page.route(
+		(url) => url.pathname === '/api/articles',
+		(route) => {
+			const url = new URL(route.request().url());
+			asked.push(url);
+			const category = url.searchParams.get('category');
+			const number = Number(url.searchParams.get('page') ?? 1);
+			const limit = Number(url.searchParams.get('limit') ?? 10);
+			const matching = TEST_LIST.filter(
+				(brief) => !category || brief.main_category === category
+			);
+			return route.fulfill({
+				status: 200,
+				json: {
+					articles: matching.slice((number - 1) * limit, number * limit),
+					count: matching.length,
+				},
+			});
+		}
+	);
+	return () => asked;
+}

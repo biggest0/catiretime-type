@@ -434,12 +434,19 @@ test('the font from the settings: IBM Plex Mono, downloaded only once chosen, th
 	);
 	expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(0.1);
 
-	// the caret still on the next character, in the new font
-	const [caret, next] = await Promise.all([
-		page.locator('main [data-caret]').boundingBox(),
-		chars.nth(1).boundingBox(),
-	]);
-	expect(Math.abs(caret!.x - next!.x)).toBeLessThanOrEqual(1);
+	// the caret still on the next character, in the new font. It slides
+	// there in 100 ms (the smooth caret, on by default), so wait for it to
+	// arrive: measured at once, it was caught on its way about 1 run in
+	// 100 (2.45 px short, Chromium and WebKit; found in 11g-3a)
+	await expect
+		.poll(async () => {
+			const [caret, next] = await Promise.all([
+				page.locator('main [data-caret]').boundingBox(),
+				chars.nth(1).boundingBox(),
+			]);
+			return Math.abs(caret!.x - next!.x);
+		})
+		.toBeLessThanOrEqual(1);
 });
 
 for (const style of ['classic', 'modern'] as const) {

@@ -1,14 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { APP_SETTING, UI_LANGUAGE } from '../src/constants/keys';
-import { SITE_NAME } from '../src/constants/site';
+import { PARENT_SITE, SITE_NAME } from '../src/constants/site';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
 import fr from '../src/i18n/fr/common.json' with { type: 'json' };
 import {
 	stubAnonymousVisitor,
+	stubArticle,
+	stubArticleList,
 	stubResendVerification,
 	stubSignedInVisitor,
+	TEST_ARTICLE,
 } from './support/stubApi';
+import { homeAddress } from './support/home';
 
 // index.html starts as <html lang="en">. A page with an address per
 // language (the home page: `/` in English, `/fr/` in French) takes its
@@ -90,7 +94,13 @@ test.describe('the line offering the visitor their language', () => {
 		await page.goto('/');
 		const offer = page.getByRole('link', { name: fr.COMMON.ALSO_IN_LANGUAGE });
 		await expect(offer).toBeVisible();
-		await expect(offer).toHaveAttribute('href', '/fr/');
+		// still there once the page has written its Practice text's number
+		// into the address (plan 11g), and the same text in French
+		await expect(page).toHaveURL(/\?kind=practice&id=\d+$/);
+		await expect(offer).toHaveAttribute(
+			'href',
+			/^\/fr\/\?kind=practice&id=\d+$/
+		);
 
 		// they stayed in English: it's theirs now, and the next visit has no line
 		await page.goto('/');
@@ -125,7 +135,7 @@ test('an English browser on the French home page is offered the English one', as
 
 	await expect(
 		page.getByRole('link', { name: en.COMMON.ALSO_IN_LANGUAGE })
-	).toHaveAttribute('href', '/');
+	).toHaveAttribute('href', /^\/\?kind=practice&id=\d+$/);
 });
 
 test.describe('with a browser language the app does not support', () => {
@@ -228,7 +238,7 @@ test("the phone menu's language row translates the page, menu included", async (
 	await menu.getByRole('button', { name: 'Français' }).click();
 
 	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
-	await expect(page).toHaveURL(/\/fr\/$/);
+	await expect(page).toHaveURL(homeAddress('fr'));
 	// the menu stays open, now in French: the same page, at its French address
 	await expect(
 		menu.getByRole('link', { name: fr.NAVIGATION.TYPE })
@@ -260,6 +270,8 @@ for (const [path, signedIn, state] of [
 	['/reset-password/token123', false, 'busy'],
 	// the typing page's Restart (plan 9.3h)
 	['/fr/', false, 'open'],
+	// Browse's Type This links and its pages (plan 11f)
+	['/fr/browse/', false, 'open'],
 ] as const) {
 	const when = {
 		open: ' (BZ)',
@@ -270,6 +282,7 @@ for (const [path, signedIn, state] of [
 		page,
 	}) => {
 		if (signedIn) await stubSignedInVisitor(page, false);
+		if (path === '/fr/browse/') await stubArticleList(page);
 		if (state === 'countingDown') await stubResendVerification(page);
 		// never answered, so the button stays busy
 		if (state === 'busy') {
@@ -288,6 +301,11 @@ for (const [path, signedIn, state] of [
 		await page.setViewportSize({ width: NARROWEST, height: 760 });
 		await page.goto(path);
 		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		if (path === '/fr/browse/') {
+			await expect(
+				page.getByRole('link', { name: fr.COMMON.NEXT })
+			).toBeVisible();
+		}
 		// measured in the page's own fonts: the fallbacks have other widths
 		await page.evaluate(() => document.fonts.ready);
 		if (state === 'countingDown') {
@@ -309,16 +327,29 @@ for (const [path, signedIn, state] of [
 			).toBeVisible();
 		}
 
-		// each button or link whose text runs past its own box
+		// each button or link whose text runs past its own box. Text hidden
+		// from the eye on purpose (`sr-only`: New Text's name on a phone, plan
+		// 11g-3a) is clipped by design, not cut off, so only drawn text counts
 		const cutOff = await page.getByRole('main').evaluate((main) =>
 			[...main.querySelectorAll('button, a')].flatMap((control) => {
-				const text = document.createRange();
-				text.selectNodeContents(control);
-				const drawn = text.getBoundingClientRect();
+				const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+				const drawn: DOMRect[] = [];
+				for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+					if (getComputedStyle(node.parentElement!).clipPath !== 'none') {
+						continue;
+					}
+					const text = document.createRange();
+					text.selectNodeContents(node);
+					const rect = text.getBoundingClientRect();
+					if (rect.width > 0) drawn.push(rect);
+				}
+				if (drawn.length === 0) return [];
+				const left = Math.min(...drawn.map((rect) => rect.left));
+				const right = Math.max(...drawn.map((rect) => rect.right));
 				const box = control.getBoundingClientRect();
-				return drawn.left < box.left - 1 || drawn.right > box.right + 1
+				return left < box.left - 1 || right > box.right + 1
 					? [
-							`"${control.textContent}": ${Math.round(drawn.width)} px in ${Math.round(box.width)}`,
+							`"${control.textContent}": ${Math.round(right - left)} px in ${Math.round(box.width)}`,
 						]
 					: [];
 			})
@@ -371,9 +402,202 @@ test(`the section bar fits at ${NARROWEST} px in French Classic`, async ({
 	).toBeLessThanOrEqual(NARROWEST);
 });
 
+// A finished run's Restart and Next (plan 11e) side by side, or one under
+// the other where they don't fit, never cut off or past the screen.
+test(`the results' Restart and Next fit at ${NARROWEST} px in French Classic`, async ({
+	page,
+}) => {
+	await page.addInitScript(
+		([languageKey, settingKey]) => {
+			localStorage.setItem(languageKey, 'fr');
+			localStorage.setItem(
+				settingKey,
+				JSON.stringify({ themeMode: 'light', visualStyle: 'classic' })
+			);
+		},
+		[UI_LANGUAGE, APP_SETTING]
+	);
+	await page.setViewportSize({ width: NARROWEST, height: 760 });
+	await page.goto('/fr/');
+	await page.evaluate(() => document.fonts.ready);
+	await expect(page.getByRole('textbox')).toBeAttached();
+
+	// lenient (the default): any key moves the caret on, so one key per
+	// character drawn finishes the Practice text
+	const characters = await page.locator('main [data-index]').count();
+	await page.keyboard.type('x'.repeat(characters));
+	const restart = page.getByRole('button', { name: fr.TYPING.RESTART });
+	const next = page.getByRole('link', { name: fr.TYPING.NEXT });
+	await expect(next).toBeVisible();
+
+	for (const control of [restart, next]) {
+		const fit = await control.evaluate((element) => {
+			const text = document.createRange();
+			text.selectNodeContents(element);
+			const drawn = text.getBoundingClientRect();
+			const box = element.getBoundingClientRect();
+			return {
+				label: drawn.left >= box.left - 1 && drawn.right <= box.right + 1,
+				screen: box.left >= 0 && box.right <= window.innerWidth,
+			};
+		});
+		expect(fit).toEqual({ label: true, screen: true });
+	}
+});
+
 // The typing settings' dialog (plan 10a) at its narrowest, in French
 // Classic's spaced capitals: its title clears the close button (it ran
 // under it, measured), and no key's name breaks inside its box.
+test(`the search open on a phone keeps the row to one line at ${NARROWEST} px in French Classic (plan 11g-3b: 2a)`, async ({
+	page,
+}) => {
+	await page.addInitScript(
+		([languageKey, settingKey]) => {
+			localStorage.setItem(languageKey, 'fr');
+			localStorage.setItem(
+				settingKey,
+				JSON.stringify({ themeMode: 'light', visualStyle: 'classic' })
+			);
+		},
+		[UI_LANGUAGE, APP_SETTING]
+	);
+	await page.setViewportSize({ width: NARROWEST, height: 760 });
+	await page.goto('/fr/?kind=practice&q=zzzz');
+	await page.evaluate(() => document.fonts.ready);
+
+	const row = [
+		page.getByRole('searchbox', { name: fr.TYPING.SEARCH_PRACTICE }),
+		page.getByRole('button', { name: fr.TYPING.SEARCH }),
+		page.getByRole('button', { name: fr.TYPING.SEARCH_CLEAR }),
+	];
+	const boxes = await Promise.all(row.map((control) => control.boundingBox()));
+	const middles = boxes.map((box) => box!.y + box!.height / 2);
+	expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(1);
+	expect(boxes[0]!.x).toBeGreaterThanOrEqual(16);
+	expect(boxes[2]!.x + boxes[2]!.width).toBeLessThanOrEqual(
+		NARROWEST - 16 + 0.5
+	);
+	// the field keeps room for what's typed (its hint: the test below)
+	expect(boxes[0]!.width).toBeGreaterThan(150);
+});
+
+for (const visualStyle of ['classic', 'modern'] as const) {
+	test(`each search hint fits its field open on a phone at ${NARROWEST} px in French (${visualStyle}; plan 11g-3b)`, async ({
+		page,
+	}) => {
+		await page.addInitScript(
+			([languageKey, settingKey, style]) => {
+				localStorage.setItem(languageKey, 'fr');
+				localStorage.setItem(
+					settingKey,
+					JSON.stringify({ themeMode: 'light', visualStyle: style })
+				);
+			},
+			[UI_LANGUAGE, APP_SETTING, visualStyle]
+		);
+		await page.setViewportSize({ width: NARROWEST, height: 760 });
+		await stubArticle(page);
+		for (const [kind, hint] of [
+			['practice', fr.TYPING.SEARCH_PRACTICE],
+			['article', fr.TYPING.SEARCH_ARTICLE],
+		] as const) {
+			await page.goto(
+				kind === 'practice'
+					? '/fr/?kind=practice&id=1'
+					: `/fr/?kind=article&id=${TEST_ARTICLE.id}`
+			);
+			await page.evaluate(() => document.fonts.ready);
+			await page
+				.getByRole('button', { name: fr.TYPING.SEARCH, expanded: false })
+				.click();
+			const field = page.getByRole('searchbox', { name: hint });
+			await expect(field).toBeFocused();
+
+			// a browser cuts a focused field's hint at its edge, with no "…":
+			// the hint must fit, measured in the field's own font
+			const { room, width } = await field.evaluate((input) => {
+				const style = getComputedStyle(input);
+				const probe = document.createElement('span');
+				probe.style.font = style.font;
+				probe.style.letterSpacing = style.letterSpacing;
+				probe.style.whiteSpace = 'pre';
+				probe.style.position = 'absolute';
+				probe.textContent = (input as HTMLInputElement).placeholder;
+				document.body.append(probe);
+				const drawn = probe.getBoundingClientRect().width;
+				probe.remove();
+				return {
+					room:
+						input.clientWidth -
+						parseFloat(style.paddingLeft) -
+						parseFloat(style.paddingRight),
+					width: drawn,
+				};
+			});
+			expect(width, hint).toBeLessThanOrEqual(room);
+		}
+	});
+}
+
+for (const kind of ['practice', 'article'] as const) {
+	test(`the row above the text keeps to one line at ${NARROWEST} px in French Classic: ${kind} (plan 11g-3a; owner, 11g-3: 2b)`, async ({
+		page,
+	}) => {
+		await stubArticle(page);
+		await page.addInitScript(
+			([languageKey, settingKey]) => {
+				localStorage.setItem(languageKey, 'fr');
+				localStorage.setItem(
+					settingKey,
+					JSON.stringify({ themeMode: 'light', visualStyle: 'classic' })
+				);
+			},
+			[UI_LANGUAGE, APP_SETTING]
+		);
+		await page.setViewportSize({ width: NARROWEST, height: 760 });
+		await page.goto(
+			kind === 'practice'
+				? '/fr/?kind=practice&id=1'
+				: `/fr/?kind=article&id=${TEST_ARTICLE.id}`
+		);
+		await expect(page.getByRole('textbox')).toBeAttached();
+		await page.evaluate(() => document.fonts.ready);
+
+		const row = [
+			page.getByRole('combobox', { name: fr.TYPING.KIND }),
+			// the search's way in on a phone (11g-3b)
+			page.getByRole('button', { name: fr.TYPING.SEARCH }),
+			page.getByRole('link', { name: fr.TYPING.NEW_TEXT }),
+			page.getByRole('button', { name: fr.TYPING.SETTINGS }),
+		];
+		const boxes = await Promise.all(
+			row.map((control) => control.boundingBox())
+		);
+		// one line: each control's middle at the same height
+		const middles = boxes.map((box) => box!.y + box!.height / 2);
+		expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(1);
+		// inside the page's 16 px gutters, none over another
+		expect(boxes[0]!.x).toBeGreaterThanOrEqual(16);
+		expect(boxes[3]!.x + boxes[3]!.width).toBeLessThanOrEqual(
+			NARROWEST - 16 + 0.5
+		);
+		expect(boxes[0]!.x + boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x);
+
+		// what the kind is, on one line too
+		const description = page.getByText(
+			(kind === 'practice'
+				? fr.TYPING.KIND_PRACTICE_HINT
+				: fr.TYPING.KIND_ARTICLE_HINT
+			).replace('{{parentSite}}', PARENT_SITE.name)
+		);
+		const height = (await description.boundingBox())!.height;
+		const lineHeight = await description.evaluate((p) =>
+			parseFloat(getComputedStyle(p).lineHeight)
+		);
+		expect(height).toBeLessThanOrEqual(lineHeight + 1);
+	});
+}
+
 test(`the typing settings fit at ${NARROWEST} px in French Classic`, async ({
 	page,
 }) => {
@@ -421,4 +645,73 @@ test(`the typing settings fit at ${NARROWEST} px in French Classic`, async ({
 	expect(
 		await page.evaluate(() => document.documentElement.scrollWidth)
 	).toBeLessThanOrEqual(NARROWEST);
+});
+
+// The language switched around a run on the typing page (plan 11h): mid-run
+// the run starts again in the new language (owner, 1b); after the finish
+// the results stay, and Restart gives the new language (owner, 2a).
+test.describe('the language switched around a run', () => {
+	test.use({ viewport: { width: 1280, height: 800 } });
+
+	/**
+	 * The text drawn on the typing page, every character in order.
+	 *
+	 * @param page - The typing page.
+	 * @returns The text.
+	 */
+	const drawnText = (page: Page) =>
+		page
+			.locator('main [data-index]')
+			.evaluateAll((chars) => chars.map((char) => char.textContent).join(''));
+
+	/**
+	 * Picks French in the header's language menu.
+	 *
+	 * @param page - The page.
+	 */
+	async function switchToFrench(page: Page) {
+		await page.getByRole('button', { name: 'Language' }).click();
+		await page.getByRole('menuitemradio', { name: /Français/ }).click();
+		await expect(page).toHaveURL(homeAddress('fr'));
+	}
+
+	test('mid-run, the run starts again in the new language (owner, 11h: 1b)', async ({
+		page,
+	}) => {
+		await page.goto('/');
+		await expect(page.getByRole('textbox')).toBeAttached();
+		const english = await drawnText(page);
+		await page.keyboard.type('xxx');
+
+		await switchToFrench(page);
+
+		await expect.poll(() => drawnText(page)).not.toBe(english);
+		await expect(page.locator('main [data-index="0"]')).toHaveClass(
+			/text-typing-pending/
+		);
+	});
+
+	test('after the finish, the results stay; Restart gives the new language (owner, 11h: 2a)', async ({
+		page,
+	}) => {
+		await page.goto('/');
+		await expect(page.getByRole('textbox')).toBeAttached();
+		const english = await drawnText(page);
+		// lenient (the default): any key moves on, one per character drawn
+		await page.keyboard.type('x'.repeat(english.length));
+		await expect(
+			page.getByRole('region', { name: en.TYPING.RESULTS })
+		).toBeVisible();
+
+		await switchToFrench(page);
+
+		// the same results, their words now French
+		await expect(
+			page.getByRole('region', { name: fr.TYPING.RESULTS })
+		).toBeVisible();
+		await page.getByRole('button', { name: fr.TYPING.RESTART }).click();
+
+		await expect.poll(() => drawnText(page)).not.toBe('');
+		expect(await drawnText(page)).not.toBe(english);
+	});
 });

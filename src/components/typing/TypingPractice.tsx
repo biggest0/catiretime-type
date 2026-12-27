@@ -1,13 +1,25 @@
-import { lazy, Suspense, useCallback, useEffect, type MouseEvent } from 'react';
+import {
+	lazy,
+	Suspense,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	type MouseEvent,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
-import TypingSettingsDialog from '@/components/typing/settings/TypingSettingsDialog';
+import {
+	AttributionLine,
+	type Credit,
+} from '@/components/typing/content/AttributionLine';
 import LiveStats from '@/components/typing/stats/LiveStats';
 import ProgressBar from '@/components/typing/stats/ProgressBar';
 import TextLength from '@/components/typing/stats/TextLength';
 import HiddenInput from '@/components/typing/surface/HiddenInput';
 import TypingSurface from '@/components/typing/surface/TypingSurface';
-import TypingToolbar from '@/components/typing/toolbar/TypingToolbar';
+import TypingToolbar, {
+	type NextAction,
+} from '@/components/typing/toolbar/TypingToolbar';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useTypeToFocus } from '@/hooks/useTypeToFocus';
 import { useTypingInput } from '@/hooks/useTypingInput';
@@ -31,18 +43,39 @@ interface TypingPracticeProps {
 	options: RunOptions;
 	/** How the text is drawn (plan 10d); a change never starts a new run. */
 	display: TypingDisplay;
+	/**
+	 * The run's articles' credits, in order (plan 11d; several, 11g-2); none
+	 * for a Practice text.
+	 */
+	credits?: readonly Credit[];
+	/** What Next does, offered beside Restart once the run is finished (11e). */
+	next?: NextAction;
+	/**
+	 * Told whether the run is finished, each time that changes (11h): the
+	 * home page keeps a finished run's text through a language switch.
+	 */
+	onFinishedChange?: (finished: boolean) => void;
+	/**
+	 * Puts focus in the typing field as it's shown (11g-3b): after a search,
+	 * focus goes to the text once it comes (owner, 11g: 3a).
+	 */
+	focusOnStart?: boolean;
 }
 
 /**
- * One typing run (plan 9.3c, 9.3e, 9.3g–9.3k, 10a): above the text, on
- * the right, the settings' gear (`TypingSettingsDialog`; owner, 10a); the
- * run (`useTypingSession`), the keyboard (`useTypingInput`, through
+ * One typing run (plan 9.3c, 9.3e, 9.3g–9.3k): the run
+ * (`useTypingSession`), the keyboard (`useTypingInput`, through
  * `HiddenInput`), the text (`TypingSurface`), a bar that fills as it's
  * typed (`ProgressBar`), its length and the live figures under that
- * (`TextLength`, `LiveStats`: one row, 9.3i) and Restart (`TypingToolbar`,
- * 9.3h). Once the run is finished, its results take the text's place
- * (`ResultsPanel`; owner, 9.3k: 1a), above the bar, full; the field stays,
- * so focus keeps its place and Esc still restarts. Esc or Restart starts
+ * (`TextLength`, `LiveStats`: one row, 9.3i), the text's credit when it
+ * has one (`AttributionLine`: "From Çatire Time", 11d; each article of a
+ * run over several, 11g-2) and
+ * Restart (`TypingToolbar`, 9.3h), with Next beside it once the run is
+ * finished (11e: a link to the next text's address, 11g). The settings'
+ * gear above it is the page's (11d). Once the run is finished, its results
+ * take the text's
+ * place (`ResultsPanel`; owner, 9.3k: 1a), above the bar, full; the field
+ * stays, so focus keeps its place and Esc still restarts. Esc or Restart starts
  * again; after Restart, focus goes back to the field so the next key
  * types.
  *
@@ -56,13 +89,19 @@ interface TypingPracticeProps {
  * the click puts focus in the field: a press on text takes focus away from
  * the field (measured in all three browsers).
  *
- * @param props - The text, the run's settings and the display settings.
+ * @param props - The text, the run's settings, the display settings, the
+ *   text's credits, what Next does, who to tell when it finishes, and
+ *   whether to take focus as it's shown.
  * @returns The run on screen.
  */
 export default function TypingPractice({
 	segments,
 	options,
 	display,
+	credits = [],
+	next,
+	onFinishedChange,
+	focusOnStart = false,
 }: TypingPracticeProps) {
 	const { t } = useTranslation();
 	const language = useLanguage();
@@ -77,6 +116,18 @@ export default function TypingPractice({
 	const focusField = useCallback(() => fieldRef.current?.focus(), [fieldRef]);
 	useTypeToFocus(focusField);
 
+	// the page hears of the finish and of the next start before the screen
+	// is drawn (a layout effect), so a text it held back takes the run's
+	// place with no frame of the old one between (11h)
+	useLayoutEffect(() => {
+		onFinishedChange?.(finished);
+	}, [finished, onFinishedChange]);
+
+	// focus in the field when asked (after a search), so the next key types
+	useEffect(() => {
+		if (focusOnStart) focusField();
+	}, [focusOnStart, focusField]);
+
 	// the results' file starts loading at the first key
 	useEffect(() => {
 		if (run.status === 'running') void loadResults();
@@ -87,6 +138,10 @@ export default function TypingPractice({
 		restart();
 		focusField();
 	};
+
+	// Next, once finished: a link, which leaves focus to the new page (its
+	// heading); the next key typed goes to the text (useTypeToFocus)
+	const nextAction = finished ? next : undefined;
 
 	// what screen readers hear at the finish, once
 	let summary = '';
@@ -101,11 +156,6 @@ export default function TypingPractice({
 
 	return (
 		<div>
-			{/* the row above the text: the settings on the right (the text's
-			    filters and search join it on the left in Phase 11) */}
-			<div className="mb-2 flex justify-end">
-				<TypingSettingsDialog />
-			</div>
 			<div
 				className="relative"
 				onMouseDown={(event: MouseEvent) => event.preventDefault()}
@@ -132,10 +182,12 @@ export default function TypingPractice({
 					/>
 				</div>
 			)}
+			{/* under the text's length, or the results: the same text */}
+			{credits.length > 0 && <AttributionLine credits={credits} />}
 			<p role="status" className="sr-only">
 				{summary}
 			</p>
-			<TypingToolbar onRestart={restartFromButton} />
+			<TypingToolbar onRestart={restartFromButton} next={nextAction} />
 		</div>
 	);
 }

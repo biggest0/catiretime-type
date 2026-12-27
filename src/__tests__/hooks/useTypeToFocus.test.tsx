@@ -10,8 +10,8 @@ interface TestPageProps {
 
 /**
  * A page with the hook and something of each kind to put focus on: a
- * heading, a link, a button, a text field, a menu, a dialog and an editable
- * area.
+ * heading, a link, a button, a text field, two dropdowns (one that passes
+ * its letters to the text), a menu, a dialog and an editable area.
  *
  * @param props - What the hook calls.
  * @returns The page.
@@ -25,6 +25,13 @@ function TestPage({ focusField }: TestPageProps) {
 			<a href="#somewhere">A link</a>
 			<button type="button">A button</button>
 			<input aria-label="Search" />
+			<select aria-label="Font">
+				<option>Tinos</option>
+			</select>
+			{/* the typing page's kind (plan 11g-3a) */}
+			<select aria-label="Kind" data-letters-to-text="">
+				<option>Practice</option>
+			</select>
 			<div role="menu">
 				<div role="menuitem" tabIndex={-1}>
 					English
@@ -69,6 +76,10 @@ describe('useTypeToFocus', () => {
 		],
 		['a link', () => screen.getByRole('link')],
 		['a button', () => screen.getByRole('button', { name: 'A button' })],
+		[
+			'a dropdown marked to pass them on (the kind, plan 11g-3a)',
+			() => screen.getByRole('combobox', { name: 'Kind' }),
+		],
 	])('does the same when focus is on %s, which uses no letters', (_, get) => {
 		const { focusField } = renderPage();
 		const element = get();
@@ -81,6 +92,10 @@ describe('useTypeToFocus', () => {
 
 	it.each([
 		['a text field', () => screen.getByRole('textbox', { name: 'Search' })],
+		[
+			'a dropdown (it jumps to an option by its letter)',
+			() => screen.getByRole('combobox', { name: 'Font' }),
+		],
 		[
 			'a menu (it jumps to an item by its letter)',
 			() => screen.getByRole('menuitem'),

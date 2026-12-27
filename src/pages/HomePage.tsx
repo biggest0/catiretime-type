@@ -1,34 +1,91 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
+import { SectionErrorMessage } from '@/components/common/feedback/SectionErrorMessage';
 import { PageMeta } from '@/components/common/seo/PageMeta';
+import { TextStatus } from '@/components/typing/content/TextStatus';
 import TypingPractice from '@/components/typing/TypingPractice';
-import { SAMPLE_TEXT } from '@/constants/sampleText';
+import TextChoices, {
+	type ShownKind,
+} from '@/components/typing/toolbar/TextChoices';
+import type { NextAction } from '@/components/typing/toolbar/TypingToolbar';
+import { TEXT_LINK } from '@/components/ui/textLink';
+import { PAGE_ROUTES } from '@/constants/routes';
 import { useAppSettings } from '@/hooks/useAppSettings';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useChosenText } from '@/hooks/useChosenText';
+import { useStableText } from '@/hooks/useStableText';
+import { type NextText, useTypingContent } from '@/hooks/useTypingContent';
+import { localePath } from '@/i18n/languageAddress';
+import { focusPageStart } from '@/utils/a11y/pageFocus';
+import {
+	articleQuery,
+	practiceQuery,
+	readSearch,
+	readTextRequest,
+} from '@/utils/typing/typingQuery';
 
 /**
- * The home page, the typing page (plan D21, 9.3d): a run of the sample text
- * in the page's language (another language, another run), typed with the
- * saved typing settings (9.3f; a change, here or in another tab, starts a
- * new run, unless the run is finished: 10c) and drawn with the display
- * ones (10d: a change never starts a new run). The text is the page
- * (owner, 9.3d): its title is for screen readers only, and the text
- * sits in a 48rem column (about 80 to 90 characters a line at the usual
- * 20 px, 55 to 78 at the bigger sizes: plan 10f; WCAG 1.4.8 suggests 80),
- * centred in the screen from tablet width. On a phone it stays near the
- * top, where the keyboard leaves room.
+ * The home page, the typing page (plan D21, 9.3d). Its address says what
+ * to type (11d, 11g): a Practice text, one of the twenty built into the
+ * app (`/?kind=practice&id=7`; a bare address, or anything the page can't
+ * load yet, picks one this tab hasn't shown and writes its number in:
+ * `useChosenText`; owner, 11g), or a run of articles' paragraphs
+ * (`/?kind=article&id=A,B`, as many as the Paragraphs setting says from
+ * the address's `from` in the first, then on into the next: 11e, 11g-2;
+ * loaded from the backend in the page's language and credited under the
+ * text, "From Çatire Time"). What the listed articles can't give (none
+ * listed, or past the last one's end) comes from random articles this tab
+ * hasn't shown, written into the address (`useArticleFill`, 11g-2). In the
+ * page's language either way (another language, another run). Next, under
+ * the results, goes on from where the run stopped (the articles' next
+ * paragraph, then random ones), or on a Practice text to another not seen
+ * yet. A language switch mid-run starts the run again in the new
+ * language; after the finish, the results stay, and Restart or Next gives
+ * the new language (owner, 11h: 1b, 2a; `useStableText`). While an article
+ * loads, if a text isn't found, or if loading fails, a message takes the
+ * text's place (`TextStatus`; owner, 11d: 1a, 2a, 3a; a failure also
+ * offers a Practice text, which needs no server: owner, 11g-2: 2b), and
+ * the page stays: it's the home page, searchable, `PageMeta` unchanged
+ * (the query isn't part of its search address).
+ *
+ * The run is typed with the saved typing settings (9.3f; a change, here or
+ * in another tab, starts a new run, unless the run is finished: 10c) and
+ * drawn with the display ones (10d: a change never starts a new run). The
+ * text is the page (owner, 9.3d): its title is for screen readers only,
+ * and the text spans the page's width, as the header does (owner, after
+ * 11g-3b: "increase it to the width of the entire body"; it was a 48rem
+ * column, 9.3d), centred in the screen from tablet width. On a phone it
+ * stays near the top, where the keyboard leaves room. Above the text, the
+ * row of choices (`TextChoices`, 11g-3a): the kind of text on the left (a
+ * dropdown: Practice, News), the search, New Text and the settings' gear
+ * on the right (owner, 10a), what the kind is in a line under it. **The
+ * search** (`?q=…`, 11g-3b) searches the kind shown: a Practice text
+ * holding it, picked in the app (`useChosenText`), or a random article
+ * matching it, from the backend (`useArticleFill`); it stays in the
+ * address through Next, New Text and a change of kind, and once its text
+ * comes, focus goes there (owner, 11g: 3a). With none matching, "No
+ * article matches “C++”." and "Clear the search" (4a).
  *
  * @returns The home page.
  */
 export default function HomePage() {
 	const { t } = useTranslation();
 	const language = useLanguage();
+	const [params] = useSearchParams();
+	const location = useLocation();
+	const search = readSearch(params);
+	// whether the run on screen is finished (11h: its text then outlasts a
+	// language switch)
+	const [finished, setFinished] = useState(false);
 	// by name: the display settings must not reach the run, where any
 	// change of its settings starts it again; they go to the drawing
 	const {
 		errorMode,
 		typography,
 		lineBreaks,
+		paragraphsPerRun,
 		caretStyle,
 		smoothCaret,
 		showLiveWpm,
@@ -37,6 +94,78 @@ export default function HomePage() {
 		fontSize,
 		font,
 	} = useAppSettings().appSetting.typing;
+	const request = useChosenText(readTextRequest(params), search);
+	const asked = useTypingContent(request, {
+		paragraphs: paragraphsPerRun,
+		search,
+	});
+	// a finished run keeps its text through a language switch (owner, 11h:
+	// 2a): the same text asked for (the request, the count and the
+	// search), whatever its language
+	const content = useStableText(
+		asked,
+		JSON.stringify([request, paragraphsPerRun, search]),
+		finished
+	);
+
+	// after a search, focus goes to the text once it comes (owner, 11g: 3a):
+	// the entry the search left, then the first text shown on another one
+	const [searchedFrom, setSearchedFrom] = useState<string | null>(null);
+	const leftSearch = searchedFrom !== null && searchedFrom !== location.key;
+	const focusText = leftSearch && content.status === 'ready';
+	// once it's there, or none came (no match, not found, failed), nothing
+	// more waits
+	useEffect(() => {
+		if (leftSearch && content.status !== 'loading') setSearchedFrom(null);
+	}, [leftSearch, content.status]);
+
+	/**
+	 * What Next does for what comes next: a link to its address (the run's
+	 * articles from where it stopped, none listed for random ones, or
+	 * Practice with no number, where the page picks one not seen yet), so
+	 * Back returns.
+	 *
+	 * @param next - What comes next.
+	 * @returns Next's action.
+	 */
+	const nextAction = (next: NextText): NextAction => {
+		// the search kept: another match
+		const query =
+			next.type === 'article'
+				? articleQuery(next.ids, next.from, search)
+				: practiceQuery(undefined, search);
+		return {
+			to: { pathname: localePath(PAGE_ROUTES.HOME, language), search: query },
+		};
+	};
+
+	// the kind asked for: the row shows it, and "not found" uses its words
+	const kind: ShownKind =
+		request.type === 'notFound' || request.type === 'noMatch'
+			? request.kind
+			: request.type;
+
+	/**
+	 * A kind's address: one of its texts, picked (Practice: one not seen
+	 * yet) or random (News), in the page's language, matching a search.
+	 *
+	 * @param shown - The kind.
+	 * @param withSearch - The search to keep, or `null` for none.
+	 * @returns Its address, e.g. `{ pathname: '/', search: '?kind=article&q=cat' }`.
+	 */
+	const kindAddress = (shown: ShownKind, withSearch: string | null) => ({
+		pathname: localePath(PAGE_ROUTES.HOME, language),
+		search:
+			shown === 'practice'
+				? practiceQuery(undefined, withSearch)
+				: articleQuery([], 1, withSearch),
+	});
+
+	/** Try Again's click: ask again, then focus the page's start (the button goes). */
+	const retry = () => {
+		if (content.status === 'failed') content.retry();
+		focusPageStart();
+	};
 
 	return (
 		// the screen less the header (its clearance, 7.25rem: a few px more
@@ -45,20 +174,87 @@ export default function HomePage() {
 			{/* no description: PageMeta uses the home description by default */}
 			<PageMeta title={t('SEO.HOME.TITLE')} />
 			<h1 className="sr-only">{t('SEO.HOME.TITLE')}</h1>
-			<div className="mx-auto w-full max-w-3xl">
-				<TypingPractice
-					segments={SAMPLE_TEXT[language]}
-					options={{ errorMode, typography, lineBreaks }}
-					display={{
-						caretStyle,
-						smoothCaret,
-						showLiveWpm,
-						showLiveAccuracy,
-						visibleLines,
-						fontSize,
-						font,
-					}}
+			{/* the page's width, as the header's (owner, after 11g-3b) */}
+			<div className="w-full">
+				{/* the row above the text: the kind, the search, New Text, the
+				    settings (11g-3a, 11g-3b). The page's, not the
+				    run's, so it stays while an article loads and a dialog open
+				    then stays open (plan 11d) */}
+				<TextChoices
+					kind={kind}
+					search={search}
+					addressOf={kindAddress}
+					onSearch={() => setSearchedFrom(location.key)}
 				/>
+				{content.status === 'ready' ? (
+					<TypingPractice
+						segments={content.segments}
+						options={{ errorMode, typography, lineBreaks }}
+						display={{
+							caretStyle,
+							smoothCaret,
+							showLiveWpm,
+							showLiveAccuracy,
+							visibleLines,
+							fontSize,
+							font,
+						}}
+						credits={content.texts}
+						next={nextAction(content.next)}
+						onFinishedChange={setFinished}
+						focusOnStart={focusText}
+					/>
+				) : (
+					<TextStatus display={{ visibleLines, fontSize }}>
+						{content.status === 'loading' && t('TYPING.ARTICLE_LOADING')}
+						{content.status === 'notFound' && (
+							<p>
+								{kind === 'practice'
+									? t('TYPING.TEXT_NOT_FOUND')
+									: t('TYPING.ARTICLE_NOT_FOUND')}{' '}
+								<Link
+									to={localePath(PAGE_ROUTES.HOME, language)}
+									className={TEXT_LINK}
+								>
+									{t('TYPING.TYPE_SOMETHING_ELSE')}
+								</Link>
+							</p>
+						)}
+						{content.status === 'noMatch' && (
+							<p>
+								{t(
+									kind === 'practice'
+										? 'TYPING.NO_MATCH_PRACTICE'
+										: 'TYPING.NO_MATCH_ARTICLE',
+									{ search: search ?? '' }
+								)}{' '}
+								<Link to={kindAddress(kind, null)} className={TEXT_LINK}>
+									{t('TYPING.SEARCH_CLEAR')}
+								</Link>
+							</p>
+						)}
+						{content.status === 'failed' && (
+							<SectionErrorMessage
+								message={
+									<>
+										{t('TYPING.ARTICLE_LOAD_ERROR')}{' '}
+										{/* built into the app: no server needed (2b) */}
+										<Link
+											to={{
+												pathname: localePath(PAGE_ROUTES.HOME, language),
+												search: practiceQuery(),
+											}}
+											className={TEXT_LINK}
+										>
+											{t('TYPING.TYPE_PRACTICE')}
+										</Link>
+									</>
+								}
+								onRetry={retry}
+							/>
+						)}
+					</TextStatus>
+				)}
 			</div>
 		</section>
 	);

@@ -1,11 +1,16 @@
-import { getDefaultNormalizer, screen, waitFor } from '@testing-library/react';
+import {
+	getDefaultNormalizer,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderApp } from '@/__tests__/helpers/renderApp';
 import { PAGE_ROUTES } from '@/constants/routes';
-import { PARENT_SITE, SITE_NAME } from '@/constants/site';
+import { SITE_NAME } from '@/constants/site';
 import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
 import { languageFromAddress, localePath } from '@/i18n/languageAddress';
@@ -101,11 +106,18 @@ describe('App', () => {
 		}
 	);
 
-	// the catalogue, one section per kind of text: a placeholder until the
-	// sections fill in (plan D21, Phases 11–12)
+	// the catalogue: a section per kind of text with texts, the articles'
+	// (News) so far, and the navigator to them (plan D21, 11f)
 	it.each(LANGUAGES.map(({ code }) => code))(
-		'shows the Browse page in %s at its own address, a section per kind',
+		'shows the Browse page in %s at its own address, with its News section',
 		async (code) => {
+			// the list's request, answered with no articles
+			vi.spyOn(globalThis, 'fetch').mockImplementation(
+				async () =>
+					new Response(JSON.stringify({ articles: [], count: 0 }), {
+						headers: { 'Content-Type': 'application/json' },
+					})
+			);
 			const t = i18n.getFixedT(code);
 			const title = t('SEO.BROWSE.TITLE');
 			renderApp(localePath(PAGE_ROUTES.BROWSE, code));
@@ -120,19 +132,17 @@ describe('App', () => {
 					normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
 				})
 			).toBeInTheDocument();
-			expect(screen.getByText(t('COMMON.COMING_SOON'))).toBeInTheDocument();
-			// one section per kind, in TEXT_KINDS order
+			// the sections with texts (owner, 11f: Aa): News, and its link
 			expect(
 				screen
 					.getAllByRole('heading', { level: 2 })
 					.map((heading) => heading.textContent)
-			).toEqual(
-				(['ARTICLE', 'PASSAGE', 'QUOTE', 'DRILL'] as const).map((kind) =>
-					t(`PAGES.BROWSE.${kind}.TITLE` as const, {
-						parentSite: PARENT_SITE.name,
-					})
-				)
-			);
+			).toEqual([t('PAGES.BROWSE.ARTICLE.TITLE')]);
+			expect(
+				within(
+					screen.getByRole('navigation', { name: t('PAGES.BROWSE.SECTIONS') })
+				).getByRole('link', { name: t('PAGES.BROWSE.ARTICLE.TITLE') })
+			).toBeInTheDocument();
 			await waitFor(() =>
 				expect(document.title).toBe(`${title} | ${SITE_NAME}`)
 			);

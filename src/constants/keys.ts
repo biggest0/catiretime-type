@@ -54,3 +54,10 @@ export const VERIFIED_EMAIL_TOKEN = 'verified_email_token';
  * (`RouteErrorBoundary`), so it never reloads in a loop.
  */
 export const ROUTE_RELOAD_ATTEMPTED = 'routeReloadAttempted';
+
+/**
+ * The texts this tab has shown, by kind (plan 11g), so a text picked at
+ * random is one not seen yet: no repeat until every one has been. Gone
+ * with the tab, as a visit's memory should be.
+ */
+export const SEEN_TEXTS = 'seenTexts';
