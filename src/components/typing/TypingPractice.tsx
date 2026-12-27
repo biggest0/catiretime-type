@@ -40,7 +40,7 @@ interface TypingPracticeProps {
 	options: RunOptions;
 	/** How the text is drawn (plan 10d); a change never starts a new run. */
 	display: TypingDisplay;
-	/** The text's credit, for an article (plan 11d); none for the sample. */
+	/** The text's credit, for an article (plan 11d); none for a Practice text. */
 	credit?: Pick<TypingText, 'title' | 'attribution'>;
 	/** What Next does, offered beside Restart once the run is finished (11e). */
 	next?: NextAction;
@@ -59,9 +59,9 @@ interface TypingPracticeProps {
  * (`TextLength`, `LiveStats`: one row, 9.3i), the text's credit when it
  * has one (`AttributionLine`, an article's: "From Çatire Time", 11d) and
  * Restart (`TypingToolbar`, 9.3h), with Next beside it once the run is
- * finished (11e: after a Next that stays on the page, focus goes back to
- * the field, as after Restart). The settings' gear above it is the page's
- * (11d). Once the run is finished, its results take the text's
+ * finished (11e: a link to the next text's address, 11g). The settings'
+ * gear above it is the page's (11d). Once the run is finished, its results
+ * take the text's
  * place (`ResultsPanel`; owner, 9.3k: 1a), above the bar, full; the field
  * stays, so focus keeps its place and Esc still restarts. Esc or Restart starts
  * again; after Restart, focus goes back to the field so the next key
@@ -120,21 +120,9 @@ export default function TypingPractice({
 		focusField();
 	};
 
-	// Next, once finished; one that stays on the page (a backup text) puts
-	// the keys back in the field, as Restart does; one that goes to an
-	// address leaves focus to the new page (its heading)
-	let nextAction: NextAction | undefined;
-	if (finished && next) {
-		nextAction =
-			'to' in next
-				? next
-				: {
-						onSelect: () => {
-							next.onSelect();
-							focusField();
-						},
-					};
-	}
+	// Next, once finished: a link, which leaves focus to the new page (its
+	// heading); the next key typed goes to the text (useTypeToFocus)
+	const nextAction = finished ? next : undefined;
 
 	// what screen readers hear at the finish, once
 	let summary = '';

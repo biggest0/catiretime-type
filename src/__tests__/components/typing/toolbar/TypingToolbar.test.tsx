@@ -68,17 +68,6 @@ describe('TypingToolbar', () => {
 		expect(next.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
 	});
 
-	it('offers Next as a button when the next text has no address of its own', async () => {
-		const onSelect = vi.fn<() => void>();
-		renderWithProviders(
-			<TypingToolbar onRestart={() => {}} next={{ onSelect }} />
-		);
-
-		await userEvent.click(screen.getByRole('button', { name: en.TYPING.NEXT }));
-
-		expect(onSelect).toHaveBeenCalledOnce();
-	});
-
 	it('offers no Next without a next text', () => {
 		renderWithProviders(<TypingToolbar onRestart={() => {}} />);
 
@@ -88,11 +77,11 @@ describe('TypingToolbar', () => {
 	it('names Next in French, and lets the two wrap on a narrow screen', async () => {
 		await i18n.changeLanguage('fr');
 		const { container } = renderWithProviders(
-			<TypingToolbar onRestart={() => {}} next={{ onSelect: () => {} }} />
+			<TypingToolbar onRestart={() => {}} next={{ to: '/?kind=practice' }} />
 		);
 
 		expect(
-			screen.getByRole('button', { name: fr.TYPING.NEXT })
+			screen.getByRole('link', { name: fr.TYPING.NEXT })
 		).toBeInTheDocument();
 		expect(container.firstElementChild).toHaveClass('flex-wrap');
 	});

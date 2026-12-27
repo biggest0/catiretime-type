@@ -476,7 +476,7 @@ describe('TypingPractice', () => {
 		);
 	});
 
-	it('credits nothing for a text with no credit (the sample)', () => {
+	it('credits nothing for a text with no credit (a Practice text)', () => {
 		renderPractice();
 
 		expect(screen.queryByRole('link')).not.toBeInTheDocument();
@@ -493,18 +493,6 @@ describe('TypingPractice', () => {
 			'href',
 			'/next'
 		);
-	});
-
-	it('puts focus back in the field after a Next that stays on the page', async () => {
-		const onSelect = vi.fn<() => void>();
-		const { field } = renderPractice(undefined, { onSelect });
-		typeAllRight(field);
-		await findResults();
-
-		await userEvent.click(screen.getByRole('button', { name: en.TYPING.NEXT }));
-
-		expect(onSelect).toHaveBeenCalledOnce();
-		expect(field).toHaveFocus();
 	});
 
 	it('says when the run finishes and when it starts again (plan 11h)', async () => {
