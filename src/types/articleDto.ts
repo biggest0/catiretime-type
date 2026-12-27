@@ -35,3 +35,9 @@ export interface ArticleDetailDTO extends ArticleInfoDTO {
 	/** The article's text, one string per paragraph. */
 	paragraphs: string[];
 }
+
+/** Random articles, as the random route sends them (plan 11g-2, B23). */
+export interface RandomArticlesResponseDTO {
+	/** 1 to the count asked, each in the by-id route's shape. */
+	articles: ArticleDetailDTO[];
+}

@@ -230,3 +230,88 @@ describe('articleEndpoints.getArticleDetail', () => {
 		});
 	});
 });
+
+describe('articleEndpoints.getRandomArticles (plan 11g-2, handoff §20)', () => {
+	const ask = {
+		count: 3,
+		exclude: ['a2', 'a3'],
+		lang: 'fr' as const,
+		entry: 'k1',
+	};
+
+	it("asks for random articles in the page's language, leaving some out", async () => {
+		const { store, endpoints } = await setup();
+		const received = fakeServer({ articles: [] });
+
+		await store.dispatch(endpoints.getRandomArticles.initiate(ask));
+
+		const { path, names, params } = addressOf(received[0]);
+		expect(path).toBe(`${LIST}/random`);
+		// the entry is the cache's, never sent
+		expect(names).toEqual(['count', 'exclude', 'lang']);
+		expect(params.get('count')).toBe('3');
+		expect(params.get('exclude')).toBe('a2,a3');
+		expect(params.get('lang')).toBe('fr');
+	});
+
+	it('sends no exclude when none is left out', async () => {
+		const { store, endpoints } = await setup();
+		const received = fakeServer({ articles: [] });
+
+		await store.dispatch(
+			endpoints.getRandomArticles.initiate({ ...ask, exclude: [] })
+		);
+
+		expect(addressOf(received[0]).names).toEqual(['count', 'lang']);
+	});
+
+	it("gives the app's articles, never the backend's shape", async () => {
+		const { store, endpoints } = await setup();
+		fakeServer({ articles: [{ ...detail, ...report }] });
+
+		const result = await store.dispatch(
+			endpoints.getRandomArticles.initiate(ask)
+		);
+
+		expect(result.data).toEqual([
+			{
+				id: 'a1',
+				title: 'Cat Wins Election',
+				summary: 'A landslide.',
+				datePublishedIso: '2026-03-27T10:00:00.000Z',
+				mainCategory: 'politics',
+				subCategory: ['government'],
+				paragraphs: ['First paragraph.', 'Second paragraph.'],
+			},
+		]);
+	});
+
+	it('asks once per entry, and again for a new one asking the same', async () => {
+		// the same address answers differently each time: an entry keeps
+		// its answer, so a render never changes the text it got
+		const { store, endpoints } = await setup();
+		const received = fakeServer({ articles: [] });
+
+		await store.dispatch(endpoints.getRandomArticles.initiate(ask));
+		await store.dispatch(endpoints.getRandomArticles.initiate(ask));
+		await store.dispatch(
+			endpoints.getRandomArticles.initiate({ ...ask, entry: 'k2' })
+		);
+
+		expect(received).toHaveLength(2);
+	});
+
+	it('gives "none left" as a 404 error with its code', async () => {
+		const { store, endpoints } = await setup();
+		fakeServer({ error: 'No matching article', code: 'NO_MATCH' }, 404);
+
+		const result = await store.dispatch(
+			endpoints.getRandomArticles.initiate(ask)
+		);
+
+		expect(result.error).toEqual({
+			status: 404,
+			data: { error: 'No matching article', code: 'NO_MATCH' },
+		});
+	});
+});

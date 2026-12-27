@@ -7,6 +7,7 @@ import { apiSlice } from '@/store/api/apiSlice';
 import type {
 	ArticleDetailDTO,
 	ArticleInfoResponseDTO,
+	RandomArticlesResponseDTO,
 } from '@/types/articleDto';
 import type { ArticleDetail, ArticleResponse } from '@/types/articleTypes';
 
@@ -31,6 +32,26 @@ export interface ArticleDetailArg {
 	id: string;
 	/** The language to send the text in: `useLanguage()`'s. */
 	lang: Language;
+}
+
+/** What a request for random articles asks for (plan 11g-2, handoff §20). */
+export interface RandomArticlesArg {
+	/** How many, 1 to 5 (the backend holds it there). */
+	count: number;
+	/**
+	 * The articles to leave out, the run's and the latest seen first: the
+	 * backend reads the first 100 (`randomExclude`).
+	 */
+	exclude: readonly string[];
+	/** The language to send the text in: `useLanguage()`'s. */
+	lang: Language;
+	/**
+	 * Which history entry asks (`location.key`). Never sent: it keeps one
+	 * answer per entry in the cache, so a render, or Strict Mode, never asks
+	 * again and the text stays the same, while a new entry asking the same
+	 * gets other articles.
+	 */
+	entry: string;
 }
 
 /**
@@ -77,8 +98,33 @@ export const articleEndpoints = apiSlice.injectEndpoints({
 			transformResponse: (response: ArticleDetailDTO): ArticleDetail =>
 				mapDTOtoArticleDetail(response),
 		}),
+
+		/**
+		 * Random articles with their paragraphs (plan 11g-2): up to `count`,
+		 * none of those in `exclude`, maybe fewer while others remain (the
+		 * backend drops one without its text after the pick). None left comes
+		 * back as a 404 error with the code `NO_MATCH`.
+		 */
+		getRandomArticles: build.query<ArticleDetail[], RandomArticlesArg>({
+			query: ({ count, exclude, lang }) => ({
+				url: '/api/articles/random',
+				// the ids as one value, comma-separated, as the backend reads them;
+				// none left out sends none (undefined isn't sent)
+				params: {
+					count,
+					exclude: exclude.length > 0 ? exclude.join(',') : undefined,
+					lang,
+				},
+			}),
+			transformResponse: (
+				response: RandomArticlesResponseDTO
+			): ArticleDetail[] => response.articles.map(mapDTOtoArticleDetail),
+		}),
 	}),
 });
 
-export const { useGetArticlesPageQuery, useGetArticleDetailQuery } =
-	articleEndpoints;
+export const {
+	useGetArticlesPageQuery,
+	useGetArticleDetailQuery,
+	useGetRandomArticlesQuery,
+} = articleEndpoints;
