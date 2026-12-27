@@ -12,7 +12,7 @@ import {
 	TEST_ARTICLE,
 	TEST_ARTICLES,
 } from './support/stubApi';
-import { homeAddress } from './support/home';
+import { clickNext, homeAddress } from './support/home';
 import { spaceBetween } from './support/layout';
 
 // An article on the typing page, from its address (plan 11d): loaded in the
@@ -273,13 +273,13 @@ test('Next goes on through the article, then to a random one, its id written in;
 	expect(await drawnText(page)).toBe(TEST_ARTICLE.paragraphs.en[0]);
 
 	await page.keyboard.type(TEST_ARTICLE.paragraphs.en[0]);
-	await page.getByRole('link', { name: en.TYPING.NEXT }).click();
+	await clickNext(page);
 
 	await expect(page).toHaveURL(/[?&]from=2(&|$)/);
 	await expect.poll(() => drawnText(page)).toBe(TEST_ARTICLE.paragraphs.en[1]);
 
 	await page.keyboard.type(TEST_ARTICLE.paragraphs.en[1]);
-	await page.getByRole('link', { name: en.TYPING.NEXT }).click();
+	await clickNext(page);
 
 	// past the article's last paragraph: a random one, the article typed
 	// left out, its id written into the address. Wait for its text to be
@@ -406,7 +406,7 @@ for (const viewport of [
 		await page.keyboard.type(
 			[...TEST_ARTICLE.paragraphs.en, SECOND.paragraphs.en[0]].join('\n')
 		);
-		await page.getByRole('link', { name: en.TYPING.NEXT }).click();
+		await clickNext(page);
 		await expect(page).toHaveURL(
 			`${runAddress(SECOND.id, THIRD.id)}&${TYPING_QUERY.FROM}=2`
 		);

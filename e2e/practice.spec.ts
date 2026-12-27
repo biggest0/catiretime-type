@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import en from '../src/i18n/en/common.json' with { type: 'json' };
+import { clickNext } from './support/home';
 import { stubAnonymousVisitor } from './support/stubApi';
 
 // The Practice texts (plan 11g; owner: built into the app, "incase server is
@@ -65,7 +66,7 @@ test('Next goes to one not seen yet, with its own address; Back returns', async 
 	// character drawn finishes the text
 	const characters = await page.locator('main [data-index]').count();
 	await page.keyboard.type('x'.repeat(characters));
-	await page.getByRole('link', { name: en.TYPING.NEXT }).click();
+	await clickNext(page);
 
 	// another number, written in, and its text drawn (wait for it: the page
 	// draws a moment after the address changes)
