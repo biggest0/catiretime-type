@@ -425,7 +425,8 @@ export async function stubArticle(
  * Answers the random route (`/api/articles/random`, plan 11g-2) as the
  * backend does: the first `count` of `TEST_ARTICLES` not in `exclude`
  * whose title holds the search `q` if one is sent (11g-3b), in the
- * language asked for, or 404 `NO_MATCH` when none is left; or a refusal. In order, not at random, so a test knows which come.
+ * language asked for, or 404 `NO_MATCH` when none is left; or a refusal.
+ * In order, not at random, so a test knows which come.
  *
  * @param page - The test's page.
  * @param refusal - The error answer to give instead.

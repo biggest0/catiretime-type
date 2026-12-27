@@ -38,8 +38,9 @@ interface TypingSurfaceProps {
  *
  * Three lines show at a time (`3lh`), or five (plan 10f), at the chosen
  * size: the text moves up by whole lines so the caret stays on the second
- * (with five too: owner, 10f: 1a, more of the text ahead), sliding (owner, 9.3b), also when the caret
- * jumps (owner, 10d: 2a): the slide keeps a reader's place.
+ * (with five too: owner, 10f: 1a, more of the text ahead), sliding (owner,
+ * 9.3b), also when the caret jumps (owner, 10d: 2a): the slide keeps a
+ * reader's place.
  * The caret is drawn in the `display` settings' look (10d), the text in
  * their font (10g): the style's own, or a monospace.
  *

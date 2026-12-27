@@ -9,8 +9,8 @@ import { isInPageNavigation } from '@/utils/a11y/inPageNavigation';
  * starts scrolled down. That includes a link to the page you're already on
  * (the wordmark, on the home page). A link to a place inside a page
  * (`#section`) is left alone, and so is a link the page scrolls for itself
- * (a filter or a page of a list: `IN_PAGE_NAVIGATION`, plan 11f). Back and Forward are left to the browser's own
- * scroll restoration. React Router's `<ScrollRestoration>` would do both,
+ * (a filter or a page of a list: `IN_PAGE_NAVIGATION`, plan 11f). Back and
+ * Forward are left to the browser's own scroll restoration. React Router's `<ScrollRestoration>` would do both,
  * but it only works with a data router, and this app uses `<BrowserRouter>`.
  * Render it once, inside the router.
  *

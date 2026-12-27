@@ -162,7 +162,8 @@ describe('HomePage', () => {
 				JSON.stringify({ typing: { typography } })
 			);
 			const { field, container } = renderHome();
-			// the first Practice text's first curly apostrophe ("baker’s"), found in the text
+			// the first Practice text's first curly apostrophe ("baker’s"),
+			// found in the text
 			const curly = () =>
 				[...container.querySelectorAll('[data-index]')].find(
 					(char) => char.textContent === '\u2019'
