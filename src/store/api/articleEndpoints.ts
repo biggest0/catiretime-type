@@ -45,6 +45,8 @@ export interface RandomArticlesArg {
 	exclude: readonly string[];
 	/** The language to send the text in: `useLanguage()`'s. */
 	lang: Language;
+	/** A search the articles must match (plan 11g-3b, handoff §19); none: any. */
+	q?: string;
 	/**
 	 * Which history entry asks (`location.key`). Never sent: it keeps one
 	 * answer per entry in the cache, so a render, or Strict Mode, never asks
@@ -106,14 +108,16 @@ export const articleEndpoints = apiSlice.injectEndpoints({
 		 * back as a 404 error with the code `NO_MATCH`.
 		 */
 		getRandomArticles: build.query<ArticleDetail[], RandomArticlesArg>({
-			query: ({ count, exclude, lang }) => ({
+			query: ({ count, exclude, lang, q }) => ({
 				url: '/api/articles/random',
 				// the ids as one value, comma-separated, as the backend reads them;
-				// none left out sends none (undefined isn't sent)
+				// none left out sends none, and no search none (undefined isn't
+				// sent)
 				params: {
 					count,
 					exclude: exclude.length > 0 ? exclude.join(',') : undefined,
 					lang,
+					q,
 				},
 			}),
 			transformResponse: (

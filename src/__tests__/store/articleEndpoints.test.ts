@@ -265,6 +265,19 @@ describe('articleEndpoints.getRandomArticles (plan 11g-2, handoff §20)', () => 
 		expect(addressOf(received[0]).names).toEqual(['count', 'lang']);
 	});
 
+	it('sends the search, as one value, when there is one (plan 11g-3b)', async () => {
+		const { store, endpoints } = await setup();
+		const received = fakeServer({ articles: [] });
+
+		await store.dispatch(
+			endpoints.getRandomArticles.initiate({ ...ask, q: 'cat & dog' })
+		);
+
+		const { names, params } = addressOf(received[0]);
+		expect(names).toEqual(['count', 'exclude', 'lang', 'q']);
+		expect(params.get('q')).toBe('cat & dog');
+	});
+
 	it("gives the app's articles, never the backend's shape", async () => {
 		const { store, endpoints } = await setup();
 		fakeServer({ articles: [{ ...detail, ...report }] });
