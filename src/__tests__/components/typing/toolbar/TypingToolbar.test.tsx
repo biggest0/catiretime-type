@@ -41,7 +41,11 @@ describe('TypingToolbar', () => {
 		);
 		const button = screen.getByRole('button');
 
-		expect(container.firstElementChild).toHaveClass('mt-10', 'justify-center');
+		expect(container.firstElementChild).toHaveClass(
+			'mt-10',
+			'md:mt-30',
+			'justify-center'
+		);
 		// the outline variant's border
 		expect(button).toHaveClass('border-border');
 		// the icon is drawn, not read: the button's name is its word

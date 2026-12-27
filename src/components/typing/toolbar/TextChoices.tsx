@@ -148,8 +148,10 @@ export default function TextChoices({
 	};
 
 	return (
-		// room under it before the text (owner, after 11g-3b)
-		<div className="mb-6">
+		// room under it before the text (owner, after 11g-3b), three times
+		// as much from tablet width (owner, 2026-12-27); on a phone as before,
+		// so the text stays above the keyboard
+		<div className="mb-6 md:mb-18">
 			<div className="flex items-center gap-2">
 				<div className={cn('relative', searchShown && 'max-md:hidden')}>
 					<label htmlFor={selectId} className="sr-only">

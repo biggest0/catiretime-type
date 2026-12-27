@@ -567,7 +567,7 @@ for (const viewport of [
 	{ width: 1280, height: 900 },
 	{ width: 375, height: 667 },
 ]) {
-	test(`the text spans the page as the header does, with room above it and before the credit, at ${viewport.width} px (owner, after 11g-3b)`, async ({
+	test(`the text spans the page as the header does, with room above it, before the credit and before Restart, at ${viewport.width} px (owner, after 11g-3b)`, async ({
 		page,
 	}) => {
 		await page.setViewportSize(viewport);
@@ -591,7 +591,12 @@ for (const viewport of [
 		const description = page.getByText(
 			en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
 		);
-		expect(await spaceBetween(description, window)).toBeGreaterThanOrEqual(24);
+		// three times the room from tablet width (owner, 2026-12-27: "about
+		// 3x more"); on a phone as before, so the text stays above the keyboard
+		const wide = viewport.width >= 768;
+		expect(await spaceBetween(description, window)).toBeGreaterThanOrEqual(
+			wide ? 72 : 24
+		);
 		const length = page.getByText(/^\d+ words/);
 		const credit = page
 			.getByRole('link', {
@@ -601,6 +606,12 @@ for (const viewport of [
 				).replace('{{publisher}}', PARENT_SITE.name),
 			})
 			.locator('..');
-		expect(await spaceBetween(length, credit)).toBeGreaterThanOrEqual(24);
+		expect(await spaceBetween(length, credit)).toBeGreaterThanOrEqual(
+			wide ? 72 : 24
+		);
+		const restart = page.getByRole('button', { name: en.TYPING.RESTART });
+		expect(await spaceBetween(credit, restart)).toBeGreaterThanOrEqual(
+			wide ? 120 : 40
+		);
 	});
 }
