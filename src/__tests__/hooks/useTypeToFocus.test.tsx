@@ -28,10 +28,20 @@ function TestPage({ focusField }: TestPageProps) {
 			<select aria-label="Font">
 				<option>Tinos</option>
 			</select>
-			{/* the typing page's kind (plan 11g-3a) */}
-			<select aria-label="Kind" data-letters-to-text="">
-				<option>Practice</option>
-			</select>
+			{/* the typing page's kind: base-ui's Select trigger, a button
+			    (plan 11g-3a, 0.7.1) */}
+			<button
+				type="button"
+				role="combobox"
+				aria-label="Kind"
+				data-letters-to-text=""
+			>
+				Practice
+			</button>
+			{/* a select-only combobox of any other kind */}
+			<button type="button" role="combobox" aria-label="Sort">
+				Newest
+			</button>
 			<div role="menu">
 				<div role="menuitem" tabIndex={-1}>
 					English
@@ -95,6 +105,10 @@ describe('useTypeToFocus', () => {
 		[
 			'a dropdown (it jumps to an option by its letter)',
 			() => screen.getByRole('combobox', { name: 'Font' }),
+		],
+		[
+			"a combobox that isn't marked (it picks an option by its letter)",
+			() => screen.getByRole('combobox', { name: 'Sort' }),
 		],
 		[
 			'a menu (it jumps to an item by its letter)',

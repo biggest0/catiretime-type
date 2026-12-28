@@ -436,14 +436,15 @@ test('News chosen from the row gives a random article, focus kept there; a lette
 	await stubRandomArticles(page);
 	await page.goto(`/?${TYPING_QUERY.KIND}=practice&${TYPING_QUERY.ID}=1`);
 	const kind = page.getByRole('combobox', { name: en.TYPING.KIND });
-	await expect(kind).toHaveValue('practice');
+	await expect(kind).toHaveText(en.TYPING.KIND_PRACTICE);
 
-	await kind.selectOption('article');
-	await kind.focus();
+	// the app's own list (owner, 0.7.1): open it, then pick News
+	await kind.click();
+	await page.getByRole('option', { name: en.TYPING.KIND_ARTICLE }).click();
 
 	await expect(page).toHaveURL(runAddress(TEST_ARTICLE.id));
 	await expect.poll(() => drawnText(page)).toBe(TEST_ARTICLE.paragraphs.en[0]);
-	await expect(kind).toHaveValue('article');
+	await expect(kind).toHaveText(en.TYPING.KIND_ARTICLE);
 	await expect(kind).toBeFocused();
 	await expect(page.locator('main')).toContainText(
 		en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
@@ -456,9 +457,45 @@ test('News chosen from the row gives a random article, focus kept there; a lette
 	await expect(page.locator('main [data-index="0"]')).toHaveClass(
 		/text-typing-incorrect/
 	);
-	await expect(kind).toHaveValue('article');
+	await expect(kind).toHaveText(en.TYPING.KIND_ARTICLE);
 	await expect(page).toHaveURL(runAddress(TEST_ARTICLE.id));
 	await expect(page.getByRole('textbox')).toBeFocused();
+});
+
+test('the kind chosen with the keyboard: the down arrow opens the list on the kind shown, a letter moves in it, Enter chooses, focus back on the dropdown (0.7.1)', async ({
+	page,
+}) => {
+	await stubArticle(page);
+	await stubRandomArticles(page);
+	await page.goto(`/?${TYPING_QUERY.KIND}=practice&${TYPING_QUERY.ID}=1`);
+	const kind = page.getByRole('combobox', { name: en.TYPING.KIND });
+	const practice = page.getByRole('option', { name: en.TYPING.KIND_PRACTICE });
+	const news = page.getByRole('option', { name: en.TYPING.KIND_ARTICLE });
+	await kind.focus();
+
+	// the W3C's select-only combobox: the down arrow opens it, on the kind
+	// shown, each with what it is
+	await page.keyboard.press('ArrowDown');
+	await expect(page.getByRole('listbox')).toBeVisible();
+	await expect(practice).toBeFocused();
+	await expect(news).toHaveAccessibleDescription(
+		en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
+	);
+
+	// in the open list a letter moves to the kind it starts, and isn't typed
+	// into the text
+	await page.keyboard.press('n');
+	await expect(news).toBeFocused();
+	await expect(page.locator('main [data-index="0"]')).toHaveClass(
+		/text-typing-pending/
+	);
+
+	await page.keyboard.press('Enter');
+
+	await expect(page).toHaveURL(runAddress(TEST_ARTICLE.id));
+	await expect(page.getByRole('listbox')).toBeHidden();
+	await expect(kind).toHaveText(en.TYPING.KIND_ARTICLE);
+	await expect(kind).toBeFocused();
 });
 
 test('New Text gives another article, focus kept on it; Back returns (plan 11g-3a)', async ({

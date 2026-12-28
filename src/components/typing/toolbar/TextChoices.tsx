@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuChevronDown, LuSearch } from 'react-icons/lu';
+import { LuSearch } from 'react-icons/lu';
 import { type To, useNavigate } from 'react-router-dom';
 
 import {
@@ -10,7 +10,15 @@ import {
 import TypingSettingsDialog from '@/components/typing/settings/TypingSettingsDialog';
 import TextSearch from '@/components/typing/toolbar/TextSearch';
 import { Button } from '@/components/ui/Button';
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from '@/components/ui/Select';
 import { PARENT_SITE } from '@/constants/site';
+import { typesCharacter } from '@/hooks/useTypeToFocus';
 import { cn } from '@/lib/utils';
 import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
 
@@ -102,7 +110,6 @@ export default function TextChoices({
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const id = useId();
-	const selectId = `${id}-kind`;
 	const descriptionId = `${id}-description`;
 	const searchId = `${id}-search`;
 	const shown = KINDS.find((option) => option.value === kind) ?? KINDS[0];
@@ -166,35 +173,46 @@ export default function TextChoices({
 		// so the text stays above the keyboard
 		<div className="mb-6 md:mb-18">
 			<div className="flex items-center gap-2">
-				<div className={cn('relative', searchShown && 'max-md:hidden')}>
-					<label htmlFor={selectId} className="sr-only">
-						{t('TYPING.KIND')}
-					</label>
-					<select
-						id={selectId}
-						aria-describedby={descriptionId}
-						data-letters-to-text=""
+				<div className={cn(searchShown && 'max-md:hidden')}>
+					<Select
+						items={KINDS.map((option) => ({
+							value: option.value,
+							label: t(option.label),
+						}))}
 						value={shown.value}
 						// the kind picked, found in the list: its value has the kinds'
 						// own type, with no cast; the search kept (3a)
-						onChange={(event) => {
-							const picked = KINDS.find(
-								(option) => option.value === event.target.value
-							);
+						onValueChange={(value) => {
+							const picked = KINDS.find((option) => option.value === value);
 							if (picked) go(addressOf(picked.value, search));
 						}}
-						className="h-9 cursor-pointer appearance-none rounded-lg bg-muted pr-9 pl-3 text-sm font-medium text-foreground forced-colors:border"
 					>
-						{KINDS.map((option) => (
-							<option key={option.value} value={option.value}>
-								{t(option.label)}
-							</option>
-						))}
-					</select>
-					<LuChevronDown
-						aria-hidden="true"
-						className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
-					/>
+						<SelectTrigger
+							aria-label={t('TYPING.KIND')}
+							aria-describedby={descriptionId}
+							data-letters-to-text=""
+							// a letter goes to the text, not to choosing a kind by it
+							// (base-ui's closed-trigger typeahead commits one)
+							onKeyDown={(event) => {
+								if (typesCharacter(event)) event.preventBaseUIHandler();
+							}}
+						>
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							{KINDS.map((option) => (
+								<SelectItem
+									key={option.value}
+									value={option.value}
+									description={t(option.description, {
+										parentSite: PARENT_SITE.name,
+									})}
+								>
+									{t(option.label)}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
 				</div>
 				<TextSearch
 					id={searchId}

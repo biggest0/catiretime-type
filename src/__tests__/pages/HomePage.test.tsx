@@ -826,29 +826,48 @@ describe('HomePage, the language switched around a run (plan 11h)', () => {
 	});
 });
 
-describe('HomePage, the row above the text (plan 11g-3a)', () => {
-	/** The kind's dropdown. */
-	const kindDropdown = () =>
-		screen.getByRole('combobox', { name: en.TYPING.KIND });
+/**
+ * The kind's dropdown (base-ui's Select trigger, plan 0.7.1).
+ *
+ * @returns The trigger.
+ */
+function kindDropdown() {
+	return screen.getByRole('combobox', { name: en.TYPING.KIND });
+}
 
+/**
+ * Chooses a kind from the dropdown's list, as a pointer does.
+ *
+ * @param user - The test's user.
+ * @param name - The kind's name.
+ */
+async function chooseKind(
+	user: ReturnType<typeof userEvent.setup>,
+	name: string
+) {
+	await user.click(kindDropdown());
+	await user.click(await screen.findByRole('option', { name }));
+}
+
+describe('HomePage, the row above the text (plan 11g-3a)', () => {
 	it("shows the text's kind: Practice for a Practice text, News for an article", async () => {
 		serve({ status: 200 });
 		renderAt('/?kind=practice&id=3');
-		expect(kindDropdown()).toHaveValue('practice');
+		expect(kindDropdown()).toHaveTextContent(en.TYPING.KIND_PRACTICE);
 		expect(kindDropdown()).toHaveAccessibleDescription(
 			en.TYPING.KIND_PRACTICE_HINT
 		);
 		cleanup();
 
 		renderAt(ARTICLE_ADDRESS);
-		expect(kindDropdown()).toHaveValue('article');
+		expect(kindDropdown()).toHaveTextContent(en.TYPING.KIND_ARTICLE);
 	});
 
 	it('shows the kind asked for while it loads, and when it is not found', () => {
 		serve('hold');
 		renderAt('/?kind=article&id=..');
 
-		expect(kindDropdown()).toHaveValue('article');
+		expect(kindDropdown()).toHaveTextContent(en.TYPING.KIND_ARTICLE);
 	});
 
 	it('types a random article once News is chosen, its id written in', async () => {
@@ -856,15 +875,15 @@ describe('HomePage, the row above the text (plan 11g-3a)', () => {
 		const received = serve({ status: 200 });
 		const { address, drawnText } = renderAt('/?kind=practice&id=3');
 
-		await user.selectOptions(kindDropdown(), en.TYPING.KIND_ARTICLE);
+		await chooseKind(user, en.TYPING.KIND_ARTICLE);
 
 		await waitFor(() =>
 			expect(address()).toBe(`?kind=article&id=${RANDOM._id}`)
 		);
 		await waitFor(() => expect(drawnText()).toContain(RANDOM.paragraphs[0]));
 		expect(new URL(received[0].url).pathname).toBe('/api/articles/random');
-		expect(kindDropdown()).toHaveValue('article');
-		expect(kindDropdown()).toHaveFocus();
+		expect(kindDropdown()).toHaveTextContent(en.TYPING.KIND_ARTICLE);
+		await waitFor(() => expect(kindDropdown()).toHaveFocus());
 	});
 
 	it('types a Practice text not seen yet once Practice is chosen', async () => {
@@ -873,7 +892,7 @@ describe('HomePage, the row above the text (plan 11g-3a)', () => {
 		const { address, drawnText } = renderAt(ARTICLE_ADDRESS);
 		await screen.findByRole('textbox');
 
-		await user.selectOptions(kindDropdown(), en.TYPING.KIND_PRACTICE);
+		await chooseKind(user, en.TYPING.KIND_PRACTICE);
 
 		await waitFor(() => expect(address()).toBe('?kind=practice&id=1'));
 		expect(drawnText()).toContain(FIRST.en[0].text);
@@ -1086,10 +1105,7 @@ describe('HomePage, the search (plan 11g-3b)', () => {
 			en.TYPING.NO_MATCH_PRACTICE.replace('{{search}}', 'dog')
 		);
 
-		await user.selectOptions(
-			screen.getByRole('combobox', { name: en.TYPING.KIND }),
-			en.TYPING.KIND_ARTICLE
-		);
+		await chooseKind(user, en.TYPING.KIND_ARTICLE);
 
 		await waitFor(() =>
 			expect(received.some((r) => r.url.includes('/random'))).toBe(true)

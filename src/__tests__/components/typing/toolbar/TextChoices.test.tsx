@@ -1,5 +1,5 @@
 import { screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -77,8 +77,20 @@ const renderRow = (
 	);
 };
 
-/** The kind's dropdown. */
+/** The kind's dropdown: base-ui's Select trigger, a button (owner, 0.7.1). */
 const dropdown = () => screen.getByRole('combobox', { name: en.TYPING.KIND });
+
+/**
+ * Chooses a kind as a pointer does: opens the dropdown's list, then clicks
+ * the kind.
+ *
+ * @param user - The test's user.
+ * @param name - The kind's name.
+ */
+async function chooseKind(user: UserEvent, name: string) {
+	await user.click(dropdown());
+	await user.click(await screen.findByRole('option', { name }));
+}
 
 afterEach(async () => {
 	await i18n.changeLanguage('en');
@@ -89,16 +101,29 @@ describe('TextChoices (plan 11g-3a)', () => {
 	it('shows the kind of the text, in a dropdown named for screen readers', () => {
 		renderRow('article');
 
-		expect(dropdown()).toHaveValue('article');
-		expect(dropdown()).toHaveDisplayValue(en.TYPING.KIND_ARTICLE);
+		expect(dropdown()).toHaveTextContent(en.TYPING.KIND_ARTICLE);
+		// the app's own list (owner, 0.7.1): a button opening it
+		expect(dropdown().tagName).toBe('BUTTON');
 	});
 
-	it('lists Practice then News (owner, 11g: 1b; a dropdown, 11g-3: 1a)', () => {
+	it('lists Practice then News in its own list, each with what it is (owner, 11g: 1b; 0.7.1)', async () => {
+		const user = userEvent.setup();
 		renderRow();
 
-		expect(
-			screen.getAllByRole('option').map((option) => option.textContent)
-		).toEqual([en.TYPING.KIND_PRACTICE, en.TYPING.KIND_ARTICLE]);
+		await user.click(dropdown());
+
+		const options = await screen.findAllByRole('option');
+		expect(options).toHaveLength(2);
+		expect(options[0]).toHaveAccessibleName(en.TYPING.KIND_PRACTICE);
+		expect(options[0]).toHaveAccessibleDescription(
+			en.TYPING.KIND_PRACTICE_HINT
+		);
+		expect(options[1]).toHaveAccessibleName(en.TYPING.KIND_ARTICLE);
+		expect(options[1]).toHaveAccessibleDescription(
+			en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
+		);
+		// the kind shown is the one chosen
+		expect(options[0]).toHaveAttribute('aria-selected', 'true');
 	});
 
 	it("says what the kind is, under the row, as the dropdown's description", () => {
@@ -119,22 +144,31 @@ describe('TextChoices (plan 11g-3a)', () => {
 		const user = userEvent.setup();
 		renderRow('practice');
 
-		await user.selectOptions(dropdown(), en.TYPING.KIND_ARTICLE);
+		await chooseKind(user, en.TYPING.KIND_ARTICLE);
 
 		await waitFor(() =>
 			expect(screen.getByTestId('address')).toHaveTextContent('?kind=article')
 		);
 		// a new entry, so Back returns; the page's own: focus and scroll stay
 		expect(screen.getByTestId('how')).toHaveTextContent('PUSH, in the page');
-		expect(dropdown()).toHaveFocus();
+		await waitFor(() => expect(dropdown()).toHaveFocus());
 	});
 
-	it('lets the letters typed on the dropdown go to the text (useTypeToFocus)', () => {
+	it('lets the letters typed on the dropdown go to the text, choosing nothing (useTypeToFocus)', async () => {
+		const user = userEvent.setup();
 		renderRow();
 
-		// a letter would otherwise pick a kind by its first letter, and a
-		// visitor starting to type would switch kinds without meaning to
+		// a letter would otherwise pick a kind by its first letter (base-ui's
+		// closed-trigger typeahead commits it, as a native dropdown does), and
+		// a visitor starting to type would switch kinds without meaning to
 		expect(dropdown()).toHaveAttribute('data-letters-to-text');
+		dropdown().focus();
+		await user.keyboard('n');
+
+		expect(screen.getByTestId('address')).toHaveTextContent(
+			'?kind=practice&id=1'
+		);
+		expect(dropdown()).toHaveTextContent(en.TYPING.KIND_PRACTICE);
 	});
 
 	it('holds no New Text: it is under the text, beside Restart (owner, 0.7.1)', () => {
@@ -159,7 +193,7 @@ describe('TextChoices (plan 11g-3a)', () => {
 		renderRow('article');
 
 		const french = screen.getByRole('combobox', { name: fr.TYPING.KIND });
-		expect(french).toHaveDisplayValue(fr.TYPING.KIND_ARTICLE);
+		expect(french).toHaveTextContent(fr.TYPING.KIND_ARTICLE);
 		expect(french).toHaveAccessibleDescription(
 			fr.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
 		);
@@ -172,7 +206,7 @@ describe('TextChoices (plan 11g-3a)', () => {
 		const user = userEvent.setup();
 		renderRow('article', 'cat');
 
-		await user.selectOptions(dropdown(), en.TYPING.KIND_PRACTICE);
+		await chooseKind(user, en.TYPING.KIND_PRACTICE);
 
 		await waitFor(() =>
 			expect(screen.getByTestId('address')).toHaveTextContent(
