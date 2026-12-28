@@ -464,11 +464,11 @@ function renderAt(route: string) {
 }
 
 describe('HomePage, with an article in its address (plan 11d)', () => {
-	it('types the article the address names, credited to Çatire Time under it', async () => {
+	it('types the article the address names, credited to Çatire Time above it, under the row (owner, 0.7.1)', async () => {
 		serve({ status: 200 });
 		const { drawnText } = renderAt(ARTICLE_ADDRESS);
 
-		await screen.findByRole('textbox');
+		const field = await screen.findByRole('textbox');
 
 		// its first paragraph: one a run by default (plan 11e)
 		expect(drawnText()).toContain('The cat won.');
@@ -482,6 +482,47 @@ describe('HomePage, with an article in its address (plan 11d)', () => {
 			'href',
 			`${PARENT_SITE.url}/article/${ARTICLE_ID}`
 		);
+		// the text's line, in the kind's description's place: before the text
+		expect(
+			credit.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(
+			screen.getByText(
+				en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
+			)
+		).not.toBeVisible();
+	});
+
+	it("says what the kind is in the text's line while the article loads, then its credit (owner, 0.7.1)", async () => {
+		serve({ status: 200 });
+		renderAt(ARTICLE_ADDRESS);
+		const hint = en.TYPING.KIND_ARTICLE_HINT.replace(
+			'{{parentSite}}',
+			PARENT_SITE.name
+		);
+
+		expect(screen.getByText(hint)).toBeVisible();
+
+		await screen.findByRole('textbox');
+		expect(screen.getByText(hint)).not.toBeVisible();
+	});
+
+	it('keeps the credit with the results once the run is finished (owner, 0.7.1)', async () => {
+		serve({ status: 200 });
+		renderAt(ARTICLE_ADDRESS);
+		const field = await screen.findByRole('textbox');
+
+		insert(field, 'The cat won.');
+		await screen.findByRole('region', { name: en.TYPING.RESULTS });
+
+		expect(
+			screen.getByRole('link', {
+				name: en.TYPING.CREDIT_LINK.replace('{{title}}', ARTICLE.title).replace(
+					'{{publisher}}',
+					PARENT_SITE.name
+				),
+			})
+		).toBeInTheDocument();
 	});
 
 	it("says it is loading, in the text's place, the gear usable (owner, 11d: 1a)", async () => {

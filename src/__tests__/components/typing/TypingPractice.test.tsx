@@ -16,7 +16,6 @@ import {
 } from '@/__tests__/helpers/layoutStubs';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import TypingPractice from '@/components/typing/TypingPractice';
-import { PARENT_SITE } from '@/constants/site';
 import en from '@/i18n/en/common.json';
 import type { TypingDisplay } from '@/types/localStorageTypes';
 import type { RunOptions, TextSegment } from '@/types/typingTypes';
@@ -41,26 +40,15 @@ const DISPLAY: TypingDisplay = {
 	font: 'style',
 };
 
-/** An article's credit, as the home page passes it (plan 11d). */
-const CREDIT = {
-	title: 'Cat Wins Election',
-	attribution: {
-		publisher: PARENT_SITE.name,
-		sourceUrl: `${PARENT_SITE.url}/article/0ca44d28-1e3a-494d-bfbb-23948b6d4e96`,
-	},
-};
-
 /**
  * Renders a run of `TEXT` and gives its parts.
  *
- * @param credit - The text's credit, if it has one (an article's).
  * @param next - What Next goes to (plan 11e), if anything.
  * @param newText - Where New Text goes (0.7.1), if anywhere.
  * @returns The typing field, a character by index, and Testing Library's
  *   result.
  */
 function renderPractice(
-	credit?: typeof CREDIT,
 	next?: ComponentProps<typeof TypingPractice>['next'],
 	newText?: ComponentProps<typeof TypingPractice>['newText']
 ) {
@@ -69,7 +57,6 @@ function renderPractice(
 			segments={TEXT}
 			options={OPTIONS}
 			display={DISPLAY}
-			credits={credit && [credit]}
 			next={next}
 			newText={newText}
 		/>
@@ -448,43 +435,6 @@ describe('TypingPractice', () => {
 		expect(field).toHaveFocus();
 	});
 
-	it('credits the text under its length, before Restart, when it has a credit (plan 11d)', () => {
-		renderPractice(CREDIT);
-
-		const link = screen.getByRole('link');
-		expect(link).toHaveAttribute('href', CREDIT.attribution.sourceUrl);
-		const restart = screen.getByRole('button', { name: en.TYPING.RESTART });
-		expect(
-			link.compareDocumentPosition(restart) & Node.DOCUMENT_POSITION_FOLLOWING
-		).toBeTruthy();
-		// the length's line: "2 words · 5 characters" for "éa bc"
-		const length = screen.getByText(
-			en.TYPING.WORDS_other.replace('{{count, number}}', '2'),
-			{ exact: false }
-		);
-		expect(
-			length.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING
-		).toBeTruthy();
-	});
-
-	it('keeps the credit under the results', async () => {
-		const { field } = renderPractice(CREDIT);
-		typeAllRight(field);
-
-		await findResults();
-
-		expect(screen.getByRole('link')).toHaveAttribute(
-			'href',
-			CREDIT.attribution.sourceUrl
-		);
-	});
-
-	it('credits nothing for a text with no credit (a Practice text)', () => {
-		renderPractice();
-
-		expect(screen.queryByRole('link')).not.toBeInTheDocument();
-	});
-
 	it('puts focus in the field as it is shown when asked: after a search (plan 11g-3b: 3a)', () => {
 		renderWithProviders(
 			<TypingPractice
@@ -508,30 +458,8 @@ describe('TypingPractice', () => {
 		).not.toHaveFocus();
 	});
 
-	it('credits each article of a run over several, in order (plan 11g-2)', () => {
-		const second = {
-			title: 'Dog Joins Senate',
-			attribution: {
-				...CREDIT.attribution,
-				sourceUrl: `${PARENT_SITE.url}/article/7d1e5f3a-2b4c-4d6e-8f90-a1b2c3d4e5f6`,
-			},
-		};
-		renderWithProviders(
-			<TypingPractice
-				segments={TEXT}
-				options={OPTIONS}
-				display={DISPLAY}
-				credits={[CREDIT, second]}
-			/>
-		);
-
-		expect(
-			screen.getAllByRole('link').map((link) => link.getAttribute('href'))
-		).toEqual([CREDIT.attribution.sourceUrl, second.attribution.sourceUrl]);
-	});
-
 	it('offers Next only once the run is finished (owner, 11e: 2a)', async () => {
-		const { field } = renderPractice(undefined, { to: '/next' });
+		const { field } = renderPractice({ to: '/next' });
 		expect(screen.queryByText(en.TYPING.NEXT)).not.toBeInTheDocument();
 
 		typeAllRight(field);
@@ -544,7 +472,7 @@ describe('TypingPractice', () => {
 	});
 
 	it('offers New Text before and during the run, then Next in its place once finished (owner, 0.7.1)', async () => {
-		const { field } = renderPractice(undefined, { to: '/next' }, '/another');
+		const { field } = renderPractice({ to: '/next' }, '/another');
 		const newText = () =>
 			screen.queryByRole('link', { name: en.TYPING.NEW_TEXT });
 		expect(newText()).toHaveAttribute('href', '/another');

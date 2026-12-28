@@ -122,31 +122,19 @@ describe('AttributionLine, a run over several articles (owner, 11g: 5a)', () => 
 		}
 	});
 
-	it('keeps to one line from tablet width, each title cut short with "…" there', () => {
+	it('keeps to one line on every screen, each title cut short with "…" (owner, 0.7.1)', () => {
 		renderWithProviders(<AttributionLine credits={[FIRST, SECOND]} />);
 
-		// one line where the text is centred, so nothing moves as it arrives
-		// (11d: 1a); jsdom draws nothing, so e2e/articles.spec.ts measures it
+		// above the text: a second line would move the text as it arrives,
+		// and again on each Next; jsdom draws nothing, so
+		// e2e/articles.spec.ts measures it
 		const line = screen.getAllByRole('link')[0].closest('p');
-		expect(line).toHaveClass('md:flex', 'md:whitespace-nowrap');
+		expect(line).toHaveClass('flex', 'whitespace-nowrap');
 		for (const link of screen.getAllByRole('link')) {
-			expect(link).toHaveClass('md:min-w-0');
-			expect(link.querySelector('.md\\:truncate')).not.toBeNull();
+			expect(link).toHaveClass('min-w-0');
+			expect(link.querySelector('.truncate')).not.toBeNull();
 			// the whole title, for a pointer resting on a cut one
 			expect(link).toHaveAttribute('title');
-		}
-	});
-
-	it('wraps on a phone, every title whole (owner, 11g-2: b)', () => {
-		renderWithProviders(<AttributionLine credits={[FIRST, SECOND]} />);
-
-		// nothing that keeps it on one line or cuts a title below md
-		const line = screen.getAllByRole('link')[0].closest('p')!;
-		const classes = [line, ...line.querySelectorAll('*')].flatMap((element) =>
-			[...element.classList].filter((name) => !name.includes(':'))
-		);
-		for (const name of ['flex', 'whitespace-nowrap', 'truncate']) {
-			expect(classes).not.toContain(name);
 		}
 	});
 
@@ -173,5 +161,45 @@ describe('AttributionLine, a run over several articles (owner, 11g: 5a)', () => 
 		expect(screen.getAllByRole('link')[1]).toHaveAccessibleName(
 			linkName(fr.TYPING.CREDIT_LINK, SECOND.title)
 		);
+	});
+});
+
+describe('AttributionLine, its links (owner, 0.7.1)', () => {
+	it('draws them without an underline, one on hover, the new-tab icon after each as their cue besides colour', () => {
+		for (const credits of [[FIRST], [FIRST, SECOND]]) {
+			const { unmount } = renderWithProviders(
+				<AttributionLine credits={credits} />
+			);
+
+			// owner, 0.7.1: the underline drew the eye from the text being
+			// typed. A link still needs a cue besides its colour (WCAG 1.4.1;
+			// the amber is about 1.5:1 against the grey around it): the icon
+			for (const link of screen.getAllByRole('link')) {
+				const classes = [...link.classList];
+				expect(classes).toContain('no-underline');
+				expect(classes).toContain('hover:underline');
+				expect(classes).not.toContain('underline');
+				expect(link.querySelector('svg')).toHaveAttribute(
+					'aria-hidden',
+					'true'
+				);
+			}
+			unmount();
+		}
+	});
+});
+
+describe('AttributionLine, its place (owner, 0.7.1)', () => {
+	it('takes the classes of its place, with no margin of its own', () => {
+		for (const credits of [[FIRST], [FIRST, SECOND]]) {
+			const { unmount } = renderWithProviders(
+				<AttributionLine credits={credits} className="mt-1" />
+			);
+
+			const line = screen.getAllByRole('link')[0].closest('p');
+			expect(line).toHaveClass('mt-1');
+			expect(line).not.toHaveClass('mt-6');
+			unmount();
+		}
 	});
 });

@@ -9,10 +9,6 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { To } from 'react-router-dom';
 
-import {
-	AttributionLine,
-	type Credit,
-} from '@/components/typing/content/AttributionLine';
 import LiveStats from '@/components/typing/stats/LiveStats';
 import ProgressBar from '@/components/typing/stats/ProgressBar';
 import TextLength from '@/components/typing/stats/TextLength';
@@ -44,11 +40,6 @@ interface TypingPracticeProps {
 	options: RunOptions;
 	/** How the text is drawn (plan 10d); a change never starts a new run. */
 	display: TypingDisplay;
-	/**
-	 * The run's articles' credits, in order (plan 11d; several, 11g-2); none
-	 * for a Practice text.
-	 */
-	credits?: readonly Credit[];
 	/** What Next does, offered beside Restart once the run is finished (11e). */
 	next?: NextAction;
 	/** Where New Text goes: another text of the kind shown. */
@@ -74,13 +65,12 @@ interface TypingPracticeProps {
  * (`useTypingSession`), the keyboard (`useTypingInput`, through
  * `HiddenInput`), the text (`TypingSurface`), a bar that fills as it's
  * typed (`ProgressBar`), its length and the live figures under that
- * (`TextLength`, `LiveStats`: one row, 9.3i), the text's credit when it
- * has one (`AttributionLine`: "From Çatire Time", 11d; each article of a
- * run over several, 11g-2) and
+ * (`TextLength`, `LiveStats`: one row, 9.3i), and
  * Restart (`TypingToolbar`, 9.3h), with New Text beside it until the
  * finish and Next in its place after (owner, 0.7.1; Next: a link to the
  * next text's address, 11e, 11g). The row above the text is the page's
- * (11d). Once the run is finished, its results
+ * (11d), and so is the text's credit, in its line (0.7.1). Once the run is
+ * finished, its results
  * take the text's
  * place (`ResultsPanel`; owner, 9.3k: 1a), above the bar, full; the field
  * stays, so focus keeps its place and Esc still restarts. Esc or Restart starts
@@ -97,8 +87,8 @@ interface TypingPracticeProps {
  * the click puts focus in the field: a press on text takes focus away from
  * the field (measured in all three browsers).
  *
- * @param props - The text, the run's settings, the display settings, the
- *   text's credits, what Next does, where New Text goes, who to tell when
+ * @param props - The text, the run's settings, the display settings, what
+ *   Next does, where New Text goes, who to tell when
  *   New Text is pressed and when the run finishes, and where focus goes as
  *   it's shown (the field, or New Text).
  * @returns The run on screen.
@@ -107,7 +97,6 @@ export default function TypingPractice({
 	segments,
 	options,
 	display,
-	credits = [],
 	next,
 	newText,
 	onNewText,
@@ -196,8 +185,6 @@ export default function TypingPractice({
 					/>
 				</div>
 			)}
-			{/* under the text's length, or the results: the same text */}
-			{credits.length > 0 && <AttributionLine credits={credits} />}
 			<p role="status" className="sr-only">
 				{summary}
 			</p>

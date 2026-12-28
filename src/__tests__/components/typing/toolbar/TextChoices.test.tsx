@@ -4,6 +4,7 @@ import { useLocation, useNavigationType } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
+import type { Credit } from '@/components/typing/content/AttributionLine';
 import TextChoices, {
 	type ShownKind,
 } from '@/components/typing/toolbar/TextChoices';
@@ -52,11 +53,13 @@ function Address() {
  *
  * @param kind - The kind of the text shown.
  * @param search - The search on, if any.
+ * @param credits - The text's credits, if it has any (an article's).
  * @returns Testing Library's result.
  */
 const renderRow = (
 	kind: ShownKind = 'practice',
-	search: string | null = null
+	search: string | null = null,
+	credits?: readonly Credit[]
 ) => {
 	searched = 0;
 	return renderWithProviders(
@@ -66,6 +69,7 @@ const renderRow = (
 				search={search}
 				addressOf={addressOf}
 				onSearch={() => (searched += 1)}
+				credits={credits}
 			/>
 			<Address />
 		</>,
@@ -314,5 +318,82 @@ describe('TextChoices, the search (plan 11g-3b)', () => {
 		expect(
 			screen.getByRole('button', { name: fr.TYPING.SEARCH_CLEAR })
 		).toBeInTheDocument();
+	});
+});
+
+/**
+ * An article's credit, as the home page gives it.
+ *
+ * @param title - Its title.
+ * @param id - Its id.
+ * @returns The credit.
+ */
+const creditFor = (title: string, id: string): Credit => ({
+	title,
+	attribution: {
+		publisher: PARENT_SITE.name,
+		sourceUrl: `${PARENT_SITE.url}/article/${id}`,
+	},
+});
+
+const CAT = creditFor(
+	'Cat Wins Election',
+	'0ca44d28-1e3a-494d-bfbb-23948b6d4e96'
+);
+const DOG = creditFor(
+	'Dog Joins Senate',
+	'7d1e5f3a-2b4c-4d6e-8f90-a1b2c3d4e5f6'
+);
+
+/** The News kind's description, as drawn. */
+const NEWS_HINT = en.TYPING.KIND_ARTICLE_HINT.replace(
+	'{{parentSite}}',
+	PARENT_SITE.name
+);
+
+describe("TextChoices, the text's line (owner, 0.7.1)", () => {
+	it("shows the text's credit under the row, in place of the kind's description", () => {
+		renderRow('article', null, [CAT]);
+
+		const credit = screen.getByRole('link', {
+			name: en.TYPING.CREDIT_LINK.replace('{{title}}', CAT.title).replace(
+				'{{publisher}}',
+				PARENT_SITE.name
+			),
+		});
+		expect(credit).toHaveAttribute('href', CAT.attribution.sourceUrl);
+		// under the row: after its last control, the gear
+		const gear = screen.getByRole('button', { name: en.TYPING.SETTINGS });
+		expect(
+			gear.compareDocumentPosition(credit) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(screen.getByText(NEWS_HINT)).not.toBeVisible();
+	});
+
+	it("keeps the kind's description for screen readers while the credit shows", () => {
+		renderRow('article', null, [CAT]);
+
+		expect(dropdown()).toHaveAccessibleDescription(NEWS_HINT);
+	});
+
+	it("shows the kind's description with no credit: a Practice text, or an article on its way", () => {
+		for (const kind of ['practice', 'article'] as const) {
+			const { unmount } = renderRow(kind, null, []);
+			const hint =
+				kind === 'practice' ? en.TYPING.KIND_PRACTICE_HINT : NEWS_HINT;
+
+			expect(screen.getByText(hint)).toBeVisible();
+			expect(dropdown()).toHaveAccessibleDescription(hint);
+			expect(screen.queryByRole('link')).not.toBeInTheDocument();
+			unmount();
+		}
+	});
+
+	it('names each article of a run over several, in order (plan 11g-2)', () => {
+		renderRow('article', null, [CAT, DOG]);
+
+		expect(
+			screen.getAllByRole('link').map((link) => link.getAttribute('href'))
+		).toEqual([CAT.attribution.sourceUrl, DOG.attribution.sourceUrl]);
 	});
 });

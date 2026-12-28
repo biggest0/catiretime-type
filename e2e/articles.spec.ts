@@ -81,7 +81,7 @@ function statusLine(page: Page, message: string) {
 	return page.getByRole('status').filter({ hasText: message });
 }
 
-test('an article from the address is typed, credited to Çatire Time under it', async ({
+test('an article from the address is typed, credited to Çatire Time above it, in the line under the row (owner, 0.7.1)', async ({
 	page,
 }) => {
 	const asked = await stubArticle(page);
@@ -114,6 +114,22 @@ test('an article from the address is typed, credited to Çatire Time under it', 
 	await expect(credit.locator('..')).toHaveText(
 		`${en.TYPING.CREDIT_FROM} ${PARENT_SITE.name}`
 	);
+	// no underline at rest, one on hover (owner, 0.7.1: "remove the
+	// underline of Catire Time"); the new-tab icon after it stays
+	await expect(credit).toHaveCSS('text-decoration-line', 'none');
+	await credit.hover();
+	await expect(credit).toHaveCSS('text-decoration-line', 'underline');
+	await expect(credit.locator('svg')).toBeVisible();
+	// above the text, in the kind's description's place (owner, 0.7.1)
+	const window = page
+		.locator('main [aria-hidden="true"].overflow-hidden')
+		.filter({ has: page.locator('[data-index]') });
+	expect(await spaceBetween(credit.locator('..'), window)).toBeGreaterThan(0);
+	await expect(
+		page.getByText(
+			en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
+		)
+	).toBeHidden();
 });
 
 test('the French page asks for the article in French', async ({ page }) => {
@@ -322,7 +338,7 @@ for (const viewport of [
 	{ width: 1280, height: 900 },
 	{ width: 375, height: 667 },
 ]) {
-	test(`a run of 3 paragraphs goes on into a random article, both credited, nothing moving, at ${viewport.width} px (owner, 11g: 5a; 11g-2: b)`, async ({
+	test(`a run of 3 paragraphs goes on into a random article, both credited on one line, nothing moving, at ${viewport.width} px (owner, 11g: 5a; 0.7.1)`, async ({
 		page,
 	}) => {
 		await page.setViewportSize(viewport);
@@ -356,8 +372,8 @@ for (const viewport of [
 			.poll(() => drawnText(page))
 			.toBe([...TEST_ARTICLE.paragraphs.en, SECOND.paragraphs.en[0]].join('↵'));
 
-		// nothing on screen moved as the text arrived, however tall the
-		// credit's line (owner, 11d: 1a)
+		// nothing on screen moved as the text arrived: the credit took the
+		// kind's description's place, one line for one (owner, 11d: 1a)
 		const window = page
 			.locator('main [aria-hidden="true"].overflow-hidden')
 			.filter({ has: page.locator('[data-index]') });
@@ -392,15 +408,12 @@ for (const viewport of [
 				.locator('span')
 				.first()
 				.evaluate((span) => getComputedStyle(span).textOverflow === 'ellipsis');
-		if (viewport.width >= 768) {
-			// where the text is centred: one line, a title cut where it would wrap
-			expect(box!.height).toBeLessThanOrEqual(lineHeight + 1);
-			expect(await titleCut(links[1])).toBe(true);
-		} else {
-			// a phone: the line wraps, every title whole (owner, 11g-2: b)
-			expect(box!.height).toBeGreaterThan(lineHeight + 1);
-			for (const link of links) expect(await titleCut(link)).toBe(false);
-		}
+		// one line on every screen, a title cut where it would wrap (owner,
+		// 0.7.1: above the text, a second line would move it)
+		expect(box!.height).toBeLessThanOrEqual(lineHeight + 1);
+		for (const link of links) expect(await titleCut(link)).toBe(true);
+		// on a phone the long second title is cut: the line keeps to the screen
+		expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width - 16 + 0.5);
 
 		// Next goes on in the second article, then a random one fills the run
 		await page.keyboard.type(
@@ -567,7 +580,7 @@ for (const viewport of [
 	{ width: 1280, height: 900 },
 	{ width: 375, height: 667 },
 ]) {
-	test(`the text spans the page as the header does, with room above it, before the credit and before Restart, at ${viewport.width} px (owner, after 11g-3b)`, async ({
+	test(`the text spans the page as the header does, with room above it and before Restart, at ${viewport.width} px (owner, after 11g-3b; 0.7.1)`, async ({
 		page,
 	}) => {
 		await page.setViewportSize(viewport);
@@ -586,18 +599,9 @@ for (const viewport of [
 		expect(text!.x).toBeCloseTo(bar!.x, 0);
 		expect(text!.width).toBeCloseTo(bar!.width, 0);
 
-		// room between the row above and the text, and between the text's
-		// rows (the bar, the length) and the credit
-		const description = page.getByText(
-			en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
-		);
-		// three times the room from tablet width (owner, 2026-12-27: "about
-		// 3x more"); on a phone as before, so the text stays above the keyboard
-		const wide = viewport.width >= 768;
-		expect(await spaceBetween(description, window)).toBeGreaterThanOrEqual(
-			wide ? 72 : 24
-		);
-		const length = page.getByText(/^\d+ words/);
+		// room between the row above (its last line, the credit since
+		// 0.7.1) and the text, and between the text's rows (the bar, the
+		// length) and Restart
 		const credit = page
 			.getByRole('link', {
 				name: en.TYPING.CREDIT_LINK.replace(
@@ -606,11 +610,15 @@ for (const viewport of [
 				).replace('{{publisher}}', PARENT_SITE.name),
 			})
 			.locator('..');
-		expect(await spaceBetween(length, credit)).toBeGreaterThanOrEqual(
+		// three times the room from tablet width (owner, 2026-12-27: "about
+		// 3x more"); on a phone as before, so the text stays above the keyboard
+		const wide = viewport.width >= 768;
+		expect(await spaceBetween(credit, window)).toBeGreaterThanOrEqual(
 			wide ? 72 : 24
 		);
+		const length = page.getByText(/^\d+ words/);
 		const restart = page.getByRole('button', { name: en.TYPING.RESTART });
-		expect(await spaceBetween(credit, restart)).toBeGreaterThanOrEqual(
+		expect(await spaceBetween(length, restart)).toBeGreaterThanOrEqual(
 			wide ? 120 : 40
 		);
 	});

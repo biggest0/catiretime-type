@@ -560,7 +560,12 @@ for (const kind of ['practice', 'article'] as const) {
 	test(`the row above the text keeps to one line at ${NARROWEST} px in French Classic: ${kind} (plan 11g-3a; owner, 11g-3: 2b)`, async ({
 		page,
 	}) => {
-		await stubArticle(page);
+		// the article held: the line under the row says what News is while
+		// it loads (its credit takes that place once it comes, 0.7.1)
+		await page.route(
+			(url) => url.pathname.startsWith('/api/articles/'),
+			() => {}
+		);
 		await page.addInitScript(
 			([languageKey, settingKey]) => {
 				localStorage.setItem(languageKey, 'fr');
@@ -577,7 +582,9 @@ for (const kind of ['practice', 'article'] as const) {
 				? '/fr/?kind=practice&id=1'
 				: `/fr/?kind=article&id=${TEST_ARTICLE.id}`
 		);
-		await expect(page.getByRole('textbox')).toBeAttached();
+		await expect(
+			page.getByRole('combobox', { name: fr.TYPING.KIND })
+		).toBeVisible();
 		await page.evaluate(() => document.fonts.ready);
 
 		const row = [

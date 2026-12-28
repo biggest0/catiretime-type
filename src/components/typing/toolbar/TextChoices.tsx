@@ -3,6 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { LuChevronDown, LuSearch } from 'react-icons/lu';
 import { type To, useNavigate } from 'react-router-dom';
 
+import {
+	AttributionLine,
+	type Credit,
+} from '@/components/typing/content/AttributionLine';
 import TypingSettingsDialog from '@/components/typing/settings/TypingSettingsDialog';
 import TextSearch from '@/components/typing/toolbar/TextSearch';
 import { Button } from '@/components/ui/Button';
@@ -39,6 +43,11 @@ interface TextChoicesProps {
 	addressOf: (kind: ShownKind, search: string | null) => To;
 	/** Told when a search is sent: the page then focuses the text (11g: 3a). */
 	onSearch: () => void;
+	/**
+	 * The text's credits, shown in the line under the row (an article's);
+	 * none: the kind's description there.
+	 */
+	credits?: readonly Credit[];
 }
 
 /**
@@ -47,9 +56,13 @@ interface TextChoicesProps {
  * Practice and News so far, 11g: 1b), then the search (`TextSearch`), and
  * on the right the settings' gear (`TypingSettingsDialog`; owner, 10a).
  * New Text is under the text, beside Restart (owner, 0.7.1:
- * `TypingToolbar`). Under the row, what the kind is, in a line (owner,
- * 11g: "default type practice text or something like that"), which is
- * also the dropdown's description for screen readers.
+ * `TypingToolbar`). Under the row, the text's own line (owner, 0.7.1): an
+ * article's credit ("From Çatire Time: A · B", `AttributionLine`), or what
+ * the kind is (owner, 11g: "default type practice text or something like
+ * that") for a Practice text and while an article is on its way, so the
+ * credit takes its place, one line for another, and nothing moves. The
+ * kind's description is the dropdown's for screen readers either way (a
+ * hidden copy while the credit shows).
  *
  * Choosing a kind goes to its address, so one of its texts comes (one not
  * seen yet, at random): a new history entry, so Back returns to the text
@@ -76,13 +89,15 @@ interface TextChoicesProps {
  * @param props.search - The search on.
  * @param props.addressOf - Each kind's address, with a search or none.
  * @param props.onSearch - Told when a search is sent.
- * @returns The row and its description.
+ * @param props.credits - The text's credits, if it has any.
+ * @returns The row and the text's line.
  */
 export default function TextChoices({
 	kind,
 	search,
 	addressOf,
 	onSearch,
+	credits = [],
 }: TextChoicesProps) {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
@@ -91,6 +106,7 @@ export default function TextChoices({
 	const descriptionId = `${id}-description`;
 	const searchId = `${id}-search`;
 	const shown = KINDS.find((option) => option.value === kind) ?? KINDS[0];
+	const description = t(shown.description, { parentSite: PARENT_SITE.name });
 	// the search opened on a phone (from md it's always shown)
 	const [open, setOpen] = useState(false);
 	const [returnFocus, setReturnFocus] = useState(false);
@@ -217,9 +233,19 @@ export default function TextChoices({
 					<TypingSettingsDialog />
 				</div>
 			</div>
-			<p id={descriptionId} className="mt-1 text-sm text-muted-foreground">
-				{t(shown.description, { parentSite: PARENT_SITE.name })}
-			</p>
+			{credits.length > 0 ? (
+				<>
+					{/* the dropdown's description, for screen readers */}
+					<span id={descriptionId} hidden>
+						{description}
+					</span>
+					<AttributionLine credits={credits} className="mt-1" />
+				</>
+			) : (
+				<p id={descriptionId} className="mt-1 text-sm text-muted-foreground">
+					{description}
+				</p>
+			)}
 		</div>
 	);
 }

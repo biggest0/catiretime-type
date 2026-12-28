@@ -193,6 +193,8 @@ export default function HomePage() {
 					search={search}
 					addressOf={kindAddress}
 					onSearch={() => setFocusAfter({ from: location.key, target: 'text' })}
+					// the text's line: the run's articles' credits (0.7.1)
+					credits={content.status === 'ready' ? content.texts : []}
 				/>
 				{content.status === 'ready' ? (
 					<TypingPractice
@@ -207,7 +209,6 @@ export default function HomePage() {
 							fontSize,
 							font,
 						}}
-						credits={content.texts}
 						next={nextAction(content.next)}
 						newText={kindAddress(kind, search)}
 						onNewText={() =>
