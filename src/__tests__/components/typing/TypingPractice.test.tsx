@@ -55,12 +55,14 @@ const CREDIT = {
  *
  * @param credit - The text's credit, if it has one (an article's).
  * @param next - What Next goes to (plan 11e), if anything.
+ * @param newText - Where New Text goes (0.7.1), if anywhere.
  * @returns The typing field, a character by index, and Testing Library's
  *   result.
  */
 function renderPractice(
 	credit?: typeof CREDIT,
-	next?: ComponentProps<typeof TypingPractice>['next']
+	next?: ComponentProps<typeof TypingPractice>['next'],
+	newText?: ComponentProps<typeof TypingPractice>['newText']
 ) {
 	const result = renderWithProviders(
 		<TypingPractice
@@ -69,6 +71,7 @@ function renderPractice(
 			display={DISPLAY}
 			credits={credit && [credit]}
 			next={next}
+			newText={newText}
 		/>
 	);
 	const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
@@ -538,6 +541,35 @@ describe('TypingPractice', () => {
 			'href',
 			'/next'
 		);
+	});
+
+	it('offers New Text before and during the run, then Next in its place once finished (owner, 0.7.1)', async () => {
+		const { field } = renderPractice(undefined, { to: '/next' }, '/another');
+		const newText = () =>
+			screen.queryByRole('link', { name: en.TYPING.NEW_TEXT });
+		expect(newText()).toHaveAttribute('href', '/another');
+		expect(screen.queryByText(en.TYPING.NEXT)).not.toBeInTheDocument();
+
+		// mid-run: still New Text
+		type(field, 'insertText', 'é', 0);
+		expect(newText()).toBeInTheDocument();
+
+		['a', ' ', 'b', 'c'].forEach((key, i) =>
+			type(field, 'insertText', key, (i + 1) * 1000)
+		);
+		await findResults();
+
+		// finished: Restart or Next (owner: "it should just be restart or next")
+		expect(newText()).not.toBeInTheDocument();
+		expect(screen.getByRole('link', { name: en.TYPING.NEXT })).toHaveAttribute(
+			'href',
+			'/next'
+		);
+
+		// a new run: New Text again
+		fireEvent.keyDown(field, { key: 'Escape' });
+		expect(newText()).toBeInTheDocument();
+		expect(screen.queryByText(en.TYPING.NEXT)).not.toBeInTheDocument();
 	});
 
 	it('says when the run finishes and when it starts again (plan 11h)', async () => {

@@ -59,8 +59,10 @@ import {
  * column, 9.3d), centred in the screen from tablet width. On a phone it
  * stays near the top, where the keyboard leaves room. Above the text, the
  * row of choices (`TextChoices`, 11g-3a): the kind of text on the left (a
- * dropdown: Practice, News), the search, New Text and the settings' gear
- * on the right (owner, 10a), what the kind is in a line under it. **The
+ * dropdown: Practice, News), the search, and the settings' gear on the
+ * right (owner, 10a), what the kind is in a line under it. Under the text,
+ * Restart, then New Text (another text of the kind, the search kept) until
+ * the finish and Next after it (owner, 0.7.1). **The
  * search** (`?q=…`, 11g-3b) searches the kind shown: a Practice text
  * holding it, picked in the app (`useChosenText`), or a random article
  * matching it, from the backend (`useArticleFill`); it stays in the
@@ -108,16 +110,22 @@ export default function HomePage() {
 		finished
 	);
 
-	// after a search, focus goes to the text once it comes (owner, 11g: 3a):
-	// the entry the search left, then the first text shown on another one
-	const [searchedFrom, setSearchedFrom] = useState<string | null>(null);
-	const leftSearch = searchedFrom !== null && searchedFrom !== location.key;
-	const focusText = leftSearch && content.status === 'ready';
+	// where focus goes once the next text comes: into the text after a
+	// search (owner, 11g: 3a), back on New Text after it (0.7.1: the run,
+	// New Text with it, leaves the page while an article loads). Kept from
+	// the entry it was asked on until the first text shown on another one
+	const [focusAfter, setFocusAfter] = useState<{
+		from: string;
+		target: 'text' | 'newText';
+	} | null>(null);
+	const left = focusAfter !== null && focusAfter.from !== location.key;
+	const focusTarget =
+		left && content.status === 'ready' ? focusAfter.target : null;
 	// once it's there, or none came (no match, not found, failed), nothing
 	// more waits
 	useEffect(() => {
-		if (leftSearch && content.status !== 'loading') setSearchedFrom(null);
-	}, [leftSearch, content.status]);
+		if (left && content.status !== 'loading') setFocusAfter(null);
+	}, [left, content.status]);
 
 	/**
 	 * What Next does for what comes next: a link to its address (the run's
@@ -176,15 +184,15 @@ export default function HomePage() {
 			<h1 className="sr-only">{t('SEO.HOME.TITLE')}</h1>
 			{/* the page's width, as the header's (owner, after 11g-3b) */}
 			<div className="w-full">
-				{/* the row above the text: the kind, the search, New Text, the
-				    settings (11g-3a, 11g-3b). The page's, not the
+				{/* the row above the text: the kind, the search, the settings
+				    (11g-3a, 11g-3b). The page's, not the
 				    run's, so it stays while an article loads and a dialog open
 				    then stays open (plan 11d) */}
 				<TextChoices
 					kind={kind}
 					search={search}
 					addressOf={kindAddress}
-					onSearch={() => setSearchedFrom(location.key)}
+					onSearch={() => setFocusAfter({ from: location.key, target: 'text' })}
 				/>
 				{content.status === 'ready' ? (
 					<TypingPractice
@@ -201,8 +209,13 @@ export default function HomePage() {
 						}}
 						credits={content.texts}
 						next={nextAction(content.next)}
+						newText={kindAddress(kind, search)}
+						onNewText={() =>
+							setFocusAfter({ from: location.key, target: 'newText' })
+						}
 						onFinishedChange={setFinished}
-						focusOnStart={focusText}
+						focusOnStart={focusTarget === 'text'}
+						focusNewText={focusTarget === 'newText'}
 					/>
 				) : (
 					<TextStatus display={{ visibleLines, fontSize }}>

@@ -133,42 +133,20 @@ describe('TextChoices (plan 11g-3a)', () => {
 		expect(dropdown()).toHaveAttribute('data-letters-to-text');
 	});
 
-	it("offers New Text, a link to the kind's address, as the page's own change", async () => {
-		const user = userEvent.setup();
+	it('holds no New Text: it is under the text, beside Restart (owner, 0.7.1)', () => {
 		renderRow('article');
 
-		const link = screen.getByRole('link', { name: en.TYPING.NEW_TEXT });
-		expect(link).toHaveAttribute('href', '/?kind=article');
-		await user.click(link);
-
-		await waitFor(() =>
-			expect(screen.getByTestId('address')).toHaveTextContent('?kind=article')
-		);
-		expect(screen.getByTestId('how')).toHaveTextContent('PUSH, in the page');
+		expect(screen.queryByText(en.TYPING.NEW_TEXT)).not.toBeInTheDocument();
 	});
 
-	it('shows New Text as its icon alone on a phone, its name kept', () => {
+	it('puts the kind on the left and the gear on the right (owner, 10a)', () => {
 		renderRow();
 
-		const label = screen.getByText(en.TYPING.NEW_TEXT);
-		// hidden from the eye below sm (the row stays one line: owner,
-		// 11g-3: 2b), always there for screen readers
-		expect(label).toHaveClass('sr-only', 'sm:not-sr-only');
-	});
-
-	it('puts the kind on the left, then New Text and the gear on the right (owner, 10a)', () => {
-		renderRow();
-
-		const newText = screen.getByRole('link', { name: en.TYPING.NEW_TEXT });
 		const gear = screen.getByRole('button', { name: en.TYPING.SETTINGS });
 		expect(
-			dropdown().compareDocumentPosition(newText) &
+			dropdown().compareDocumentPosition(gear) &
 				Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
-		expect(
-			newText.compareDocumentPosition(gear) & Node.DOCUMENT_POSITION_FOLLOWING
-		).toBeTruthy();
-		expect(gear.parentElement).toBe(newText.parentElement);
 		expect(gear.parentElement).toHaveClass('ml-auto');
 	});
 
@@ -182,7 +160,7 @@ describe('TextChoices (plan 11g-3a)', () => {
 			fr.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
 		);
 		expect(
-			screen.getByRole('link', { name: fr.TYPING.NEW_TEXT })
+			screen.getByRole('button', { name: fr.TYPING.SETTINGS })
 		).toBeInTheDocument();
 	});
 
@@ -314,10 +292,10 @@ describe('TextChoices, the search (plan 11g-3b)', () => {
 
 		expect(field()).toHaveFocus();
 		expect(screen.getByRole('search')).not.toHaveClass('max-md:hidden');
-		// the kind, New Text and the gear make room while it's open
+		// the kind and the gear make room while it's open
 		expect(dropdown().parentElement).toHaveClass('max-md:hidden');
 		expect(
-			screen.getByRole('link', { name: en.TYPING.NEW_TEXT }).parentElement
+			screen.getByRole('button', { name: en.TYPING.SETTINGS }).parentElement
 		).toHaveClass('max-md:hidden');
 
 		await user.click(
@@ -326,14 +304,6 @@ describe('TextChoices, the search (plan 11g-3b)', () => {
 
 		expect(screen.getByRole('search')).toHaveClass('max-md:hidden');
 		await waitFor(() => expect(openButton()).toHaveFocus());
-	});
-
-	it('keeps the search with New Text', () => {
-		renderRow('article', 'cat');
-
-		expect(
-			screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
-		).toHaveAttribute('href', '/?kind=article&q=cat');
 	});
 
 	it('is written in French on a French page', async () => {

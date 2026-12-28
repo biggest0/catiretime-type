@@ -539,7 +539,7 @@ test('on a phone, the search opens in the row’s place; ✕ closes it, focus ba
 	await expect(field).toBeFocused();
 	await expect(kind).toBeHidden();
 	await expect(
-		page.getByRole('link', { name: en.TYPING.NEW_TEXT })
+		page.getByRole('button', { name: en.TYPING.SETTINGS })
 	).toBeHidden();
 
 	await page.getByRole('button', { name: en.TYPING.SEARCH_CLOSE }).click();

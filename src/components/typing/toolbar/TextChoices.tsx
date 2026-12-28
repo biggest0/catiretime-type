@@ -1,12 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuChevronDown, LuSearch, LuShuffle } from 'react-icons/lu';
-import { Link, type To, useNavigate } from 'react-router-dom';
+import { LuChevronDown, LuSearch } from 'react-icons/lu';
+import { type To, useNavigate } from 'react-router-dom';
 
 import TypingSettingsDialog from '@/components/typing/settings/TypingSettingsDialog';
 import TextSearch from '@/components/typing/toolbar/TextSearch';
 import { Button } from '@/components/ui/Button';
-import { buttonVariants } from '@/components/ui/buttonVariants';
 import { PARENT_SITE } from '@/constants/site';
 import { cn } from '@/lib/utils';
 import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
@@ -34,8 +33,8 @@ interface TextChoicesProps {
 	/** The search on (the address's, `readSearch`), or `null`. */
 	search: string | null;
 	/**
-	 * Each kind's address with a search, or none: where choosing it, New
-	 * Text, a search or clearing it goes.
+	 * Each kind's address with a search, or none: where choosing it, a
+	 * search or clearing it goes.
 	 */
 	addressOf: (kind: ShownKind, search: string | null) => To;
 	/** Told when a search is sent: the page then focuses the text (11g: 3a). */
@@ -46,21 +45,20 @@ interface TextChoicesProps {
  * The row above the text (plan D21, 11g-3a, 11g-3b): the kind of text on
  * the left, a dropdown (owner, 11g-3: 1a, as more kinds join in Phase 12:
  * Practice and News so far, 11g: 1b), then the search (`TextSearch`), and
- * on the right New Text then the settings' gear (`TypingSettingsDialog`;
- * owner, 10a). Under it, what the kind is, in a line (owner, 11g: "default
- * type practice text or something like that"), which is also the
- * dropdown's description for screen readers.
+ * on the right the settings' gear (`TypingSettingsDialog`; owner, 10a).
+ * New Text is under the text, beside Restart (owner, 0.7.1:
+ * `TypingToolbar`). Under the row, what the kind is, in a line (owner,
+ * 11g: "default type practice text or something like that"), which is
+ * also the dropdown's description for screen readers.
  *
- * Choosing a kind goes to its address, and New Text to the kind's own
- * again, so another of its texts comes (one not seen yet, at random): a
- * new history entry each, so Back returns to the text before. Both are the
- * page's own changes (`IN_PAGE_NAVIGATION`): focus stays where it is, on
- * the dropdown (moving it at each arrow key would make the next one
- * useless: WCAG 3.2.2) or on New Text (press it again for another), and
- * the page doesn't scroll. A letter typed on the dropdown goes to the
- * text (`data-letters-to-text`, read by `useTypeToFocus`): a dropdown
- * picks an option by its first letter, and a visitor starting to type
- * would switch kinds without meaning to.
+ * Choosing a kind goes to its address, so one of its texts comes (one not
+ * seen yet, at random): a new history entry, so Back returns to the text
+ * before. It's the page's own change (`IN_PAGE_NAVIGATION`): focus stays
+ * on the dropdown (moving it at each arrow key would make the next one
+ * useless: WCAG 3.2.2), and the page doesn't scroll. A letter typed on
+ * the dropdown goes to the text (`data-letters-to-text`, read by
+ * `useTypeToFocus`): a dropdown picks an option by its first letter, and
+ * a visitor starting to type would switch kinds without meaning to.
  *
  * **The search** (11g-3b) searches the kind shown, and stays when the kind
  * changes (owner, 11g-3b: 3a) and with New Text: each gives another match.
@@ -69,11 +67,10 @@ interface TextChoicesProps {
  * (✕, or an empty search), focus goes back to the field, or on a phone to
  * its 🔍 button.
  *
- * The row stays one line on a phone (owner, 11g-3: 2b): New Text shows its
- * icon alone there, its name kept for screen readers, and the search sits
- * behind a 🔍 button (owner, 11g-3b: 1a; always shown from tablet width).
- * Opened, or with a search on, the field takes the row's place (2a): the
- * kind, New Text and the gear make room until it's closed or cleared.
+ * The row stays one line on a phone (owner, 11g-3: 2b): the search sits
+ * behind a 🔍 button there (owner, 11g-3b: 1a; always shown from tablet
+ * width). Opened, or with a search on, the field takes the row's place
+ * (2a): the kind and the gear make room until it's closed or cleared.
  *
  * @param props.kind - The kind of the text shown.
  * @param props.search - The search on.
@@ -217,20 +214,6 @@ export default function TextChoices({
 					>
 						<LuSearch aria-hidden="true" />
 					</Button>
-					<Link
-						to={addressOf(shown.value, search)}
-						state={IN_PAGE_NAVIGATION}
-						className={cn(
-							buttonVariants({ variant: 'outline', size: 'sm' }),
-							// its icon alone on a phone: as much room each side
-							'max-sm:pr-3'
-						)}
-					>
-						<LuShuffle aria-hidden="true" data-icon="inline-start" />
-						<span className="sr-only sm:not-sr-only">
-							{t('TYPING.NEW_TEXT')}
-						</span>
-					</Link>
 					<TypingSettingsDialog />
 				</div>
 			</div>

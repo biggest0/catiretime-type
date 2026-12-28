@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Locator, test, type Page } from '@playwright/test';
 
 import { APP_SETTING, UI_LANGUAGE } from '../src/constants/keys';
 import { PARENT_SITE, SITE_NAME } from '../src/constants/site';
@@ -328,8 +328,9 @@ for (const [path, signedIn, state] of [
 		}
 
 		// each button or link whose text runs past its own box. Text hidden
-		// from the eye on purpose (`sr-only`: New Text's name on a phone, plan
-		// 11g-3a) is clipped by design, not cut off, so only drawn text counts
+		// from the eye on purpose (`sr-only`, as New Text's name on a phone
+		// was, plan 11g-3a) is clipped by design, not cut off, so only drawn
+		// text counts
 		const cutOff = await page.getByRole('main').evaluate((main) =>
 			[...main.querySelectorAll('button, a')].flatMap((control) => {
 				const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
@@ -404,7 +405,7 @@ test(`the section bar fits at ${NARROWEST} px in French Classic`, async ({
 
 // A finished run's Restart and Next (plan 11e) side by side, or one under
 // the other where they don't fit, never cut off or past the screen.
-test(`the results' Restart and Next fit at ${NARROWEST} px in French Classic`, async ({
+test(`Restart with New Text, then with Next, fit at ${NARROWEST} px in French Classic (owner, 0.7.1)`, async ({
 	page,
 }) => {
 	await page.addInitScript(
@@ -422,16 +423,14 @@ test(`the results' Restart and Next fit at ${NARROWEST} px in French Classic`, a
 	await page.evaluate(() => document.fonts.ready);
 	await expect(page.getByRole('textbox')).toBeAttached();
 
-	// lenient (the default): any key moves the caret on, so one key per
-	// character drawn finishes the Practice text
-	const characters = await page.locator('main [data-index]').count();
-	await page.keyboard.type('x'.repeat(characters));
-	const restart = page.getByRole('button', { name: fr.TYPING.RESTART });
-	const next = page.getByRole('link', { name: fr.TYPING.NEXT });
-	await expect(next).toBeVisible();
-
-	for (const control of [restart, next]) {
-		const fit = await control.evaluate((element) => {
+	/**
+	 * Whether a control's label fits inside it, and it inside the screen.
+	 *
+	 * @param control - The button or link.
+	 * @returns The two, e.g. `{ label: true, screen: true }`.
+	 */
+	const fit = (control: Locator) =>
+		control.evaluate((element) => {
 			const text = document.createRange();
 			text.selectNodeContents(element);
 			const drawn = text.getBoundingClientRect();
@@ -441,7 +440,25 @@ test(`the results' Restart and Next fit at ${NARROWEST} px in French Classic`, a
 				screen: box.left >= 0 && box.right <= window.innerWidth,
 			};
 		});
-		expect(fit).toEqual({ label: true, screen: true });
+	const restart = page.getByRole('button', { name: fr.TYPING.RESTART });
+	const newText = page.getByRole('link', { name: fr.TYPING.NEW_TEXT });
+	const next = page.getByRole('link', { name: fr.TYPING.NEXT });
+
+	// before the run: Restart and New Text
+	for (const control of [restart, newText]) {
+		expect(await fit(control)).toEqual({ label: true, screen: true });
+	}
+
+	// lenient (the default): any key moves the caret on, so one key per
+	// character drawn finishes the Practice text
+	const characters = await page.locator('main [data-index]').count();
+	await page.keyboard.type('x'.repeat(characters));
+	await expect(next).toBeVisible();
+	await expect(newText).toBeHidden();
+
+	// after the finish: Restart and Next
+	for (const control of [restart, next]) {
+		expect(await fit(control)).toEqual({ label: true, screen: true });
 	}
 });
 
@@ -567,7 +584,6 @@ for (const kind of ['practice', 'article'] as const) {
 			page.getByRole('combobox', { name: fr.TYPING.KIND }),
 			// the search's way in on a phone (11g-3b)
 			page.getByRole('button', { name: fr.TYPING.SEARCH }),
-			page.getByRole('link', { name: fr.TYPING.NEW_TEXT }),
 			page.getByRole('button', { name: fr.TYPING.SETTINGS }),
 		];
 		const boxes = await Promise.all(
@@ -578,7 +594,7 @@ for (const kind of ['practice', 'article'] as const) {
 		expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(1);
 		// inside the page's 16 px gutters, none over another
 		expect(boxes[0]!.x).toBeGreaterThanOrEqual(16);
-		expect(boxes[3]!.x + boxes[3]!.width).toBeLessThanOrEqual(
+		expect(boxes[2]!.x + boxes[2]!.width).toBeLessThanOrEqual(
 			NARROWEST - 16 + 0.5
 		);
 		expect(boxes[0]!.x + boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x);

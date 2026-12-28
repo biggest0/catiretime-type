@@ -335,7 +335,7 @@ describe('HomePage', () => {
 		expect(
 			gear.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
-		// the row's right end, after New Text (plan 11g-3a)
+		// the row's right end (plan 11g-3a)
 		expect(gear.parentElement).toHaveClass('ml-auto');
 	});
 
@@ -871,6 +871,26 @@ describe('HomePage, the row above the text (plan 11g-3a)', () => {
 		expect(new URL(random.url).searchParams.get('exclude')).toBe(ARTICLE_ID);
 	});
 
+	it('puts focus back on New Text once the random article comes (owner, 0.7.1)', async () => {
+		const user = userEvent.setup();
+		serve({ status: 200 });
+		const { address } = renderAt(ARTICLE_ADDRESS);
+		await screen.findByRole('textbox');
+
+		await user.click(screen.getByRole('link', { name: en.TYPING.NEW_TEXT }));
+
+		// the run leaves while the article loads, New Text with it: once the
+		// new one is drawn, focus is on its New Text, to press it again
+		await waitFor(() =>
+			expect(address()).toBe(`?kind=article&id=${RANDOM._id}`)
+		);
+		await waitFor(() =>
+			expect(
+				screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
+			).toHaveFocus()
+		);
+	});
+
 	it('links New Text to the French address on the French page', async () => {
 		await i18n.changeLanguage('fr');
 		renderAt('/fr/?kind=practice&id=3');
@@ -878,6 +898,32 @@ describe('HomePage, the row above the text (plan 11g-3a)', () => {
 		expect(
 			screen.getByRole('link', { name: fr.TYPING.NEW_TEXT })
 		).toHaveAttribute('href', '/fr/?kind=practice');
+	});
+
+	it('puts New Text under the text, after Restart (owner, 0.7.1)', () => {
+		renderAt('/?kind=practice&id=3');
+
+		const field = screen.getByRole('textbox');
+		const restart = screen.getByRole('button', { name: en.TYPING.RESTART });
+		const newText = screen.getByRole('link', { name: en.TYPING.NEW_TEXT });
+		// after the field and Restart in the page's order: Tab from the
+		// field reaches Restart, then New Text
+		expect(
+			field.compareDocumentPosition(restart) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(
+			restart.compareDocumentPosition(newText) &
+				Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(newText.parentElement).toBe(restart.parentElement);
+	});
+
+	it('keeps the search with New Text', () => {
+		renderAt('/?kind=practice&id=1&q=cat');
+
+		expect(
+			screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
+		).toHaveAttribute('href', '/?kind=practice&q=cat');
 	});
 });
 
