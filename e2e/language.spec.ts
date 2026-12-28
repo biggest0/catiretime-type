@@ -465,7 +465,7 @@ test(`Restart with New Text, then with Next, fit at ${NARROWEST} px in French Cl
 // The typing settings' dialog (plan 10a) at its narrowest, in French
 // Classic's spaced capitals: its title clears the close button (it ran
 // under it, measured), and no key's name breaks inside its box.
-test(`the search open on a phone keeps the row to one line at ${NARROWEST} px in French Classic (plan 11g-3b: 2a)`, async ({
+test(`the search open on a phone takes the row, its ✕ inside the field, at ${NARROWEST} px in French Classic (plan 11g-3b: 2a; 0.7.1)`, async ({
 	page,
 }) => {
 	await page.addInitScript(
@@ -482,20 +482,40 @@ test(`the search open on a phone keeps the row to one line at ${NARROWEST} px in
 	await page.goto('/fr/?kind=practice&q=zzzz');
 	await page.evaluate(() => document.fonts.ready);
 
-	const row = [
-		page.getByRole('searchbox', { name: fr.TYPING.SEARCH_PRACTICE }),
-		page.getByRole('button', { name: fr.TYPING.SEARCH }),
-		page.getByRole('button', { name: fr.TYPING.SEARCH_CLEAR }),
-	];
-	const boxes = await Promise.all(row.map((control) => control.boundingBox()));
-	const middles = boxes.map((box) => box!.y + box!.height / 2);
-	expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(1);
-	expect(boxes[0]!.x).toBeGreaterThanOrEqual(16);
-	expect(boxes[2]!.x + boxes[2]!.width).toBeLessThanOrEqual(
-		NARROWEST - 16 + 0.5
+	const field = page.getByRole('searchbox', {
+		name: fr.TYPING.SEARCH_PRACTICE,
+	});
+	const clear = page.getByRole('button', { name: fr.TYPING.SEARCH_CLEAR });
+	const [box, clearBox] = await Promise.all([
+		field.boundingBox(),
+		clear.boundingBox(),
+	]);
+	// the field across the row, inside the page's gutters, ✕ inside it on
+	// its line (owner, 0.7.1: the icons inside the field)
+	expect(box!.x).toBeGreaterThanOrEqual(16);
+	expect(box!.x + box!.width).toBeLessThanOrEqual(NARROWEST - 16 + 0.5);
+	expect(clearBox!.x).toBeGreaterThan(box!.x);
+	expect(clearBox!.x + clearBox!.width).toBeLessThanOrEqual(
+		box!.x + box!.width + 0.5
 	);
-	// the field keeps room for what's typed (its hint: the test below)
-	expect(boxes[0]!.width).toBeGreaterThan(150);
+	expect(
+		Math.abs(clearBox!.y + clearBox!.height / 2 - (box!.y + box!.height / 2))
+	).toBeLessThan(1);
+	// the field keeps room for what's typed, past its icons (its hint: the
+	// test below)
+	// from the drawn box: a search field's clientWidth leaves its padding
+	// out already in Chromium and Firefox (216 of 288 px here, measured)
+	const room = await field.evaluate((input) => {
+		const style = getComputedStyle(input);
+		return (
+			input.getBoundingClientRect().width -
+			parseFloat(style.paddingLeft) -
+			parseFloat(style.paddingRight) -
+			parseFloat(style.borderLeftWidth) -
+			parseFloat(style.borderRightWidth)
+		);
+	});
+	expect(room).toBeGreaterThan(150);
 });
 
 for (const visualStyle of ['classic', 'modern'] as const) {
@@ -543,11 +563,15 @@ for (const visualStyle of ['classic', 'modern'] as const) {
 				document.body.append(probe);
 				const drawn = probe.getBoundingClientRect().width;
 				probe.remove();
+				// from the drawn box: a search field's clientWidth leaves its
+				// padding out already in Chromium and Firefox (found in 0.7.1)
 				return {
 					room:
-						input.clientWidth -
+						input.getBoundingClientRect().width -
 						parseFloat(style.paddingLeft) -
-						parseFloat(style.paddingRight),
+						parseFloat(style.paddingRight) -
+						parseFloat(style.borderLeftWidth) -
+						parseFloat(style.borderRightWidth),
 					width: drawn,
 				};
 			});

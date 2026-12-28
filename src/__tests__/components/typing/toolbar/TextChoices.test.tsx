@@ -184,14 +184,11 @@ describe('TextChoices (plan 11g-3a)', () => {
 
 describe('TextChoices, the search (plan 11g-3b)', () => {
 	/**
-	 * The phone's 🔍 button, which opens the field: the one that says
-	 * whether it's open. (jsdom draws no CSS, so the field's own search
-	 * button is there too; a browser only ever shows one of them.)
+	 * The phone's 🔍 button, which opens the field (the search's only
+	 * button named so since 0.7.1: the field has none of its own).
 	 */
 	const openButton = () =>
-		screen
-			.getAllByRole('button', { name: en.TYPING.SEARCH })
-			.find((button) => button.hasAttribute('aria-expanded'))!;
+		screen.getByRole('button', { name: en.TYPING.SEARCH });
 
 	/** The search field, named for the kind shown. */
 	const field = (name = en.TYPING.SEARCH_PRACTICE) =>
@@ -230,21 +227,58 @@ describe('TextChoices, the search (plan 11g-3b)', () => {
 		expect(searched).toBe(1);
 	});
 
-	it('searches with its button too', async () => {
-		const user = userEvent.setup();
+	it('has no button of its own: its 🔍 is drawn inside the field, Enter sends (owner, 0.7.1)', () => {
 		renderRow();
 
-		await user.type(field(), 'cat');
-		const submit = screen
-			.getAllByRole('button', { name: en.TYPING.SEARCH })
-			.find((button) => button.getAttribute('type') === 'submit')!;
-		await user.click(submit);
+		const form = screen.getByRole('search');
+		// one field, so Enter sends it (HTML's implicit submission)
+		expect(form.querySelector('[type="submit"]')).toBeNull();
+		expect(form.querySelectorAll('input')).toHaveLength(1);
+		// the icon before the field, for the eye only
+		const icon = form.querySelector('svg')!;
+		expect(icon).toHaveAttribute('aria-hidden', 'true');
+		expect(
+			icon.compareDocumentPosition(field()) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		// the phone's 🔍 is the one button named "Search"
+		expect(openButton()).toHaveAttribute('aria-expanded', 'false');
+	});
 
-		await waitFor(() =>
-			expect(screen.getByTestId('address')).toHaveTextContent(
-				'?kind=practice&q=cat'
-			)
+	it('is about 320 px wide from tablet width, its icons inside its box (owner, 0.7.1)', () => {
+		renderRow('article', 'cat');
+
+		const form = screen.getByRole('search');
+		expect(form).toHaveClass('md:w-80');
+		// across the row on a phone only, a search on or not (a plain flex-1
+		// stretched it on a desktop with a search on: seen in 0.7.1's shots)
+		const grows = [...form.classList].filter((name) => name.endsWith('flex-1'));
+		expect(grows).toEqual(['max-md:flex-1']);
+		// 🔍 and ✕ sit over the field, which keeps room for them
+		const clear = screen.getByRole('button', { name: en.TYPING.SEARCH_CLEAR });
+		expect(clear).toHaveClass('absolute');
+		expect(form.querySelector('svg')).toHaveClass('absolute');
+		expect(field(en.TYPING.SEARCH_ARTICLE)).toHaveClass('pl-9', 'pr-9');
+	});
+
+	it('shows ✕ once something is typed, which empties the field, focus kept, nothing sent (owner, 0.7.1)', async () => {
+		const user = userEvent.setup();
+		renderRow();
+		// none typed, none on: only a phone's open field has ✕, to close it
+		expect(
+			screen.getByRole('button', { name: en.TYPING.SEARCH_CLOSE })
+		).toHaveClass('md:hidden');
+
+		await user.type(field(), 'cat');
+		const clear = screen.getByRole('button', { name: en.TYPING.SEARCH_CLEAR });
+		expect(clear).not.toHaveClass('md:hidden');
+		await user.click(clear);
+
+		expect(field()).toHaveValue('');
+		expect(field()).toHaveFocus();
+		expect(screen.getByTestId('address')).toHaveTextContent(
+			'?kind=practice&id=1'
 		);
+		expect(searched).toBe(0);
 	});
 
 	it('changes nothing for an empty search with none on', async () => {

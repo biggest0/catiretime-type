@@ -502,6 +502,12 @@ test('a search of the news types a match, focus in the text; Next keeps the sear
 	expect(random().at(-1)!.searchParams.get('q')).toBe('owl');
 	// focus in the text once it came (owner, 11g: 3a): the next key types
 	await expect(page.getByRole('textbox')).toBeFocused();
+	// the field stays about 320 px wide, beside the kind (owner, 0.7.1),
+	// with a search on too
+	expect((await page.getByRole('search').boundingBox())!.width).toBeCloseTo(
+		320,
+		0
+	);
 	await page.keyboard.type(THIRD.paragraphs.en[0]);
 
 	await expect(
