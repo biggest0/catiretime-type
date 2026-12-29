@@ -676,3 +676,85 @@ for (const viewport of [
 		);
 	});
 }
+
+for (const viewport of [
+	{ width: 1280, height: 900 },
+	{ width: 375, height: 667 },
+]) {
+	test(`the choices are in the header's bar under the brand row, the text's line at the top of the page, at ${viewport.width} px (owner, 0.7.1)`, async ({
+		page,
+	}) => {
+		await page.setViewportSize(viewport);
+		await page.goto('/?kind=practice&id=1');
+		await expect(page.getByRole('textbox')).toBeAttached();
+		const wide = viewport.width >= 768;
+		const banner = page.getByRole('banner');
+		const bar = banner.locator('[data-page-bar]');
+
+		// in the header's bar: the kind, the search (behind 🔍 on a phone)
+		// and the gear
+		await expect(
+			bar.getByRole('combobox', { name: en.TYPING.KIND })
+		).toBeVisible();
+		await expect(
+			wide
+				? bar.getByRole('search')
+				: bar.getByRole('button', { name: en.TYPING.SEARCH, exact: true })
+		).toBeVisible();
+		await expect(
+			bar.getByRole('button', { name: en.TYPING.SETTINGS })
+		).toBeVisible();
+		// under the brand row, the header ending with it
+		const brandRow = banner.locator(':scope > div > div').first();
+		const [row, barBox, header] = await Promise.all([
+			brandRow.boundingBox(),
+			bar.boundingBox(),
+			banner.boundingBox(),
+		]);
+		expect(barBox!.y).toBeCloseTo(row!.y + row!.height, 0);
+		expect(barBox!.y + barBox!.height).toBeCloseTo(
+			header!.y + header!.height,
+			0
+		);
+
+		// the text's line in the page, 24 px under the header ("right below
+		// the header but still spaced from the actual typing text")
+		const line = page.getByRole('main').getByText(en.TYPING.KIND_PRACTICE_HINT);
+		expect(await spaceBetween(banner, line)).toBe(24);
+		const window = page
+			.locator('main [aria-hidden="true"].overflow-hidden')
+			.filter({ has: page.locator('[data-index]') });
+		if (wide) {
+			// from md, the run (the text to Restart) in the middle of the room
+			// under the line, which keeps 72 px at least
+			const [lineBox, text, restart, section] = await Promise.all([
+				line.boundingBox(),
+				window.boundingBox(),
+				page.getByRole('button', { name: en.TYPING.RESTART }).boundingBox(),
+				page.locator('main > section').boundingBox(),
+			]);
+			const above = text!.y - (lineBox!.y + lineBox!.height) - 72;
+			const below =
+				section!.y + section!.height - 24 - (restart!.y + restart!.height);
+			expect(above).toBeGreaterThan(0);
+			expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
+		} else {
+			// on a phone right under it, above the keyboard
+			expect(await spaceBetween(line, window)).toBe(24);
+		}
+
+		// on a page with no choices, the header is the brand row alone
+		await banner.getByRole('button', { name: en.NAVIGATION.MENU }).click();
+		await page
+			.getByRole('dialog', { name: en.NAVIGATION.MENU_LABEL })
+			.getByRole('link', { name: en.NAVIGATION.BROWSE })
+			.click();
+		await expect(page).toHaveURL(/\/browse\/$/);
+		await expect(bar).toBeHidden();
+		const [rowAfter, headerAfter] = await Promise.all([
+			brandRow.boundingBox(),
+			banner.boundingBox(),
+		]);
+		expect(headerAfter!.height).toBeCloseTo(rowAfter!.height, 0);
+	});
+}

@@ -56,11 +56,13 @@ import {
  * text is the page (owner, 9.3d): its title is for screen readers only,
  * and the text spans the page's width, as the header does (owner, after
  * 11g-3b: "increase it to the width of the entire body"; it was a 48rem
- * column, 9.3d), centred in the screen from tablet width. On a phone it
- * stays near the top, where the keyboard leaves room. Above the text, the
- * row of choices (`TextChoices`, 11g-3a): the kind of text on the left (a
- * dropdown: Practice, News), the search, and the settings' gear on the
- * right (owner, 10a), what the kind is in a line under it. Under the text,
+ * column, 9.3d), centred from tablet width in the room under the text's
+ * line. On a phone it stays near the top, where the keyboard leaves room.
+ * The row of choices (`TextChoices`, 11g-3a) is in the header's bar, under
+ * the brand row (owner, 0.7.1): the kind of text on the left (a dropdown:
+ * Practice, News), the search, and the settings' gear on the right (owner,
+ * 10a); what the kind is, or the article's credit, in a line at the top of
+ * the page, right under the header. Under the text,
  * Restart, then New Text (another text of the kind, the search kept) until
  * the finish and Next after it (owner, 0.7.1). **The
  * search** (`?q=…`, 11g-3b) searches the kind shown: a Practice text
@@ -176,16 +178,17 @@ export default function HomePage() {
 	};
 
 	return (
-		// the screen less the header (its clearance, 4.75rem: a few px more
-		// than the header itself, so the text sits a little above the middle)
-		<section className="py-6 md:flex md:min-h-[calc(100svh-var(--header-clearance))] md:flex-col md:justify-center">
+		// the screen less the header (its clearance: on this page 7.875rem,
+		// the header holding the row of choices, a few px more than it)
+		<section className="py-6 md:flex md:min-h-[calc(100svh-var(--header-clearance))] md:flex-col">
 			{/* no description: PageMeta uses the home description by default */}
 			<PageMeta title={t('SEO.HOME.TITLE')} />
 			<h1 className="sr-only">{t('SEO.HOME.TITLE')}</h1>
 			{/* the page's width, as the header's (owner, after 11g-3b) */}
-			<div className="w-full">
-				{/* the row above the text: the kind, the search, the settings
-				    (11g-3a, 11g-3b). The page's, not the
+			<div className="w-full md:flex md:flex-1 md:flex-col">
+				{/* the row of choices: the kind, the search, the settings
+				    (11g-3a, 11g-3b), drawn in the header's bar (0.7.1), and the
+				    text's line here, at the page's top. The page's, not the
 				    run's, so it stays while an article loads and a dialog open
 				    then stays open (plan 11d) */}
 				<TextChoices
@@ -196,79 +199,82 @@ export default function HomePage() {
 					// the text's line: the run's articles' credits (0.7.1)
 					credits={content.status === 'ready' ? content.texts : []}
 				/>
-				{content.status === 'ready' ? (
-					<TypingPractice
-						segments={content.segments}
-						options={{ errorMode, typography, lineBreaks }}
-						display={{
-							caretStyle,
-							smoothCaret,
-							showLiveWpm,
-							showLiveAccuracy,
-							visibleLines,
-							fontSize,
-							font,
-						}}
-						next={nextAction(content.next)}
-						newText={kindAddress(kind, search)}
-						onNewText={() =>
-							setFocusAfter({ from: location.key, target: 'newText' })
-						}
-						onFinishedChange={setFinished}
-						focusOnStart={focusTarget === 'text'}
-						focusNewText={focusTarget === 'newText'}
-					/>
-				) : (
-					<TextStatus display={{ visibleLines, fontSize }}>
-						{content.status === 'loading' && t('TYPING.ARTICLE_LOADING')}
-						{content.status === 'notFound' && (
-							<p>
-								{kind === 'practice'
-									? t('TYPING.TEXT_NOT_FOUND')
-									: t('TYPING.ARTICLE_NOT_FOUND')}{' '}
-								<Link
-									to={localePath(PAGE_ROUTES.HOME, language)}
-									className={TEXT_LINK}
-								>
-									{t('TYPING.TYPE_SOMETHING_ELSE')}
-								</Link>
-							</p>
-						)}
-						{content.status === 'noMatch' && (
-							<p>
-								{t(
-									kind === 'practice'
-										? 'TYPING.NO_MATCH_PRACTICE'
-										: 'TYPING.NO_MATCH_ARTICLE',
-									{ search: search ?? '' }
-								)}{' '}
-								<Link to={kindAddress(kind, null)} className={TEXT_LINK}>
-									{t('TYPING.SEARCH_CLEAR')}
-								</Link>
-							</p>
-						)}
-						{content.status === 'failed' && (
-							<SectionErrorMessage
-								message={
-									<>
-										{t('TYPING.ARTICLE_LOAD_ERROR')}{' '}
-										{/* built into the app: no server needed (2b) */}
-										<Link
-											to={{
-												pathname: localePath(PAGE_ROUTES.HOME, language),
-												search: practiceQuery(),
-											}}
-											className={TEXT_LINK}
-										>
-											{t('TYPING.TYPE_PRACTICE')}
-										</Link>
-									</>
-								}
-								onRetry={retry}
-							/>
-						)}
-					</TextStatus>
-				)}
+				{/* from md, the run in the middle of the room under the line */}
+				<div className="md:flex md:flex-1 md:flex-col md:justify-center">
+					{content.status === 'ready' ? (
+						<TypingPractice
+							segments={content.segments}
+							options={{ errorMode, typography, lineBreaks }}
+							display={{
+								caretStyle,
+								smoothCaret,
+								showLiveWpm,
+								showLiveAccuracy,
+								visibleLines,
+								fontSize,
+								font,
+							}}
+							next={nextAction(content.next)}
+							newText={kindAddress(kind, search)}
+							onNewText={() =>
+								setFocusAfter({ from: location.key, target: 'newText' })
+							}
+							onFinishedChange={setFinished}
+							focusOnStart={focusTarget === 'text'}
+							focusNewText={focusTarget === 'newText'}
+						/>
+					) : (
+						<TextStatus display={{ visibleLines, fontSize }}>
+							{content.status === 'loading' && t('TYPING.ARTICLE_LOADING')}
+							{content.status === 'notFound' && (
+								<p>
+									{kind === 'practice'
+										? t('TYPING.TEXT_NOT_FOUND')
+										: t('TYPING.ARTICLE_NOT_FOUND')}{' '}
+									<Link
+										to={localePath(PAGE_ROUTES.HOME, language)}
+										className={TEXT_LINK}
+									>
+										{t('TYPING.TYPE_SOMETHING_ELSE')}
+									</Link>
+								</p>
+							)}
+							{content.status === 'noMatch' && (
+								<p>
+									{t(
+										kind === 'practice'
+											? 'TYPING.NO_MATCH_PRACTICE'
+											: 'TYPING.NO_MATCH_ARTICLE',
+										{ search: search ?? '' }
+									)}{' '}
+									<Link to={kindAddress(kind, null)} className={TEXT_LINK}>
+										{t('TYPING.SEARCH_CLEAR')}
+									</Link>
+								</p>
+							)}
+							{content.status === 'failed' && (
+								<SectionErrorMessage
+									message={
+										<>
+											{t('TYPING.ARTICLE_LOAD_ERROR')}{' '}
+											{/* built into the app: no server needed (2b) */}
+											<Link
+												to={{
+													pathname: localePath(PAGE_ROUTES.HOME, language),
+													search: practiceQuery(),
+												}}
+												className={TEXT_LINK}
+											>
+												{t('TYPING.TYPE_PRACTICE')}
+											</Link>
+										</>
+									}
+									onRetry={retry}
+								/>
+							)}
+						</TextStatus>
+					)}
+				</div>
 			</div>
 		</section>
 	);

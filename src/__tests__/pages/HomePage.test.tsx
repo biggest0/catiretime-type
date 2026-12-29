@@ -11,6 +11,7 @@ import { useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
+import { PageBarSlot } from '@/components/layout/header/PageBar';
 import { APP_SETTING } from '@/constants/keys';
 import { PRACTICE_TEXTS } from '@/constants/practiceTexts';
 import { PARENT_SITE } from '@/constants/site';
@@ -23,13 +24,26 @@ import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
 import { matchesSearch } from '@/utils/typing/textSearch';
 
 /**
+ * The home page under the header's bar, where its row above the text goes
+ * (0.7.1). A redraw must give the same shape, or React starts a new page.
+ *
+ * @returns The two.
+ */
+const homeWithBar = () => (
+	<>
+		<PageBarSlot />
+		<HomePage />
+	</>
+);
+
+/**
  * Renders the home page and gives its parts.
  *
  * @returns The typing field, the text drawn (every character, in order)
  *   and Testing Library's result.
  */
 function renderHome() {
-	const result = renderWithProviders(<HomePage />);
+	const result = renderWithProviders(homeWithBar());
 	const drawnText = () =>
 		[...result.container.querySelectorAll('[data-index]')]
 			.map((char) => char.textContent)
@@ -128,7 +142,7 @@ describe('HomePage', () => {
 		);
 
 		// as the app's layout does, on a navigation or a sign-in
-		rerender(<HomePage />);
+		rerender(homeWithBar());
 
 		expect(container.querySelector('[data-index="0"]')).toHaveClass(
 			'text-typing-correct'
@@ -311,7 +325,7 @@ describe('HomePage', () => {
 		).toHaveClass('sr-only');
 	});
 
-	it('spans the page with the text, as the header does, centred in the screen from tablet width (owner, after 11g-3b)', () => {
+	it("spans the page with the text, as the header does, centred from tablet width in the room under the text's line (owner, after 11g-3b; 0.7.1)", () => {
 		const { container } = renderHome();
 		const section = container.querySelector('section');
 		const column = section!.firstElementChild!.nextElementSibling!;
@@ -321,9 +335,17 @@ describe('HomePage', () => {
 		expect(column).toHaveClass('w-full');
 		expect(column.className).not.toMatch(/max-w-/);
 		expect(section).toHaveClass(
-			'md:min-h-[calc(100svh-var(--header-clearance))]',
-			'md:justify-center'
+			'md:min-h-[calc(100svh-var(--header-clearance))]'
 		);
+		// the room under the line, the run in its middle (e2e measures it)
+		const room = screen.getByRole('textbox').closest('.md\\:justify-center');
+		expect(room).toHaveClass('md:flex-1');
+		expect(column).toContainElement(room as HTMLElement);
+		expect(
+			screen
+				.getByText(en.TYPING.KIND_PRACTICE_HINT)
+				.compareDocumentPosition(room!) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
 	});
 
 	it('puts the settings’ gear above the text, on the right (owner, 10a)', () => {
@@ -444,9 +466,11 @@ function Address() {
  *   text's place, the address's query, and Testing Library's result.
  */
 function renderAt(route: string) {
-	// inside the app's <main>, where focusPageStart() looks for the heading
+	// inside the app's <main>, where focusPageStart() looks for the heading,
+	// under the header's bar, where the row above the text goes (0.7.1)
 	const result = renderWithProviders(
 		<>
+			<PageBarSlot />
 			<main id={MAIN_CONTENT_ID}>
 				<HomePage />
 			</main>
@@ -850,6 +874,19 @@ async function chooseKind(
 }
 
 describe('HomePage, the row above the text (plan 11g-3a)', () => {
+	it("draws the row in the header's bar, and the text's line above the text (owner, 0.7.1)", () => {
+		renderAt('/?kind=practice&id=3');
+
+		const bar = document.querySelector<HTMLElement>('[data-page-bar]')!;
+		expect(bar).toContainElement(kindDropdown());
+		const main = screen.getByRole('main');
+		const line = within(main).getByText(en.TYPING.KIND_PRACTICE_HINT);
+		expect(
+			line.compareDocumentPosition(screen.getByRole('textbox')) &
+				Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+	});
+
 	it("shows the text's kind: Practice for a Practice text, News for an article", async () => {
 		serve({ status: 200 });
 		renderAt('/?kind=practice&id=3');

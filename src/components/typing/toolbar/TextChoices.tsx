@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { LuSearch } from 'react-icons/lu';
 import { type To, useNavigate } from 'react-router-dom';
 
+import { PageBar } from '@/components/layout/header/PageBar';
 import {
 	AttributionLine,
 	type Credit,
@@ -59,12 +60,17 @@ interface TextChoicesProps {
 }
 
 /**
- * The row above the text (plan D21, 11g-3a, 11g-3b): the kind of text on
+ * The row of choices (plan D21, 11g-3a, 11g-3b), in the header's bar
+ * under the brand row since 0.7.1 (owner: "the page's choices in a bar
+ * under the brand row"; `PageBar`, a portal: drawn there, still this
+ * component's): the kind of text on
  * the left, a dropdown (owner, 11g-3: 1a, as more kinds join in Phase 12:
  * Practice and News so far, 11g: 1b), then the search (`TextSearch`), and
  * on the right the settings' gear (`TypingSettingsDialog`; owner, 10a).
  * New Text is under the text, beside Restart (owner, 0.7.1:
- * `TypingToolbar`). Under the row, the text's own line (owner, 0.7.1): an
+ * `TypingToolbar`). In the page, at its top, the text's own line (owner,
+ * 0.7.1: "right below the header but still spaced from the actual typing
+ * text"): an
  * article's credit ("From Çatire Time: A · B", `AttributionLine`), or what
  * the kind is (owner, 11g: "default type practice text or something like
  * that") for a Practice text and while an article is on its way, so the
@@ -98,7 +104,7 @@ interface TextChoicesProps {
  * @param props.addressOf - Each kind's address, with a search or none.
  * @param props.onSearch - Told when a search is sent.
  * @param props.credits - The text's credits, if it has any.
- * @returns The row and the text's line.
+ * @returns The row, drawn in the header's bar, and the text's line.
  */
 export default function TextChoices({
 	kind,
@@ -168,102 +174,107 @@ export default function TextChoices({
 	};
 
 	return (
-		// room under it before the text (owner, after 11g-3b), three times
-		// as much from tablet width (owner, 2026-12-27); on a phone as before,
-		// so the text stays above the keyboard
-		<div className="mb-6 md:mb-18">
-			<div className="flex items-center gap-2">
-				<div className={cn(searchShown && 'max-md:hidden')}>
-					<Select
-						items={KINDS.map((option) => ({
-							value: option.value,
-							label: t(option.label),
-						}))}
-						value={shown.value}
-						// the kind picked, found in the list: its value has the kinds'
-						// own type, with no cast; the search kept (3a)
-						onValueChange={(value) => {
-							const picked = KINDS.find((option) => option.value === value);
-							if (picked) go(addressOf(picked.value, search));
-						}}
-					>
-						<SelectTrigger
-							aria-label={t('TYPING.KIND')}
-							aria-describedby={descriptionId}
-							data-letters-to-text=""
-							// a letter goes to the text, not to choosing a kind by it
-							// (base-ui's closed-trigger typeahead commits one)
-							onKeyDown={(event) => {
-								if (typesCharacter(event)) event.preventBaseUIHandler();
+		<>
+			<PageBar>
+				<div className="flex items-center gap-2">
+					<div className={cn(searchShown && 'max-md:hidden')}>
+						<Select
+							items={KINDS.map((option) => ({
+								value: option.value,
+								label: t(option.label),
+							}))}
+							value={shown.value}
+							// the kind picked, found in the list: its value has the kinds'
+							// own type, with no cast; the search kept (3a)
+							onValueChange={(value) => {
+								const picked = KINDS.find((option) => option.value === value);
+								if (picked) go(addressOf(picked.value, search));
 							}}
 						>
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							{KINDS.map((option) => (
-								<SelectItem
-									key={option.value}
-									value={option.value}
-									description={t(option.description, {
-										parentSite: PARENT_SITE.name,
-									})}
-								>
-									{t(option.label)}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				</div>
-				<TextSearch
-					id={searchId}
-					kind={shown.value}
-					search={search}
-					shownOnPhone={searchShown}
-					inputRef={inputRef}
-					onSubmit={submit}
-					onClear={clear}
-					onClose={() => {
-						setOpen(false);
-						setReturnFocus(true);
-					}}
-				/>
-				<div
-					className={cn(
-						'ml-auto flex items-center gap-2',
-						searchShown && 'max-md:hidden'
-					)}
-				>
-					{/* the search's way in on a phone */}
-					<Button
-						ref={openRef}
-						type="button"
-						variant="ghost"
-						size="icon-sm"
-						aria-label={t('TYPING.SEARCH')}
-						title={t('TYPING.SEARCH')}
-						aria-expanded={searchShown}
-						aria-controls={searchId}
-						className="md:hidden"
-						onClick={() => setOpen(true)}
+							<SelectTrigger
+								aria-label={t('TYPING.KIND')}
+								aria-describedby={descriptionId}
+								data-letters-to-text=""
+								// a letter goes to the text, not to choosing a kind by it
+								// (base-ui's closed-trigger typeahead commits one)
+								onKeyDown={(event) => {
+									if (typesCharacter(event)) event.preventBaseUIHandler();
+								}}
+							>
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								{KINDS.map((option) => (
+									<SelectItem
+										key={option.value}
+										value={option.value}
+										description={t(option.description, {
+											parentSite: PARENT_SITE.name,
+										})}
+									>
+										{t(option.label)}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
+					<TextSearch
+						id={searchId}
+						kind={shown.value}
+						search={search}
+						shownOnPhone={searchShown}
+						inputRef={inputRef}
+						onSubmit={submit}
+						onClear={clear}
+						onClose={() => {
+							setOpen(false);
+							setReturnFocus(true);
+						}}
+					/>
+					<div
+						className={cn(
+							'ml-auto flex items-center gap-2',
+							searchShown && 'max-md:hidden'
+						)}
 					>
-						<LuSearch aria-hidden="true" />
-					</Button>
-					<TypingSettingsDialog />
+						{/* the search's way in on a phone */}
+						<Button
+							ref={openRef}
+							type="button"
+							variant="ghost"
+							size="icon-sm"
+							aria-label={t('TYPING.SEARCH')}
+							title={t('TYPING.SEARCH')}
+							aria-expanded={searchShown}
+							aria-controls={searchId}
+							className="md:hidden"
+							onClick={() => setOpen(true)}
+						>
+							<LuSearch aria-hidden="true" />
+						</Button>
+						<TypingSettingsDialog />
+					</div>
 				</div>
-			</div>
-			{credits.length > 0 ? (
-				<>
-					{/* the dropdown's description, for screen readers */}
-					<span id={descriptionId} hidden>
+			</PageBar>
+			{/* room under it before the text (owner, after 11g-3b), three times
+			    as much from tablet width (owner, 2026-12-27), where the page
+			    centres the text in the room left; on a phone as before, so the
+			    text stays above the keyboard */}
+			<div className="mb-6 md:mb-18">
+				{credits.length > 0 ? (
+					<>
+						{/* the dropdown's description, for screen readers */}
+						<span id={descriptionId} hidden>
+							{description}
+						</span>
+						<AttributionLine credits={credits} />
+					</>
+				) : (
+					<p id={descriptionId} className="text-sm text-muted-foreground">
 						{description}
-					</span>
-					<AttributionLine credits={credits} className="mt-1" />
-				</>
-			) : (
-				<p id={descriptionId} className="mt-1 text-sm text-muted-foreground">
-					{description}
-				</p>
-			)}
-		</div>
+					</p>
+				)}
+			</div>
+		</>
 	);
 }

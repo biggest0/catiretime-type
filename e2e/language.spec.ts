@@ -333,12 +333,17 @@ for (const [path, signedIn, state] of [
 			).toBeVisible();
 		}
 
-		// each button or link whose text runs past its own box. Text hidden
-		// from the eye on purpose (`sr-only`, as New Text's name on a phone
-		// was, plan 11g-3a) is clipped by design, not cut off, so only drawn
-		// text counts
-		const cutOff = await page.getByRole('main').evaluate((main) =>
-			[...main.querySelectorAll('button, a')].flatMap((control) => {
+		// each button or link, in the page or the header (the typing page's
+		// choices are in its bar since 0.7.1), whose text runs past its own
+		// box. Text hidden from the eye on purpose (`sr-only`, as New Text's
+		// name on a phone was, plan 11g-3a) is clipped by design, not cut
+		// off, so only drawn text counts
+		const cutOff = await page.evaluate(() =>
+			[
+				...document.querySelectorAll(
+					'header button, header a, main button, main a'
+				),
+			].flatMap((control) => {
 				const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
 				const drawn: DOMRect[] = [];
 				for (let node = walker.nextNode(); node; node = walker.nextNode()) {

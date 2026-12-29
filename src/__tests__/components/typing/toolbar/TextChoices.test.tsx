@@ -1,9 +1,10 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
+import { PageBarSlot } from '@/components/layout/header/PageBar';
 import type { Credit } from '@/components/typing/content/AttributionLine';
 import TextChoices, {
 	type ShownKind,
@@ -49,7 +50,8 @@ function Address() {
 }
 
 /**
- * Renders the row for a kind, and the address.
+ * Renders the row for a kind, and the address; the header's bar first,
+ * where the row goes, as the header draws it above the page.
  *
  * @param kind - The kind of the text shown.
  * @param search - The search on, if any.
@@ -64,6 +66,7 @@ const renderRow = (
 	searched = 0;
 	return renderWithProviders(
 		<>
+			<PageBarSlot />
 			<TextChoices
 				kind={kind}
 				search={search}
@@ -418,6 +421,46 @@ const NEWS_HINT = en.TYPING.KIND_ARTICLE_HINT.replace(
 	'{{parentSite}}',
 	PARENT_SITE.name
 );
+
+/**
+ * The header's bar, where the row is drawn.
+ *
+ * @returns Its element.
+ */
+const headerBar = () => document.querySelector<HTMLElement>('[data-page-bar]')!;
+
+describe("TextChoices, in the header's bar (owner, 0.7.1)", () => {
+	it("draws the kind, the search and the gear in the header's bar, the text's line in the page", () => {
+		renderRow();
+
+		const bar = headerBar();
+		expect(within(bar).getByRole('combobox', { name: en.TYPING.KIND })).toBe(
+			dropdown()
+		);
+		expect(within(bar).getByRole('search')).toBeInTheDocument();
+		expect(
+			within(bar).getByRole('button', { name: en.TYPING.SETTINGS })
+		).toBeInTheDocument();
+		const line = screen.getByText(en.TYPING.KIND_PRACTICE_HINT);
+		expect(bar).not.toContainElement(line);
+		// still the dropdown's description, from the page below
+		expect(dropdown()).toHaveAccessibleDescription(
+			en.TYPING.KIND_PRACTICE_HINT
+		);
+	});
+
+	it("keeps an article's credit in the page too", () => {
+		renderRow('article', null, [CAT]);
+
+		const credit = screen.getByRole('link', {
+			name: en.TYPING.CREDIT_LINK.replace('{{title}}', CAT.title).replace(
+				'{{publisher}}',
+				PARENT_SITE.name
+			),
+		});
+		expect(headerBar()).not.toContainElement(credit);
+	});
+});
 
 describe("TextChoices, the text's line (owner, 0.7.1)", () => {
 	it("shows the text's credit under the row, in place of the kind's description", () => {
