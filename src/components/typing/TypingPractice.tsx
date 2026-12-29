@@ -65,17 +65,16 @@ interface TypingPracticeProps {
  * (`useTypingSession`), the keyboard (`useTypingInput`, through
  * `HiddenInput`), the text (`TypingSurface`), a bar that fills as it's
  * typed (`ProgressBar`), its length and the live figures under that
- * (`TextLength`, `LiveStats`: one row, 9.3i), and
- * Restart (`TypingToolbar`, 9.3h), with New Text beside it until the
- * finish and Next in its place after (owner, 0.7.1; Next: a link to the
- * next text's address, 11e, 11g). The row above the text is the page's
- * (11d), and so is the text's credit, in its line (0.7.1). Once the run is
- * finished, its results
- * take the text's
- * place (`ResultsPanel`; owner, 9.3k: 1a), above the bar, full; the field
- * stays, so focus keeps its place and Esc still restarts. Esc or Restart starts
- * again; after Restart, focus goes back to the field so the next key
- * types.
+ * (`TextLength`, `LiveStats`: one row, 9.3i), and Restart
+ * (`TypingToolbar`, 9.3h), with New Text beside it until the finish and
+ * Next in its place after (owner, 0.7.1; Next: a link to the next text's
+ * address, 11e, 11g). The row of choices is the page's (11d), drawn in the
+ * header's bar (0.7.1), and so is the text's credit, in the text's line at
+ * the top of the page (0.7.1). Once the run is finished, its results take
+ * the text's place (`ResultsPanel`; owner, 9.3k: 1a), above the bar, full;
+ * the field stays, so focus keeps its place and Esc still restarts. Esc or
+ * Restart starts again; after Restart, focus goes back to the field so the
+ * next key types.
  *
  * Screen readers hear the result once: a status line, always on the page
  * (a live region must exist before its text changes), says it at the

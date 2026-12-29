@@ -652,9 +652,9 @@ for (const viewport of [
 		expect(text!.x).toBeCloseTo(bar.x, 0);
 		expect(text!.width).toBeCloseTo(bar.width, 0);
 
-		// room between the row above (its last line, the credit since
-		// 0.7.1) and the text, and between the text's rows (the bar, the
-		// length) and Restart
+		// room between the text's line (the credit since 0.7.1) and the
+		// text, and between the text's rows (the bar, the length) and
+		// Restart
 		const credit = page
 			.getByRole('link', {
 				name: en.TYPING.CREDIT_LINK.replace(

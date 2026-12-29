@@ -21,8 +21,8 @@ interface TextStatusProps {
  * the text arrives (owner, 11d: 1a): the message in a box as tall as the
  * text window (its size, line height and lines), then empty room as tall
  * as what the run draws under the text, its progress bar, its length's
- * row and Restart (the credit is in the row's line above, since 0.7.1;
- * `e2e/articles.spec.ts` checks the
+ * row and Restart (the credit is above the text since 0.7.1, in the
+ * text's line at the top of the page; `e2e/articles.spec.ts` checks the
  * gear and the text's top don't move). The message is a status line, so
  * screen readers hear it change (a live region must be there before its
  * text changes: the loading message comes first).

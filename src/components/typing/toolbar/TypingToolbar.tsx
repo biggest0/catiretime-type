@@ -47,10 +47,11 @@ interface TypingToolbarProps {
  * page where it is, so it can be pressed again. When its text has to load
  * (an article), the run, and New Text with it, leaves the page meanwhile:
  * the page then asks for focus on the new New Text once the text comes
- * (`focusNewText`), as a search asks for it in the text. The buttons wrap onto two
- * lines where they don't fit side by side. The settings are a gear above
- * the text (owner, 10a), and no setting gets its own button on the page
- * (owner, 10h).
+ * (`focusNewText`), as a search asks for it in the text. The buttons wrap
+ * onto two lines where they don't fit side by side. The settings are a
+ * gear at the right end of the header's bar (owner, 10a; above the text
+ * until 0.7.1), and no setting gets its own button on the page (owner,
+ * 10h).
  *
  * @param props - What Restart calls, what Next does, where New Text goes,
  *   who to tell when it's pressed, and whether to focus it.

@@ -27,18 +27,18 @@ interface TextSearchProps {
 }
 
 /**
- * The search on the row above the text (plan 11g-3b, 0.7.1): a field named
- * for the kind shown ("Search the news", "Search Practice texts"; its hint
- * the same words, as it has no room for a visible label), with its icons
- * inside its box (owner, 0.7.1): 🔍 at its start, drawn only (Enter, or a
- * phone's Search key, sends: a form of one field sends on Enter, HTML's
- * implicit submission), and ✕ at its end once something's typed or a
- * search is on: "Clear the search" (with one on, it's cleared; with only
- * text typed, the field is emptied, focus kept in it), or "Close the
- * search" on a phone's open field with nothing in it. It holds 200
- * characters (the backend's, `SEARCH_MAX_LENGTH`), and what's sent is
- * `cleanSearch`ed; a `<form>` with `role="search"`, so screen readers list
- * it as the page's search.
+ * The search in the row of choices, in the header's bar (plan 11g-3b,
+ * 0.7.1): a field named for the kind shown ("Search the news", "Search
+ * Practice texts"; its hint the same words, as it has no room for a visible
+ * label), with its icons inside its box (owner, 0.7.1): 🔍 at its start,
+ * drawn only (Enter, or a phone's Search key, sends: a form of one field
+ * sends on Enter, HTML's implicit submission), and ✕ at its end once
+ * something's typed or a search is on: "Clear the search" (with one on,
+ * it's cleared; with only text typed, the field is emptied, focus kept in
+ * it), or "Close the search" on a phone's open field with nothing in it.
+ * It holds 200 characters (the backend's, `SEARCH_MAX_LENGTH`), and what's
+ * sent is `cleanSearch`ed; a `<form>` with `role="search"`, so screen
+ * readers list it as the page's search.
  *
  * Always shown from tablet width, about 320 px wide beside the kind (owner,
  * 11g-3b: 1a; 0.7.1); on a phone only once opened or with a search on (2a:
