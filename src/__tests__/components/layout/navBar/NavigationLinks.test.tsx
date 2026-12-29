@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeSession } from '@/__tests__/helpers/fakeSession';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
-import { SectionBar } from '@/components/layout/header/SectionBar';
+import { NavigationLinks } from '@/components/layout/navBar/NavigationLinks';
 import { NAV_SECTIONS } from '@/constants/navigation';
 import { PAGE_ROUTES } from '@/constants/routes';
 import i18n from '@/i18n/config';
@@ -24,15 +24,18 @@ afterEach(async () => {
 });
 
 /**
- * Renders the section bar as it looks on one page.
+ * Renders the menu's section links as they look on one page.
  *
  * @param path - The address of the page.
  */
 function renderAt(path: string) {
-	renderWithProviders(<SectionBar />, { route: path });
+	renderWithProviders(<NavigationLinks />, { route: path });
 }
 
-describe('SectionBar', () => {
+// The section bar's checks until 0.7.1, when its links moved into the menu
+// (owner: "the type browse stats and all the page navs become a hamburger
+// sign")
+describe('NavigationLinks', () => {
 	it('links to every section in the list, in order', () => {
 		session.signIn();
 		renderAt(PAGE_ROUTES.HOME);

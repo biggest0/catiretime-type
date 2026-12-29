@@ -19,24 +19,27 @@ test.beforeEach(async ({ page }) => {
 	await page.emulateMedia({ forcedColors: 'active' });
 });
 
-test("the phone menu button's lines stay visible in forced colours", async ({
-	page,
-}) => {
-	await page.setViewportSize({ width: 375, height: 812 });
-	await page.goto('/');
-	const menuButton = page.getByRole('button', { name: 'Toggle menu' });
-	await expect(menuButton).toBeVisible();
-	const pageColour = await page.evaluate(
-		() => getComputedStyle(document.body).backgroundColor
-	);
+// the brand row's button (a phone) and the bar's (from md, 0.7.1)
+for (const width of [375, 1280]) {
+	test(`the menu button's lines stay visible in forced colours (${width} px)`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width, height: 812 });
+		await page.goto('/');
+		const menuButton = page.getByRole('button', { name: en.NAVIGATION.MENU });
+		await expect(menuButton).toBeVisible();
+		const pageColour = await page.evaluate(
+			() => getComputedStyle(document.body).backgroundColor
+		);
 
-	// the three lines are the whole icon
-	const lines = menuButton.locator('span');
-	await expect(lines).toHaveCount(3);
-	for (const line of await lines.all()) {
-		await expect(line).not.toHaveCSS('background-color', pageColour);
-	}
-});
+		// the three lines are the whole icon (beside "Menu" from md)
+		const lines = menuButton.locator('[aria-hidden="true"] > span');
+		await expect(lines).toHaveCount(3);
+		for (const line of await lines.all()) {
+			await expect(line).not.toHaveCSS('background-color', pageColour);
+		}
+	});
+}
 
 test('a waiting button looks different from a working one in forced colours (BX)', async ({
 	page,

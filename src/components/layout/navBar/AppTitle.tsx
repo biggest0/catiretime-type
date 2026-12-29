@@ -14,8 +14,9 @@ interface AppTitleProps {
 /**
  * The wordmark: `SITE_NAME` (a brand name, so never translated) shown in
  * capitals, its first letter over the cat drawing. A link home, as readers
- * expect a masthead to be; `AppLogo`'s house icon is the other, icon-only
- * way home.
+ * expect a masthead to be, and the header's only one since 0.7.1, when
+ * the menu button took the house icon's place (the menu's Type is the
+ * other way home).
  *
  * @param props.variant - `desktop` (default) is centred on the whole header
  *   row and grows on wide screens; `mobile` is smaller and sits in the row.

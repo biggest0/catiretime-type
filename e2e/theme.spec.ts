@@ -152,13 +152,13 @@ test.describe('the visual style (plan 3.3)', () => {
 		expect(fonts.filter((url) => /\/(tinos|cardo)-/.test(url))).toEqual([]);
 	});
 
-	test('the style picked in the mobile menu survives a reload (owner, plan 3.4)', async ({
+	test('the style picked in the menu survives a reload (owner, plan 3.4)', async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 375, height: 800 });
 		await page.goto('/');
 
-		await page.getByRole('button', { name: en.NAVIGATION.TOGGLE_MENU }).click();
+		await page.getByRole('button', { name: en.NAVIGATION.MENU }).click();
 		await page
 			.getByRole('dialog')
 			.getByRole('group', { name: en.THEME.STYLE })

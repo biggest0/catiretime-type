@@ -6,14 +6,18 @@ import { Header } from '@/components/layout/header/Header';
 import en from '@/i18n/en/common.json';
 
 describe('Header', () => {
-	it("is the page's banner, with one navigation area: the section links", () => {
+	it("is the page's banner, with no navigation landmark of its own: the sections are in the menu (0.7.1)", () => {
 		renderWithProviders(<Header />);
 
 		const banner = screen.getByRole('banner');
-		// two unnamed navigation areas couldn't be told apart (backport K36)
-		const navigation = within(banner).getByRole('navigation');
+		// two unnamed navigation areas couldn't be told apart (backport K36):
+		// the menu's section links are the one
+		expect(within(banner).queryByRole('navigation')).not.toBeInTheDocument();
 		expect(
-			within(navigation).getByRole('link', { name: en.NAVIGATION.TYPE })
-		).toBeInTheDocument();
+			within(banner).queryByRole('link', { name: en.NAVIGATION.BROWSE })
+		).not.toBeInTheDocument();
+		expect(
+			within(banner).getAllByRole('button', { name: en.NAVIGATION.MENU })
+		).toHaveLength(2);
 	});
 });

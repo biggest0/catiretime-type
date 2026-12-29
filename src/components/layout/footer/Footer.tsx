@@ -10,8 +10,8 @@ import { PARENT_SITE, SITE_NAME } from '@/constants/site';
  * The site footer, below every page: the app's name, its tagline and
  * Çatire's social links, then a bottom row with the copyright notice (whose
  * name links to Çatire Time) and the privacy link. Its links sit in a
- * `<div>`, not a `<nav>`: the section bar is the page's only navigation
- * landmark.
+ * `<div>`, not a `<nav>`: the menu's section links are the page's one
+ * unnamed navigation landmark.
  *
  * @returns The footer.
  */

@@ -11,7 +11,7 @@ const SECTIONS = [
 ];
 
 describe('BrowseNav', () => {
-	it('is a navigation landmark of its own, named apart from the section bar', () => {
+	it("is a navigation landmark of its own, named apart from the menu's section links", () => {
 		renderWithProviders(<BrowseNav sections={SECTIONS} />);
 
 		expect(

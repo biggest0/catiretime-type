@@ -7,6 +7,7 @@ import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { NavBar } from '@/components/layout/navBar/NavBar';
 import { APP_VERSION } from '@/config/config';
 import { PAGE_ROUTES } from '@/constants/routes';
+import { SITE_NAME } from '@/constants/site';
 import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
@@ -25,22 +26,21 @@ afterEach(async () => {
 	localStorage.clear();
 });
 
-/** The media query `NavBar` listens to: Tailwind's `md` breakpoint. */
+/** Tailwind's `md` breakpoint, where the brand row's two versions swap. */
 const MD_UP = '(min-width: 48rem)';
 
 type MediaListener = (event: { matches: boolean }) => void;
 
 /**
- * Replaces `matchMedia` with a fake screen that starts narrow and can be
- * widened. Every other query (the OS theme) reports no match.
+ * Replaces `matchMedia` with a screen of one width, which a test can
+ * change, as a turned tablet does. Every other query (the OS theme) reports no match.
  *
- * @returns A function that widens the screen to `md` and tells the `md`
- *   listeners, as the browser does when a tablet turns sideways.
+ * @param wide - Whether the screen starts at `md` or wider.
+ * @returns A function that sets the width again: `true` for `md` and up.
  */
-function mockNarrowScreen(): () => void {
+function mockScreen(wide: boolean): (wide: boolean) => void {
 	const mdListeners = new Set<MediaListener>();
-	let isMdUp = false;
-
+	let isMdUp = wide;
 	vi.spyOn(window, 'matchMedia').mockImplementation(
 		(query: string) =>
 			({
@@ -56,46 +56,121 @@ function mockNarrowScreen(): () => void {
 				},
 			}) as unknown as MediaQueryList
 	);
-
-	return () => {
-		isMdUp = true;
-		mdListeners.forEach((listener) => listener({ matches: true }));
+	// as the browser does when a tablet turns sideways: tell the listeners
+	return (nowWide) => {
+		isMdUp = nowWide;
+		mdListeners.forEach((listener) => listener({ matches: nowWide }));
 	};
 }
 
 /**
- * Renders the top row on the home page and opens the mobile menu.
+ * The two menu buttons, both on the page: CSS shows one version of the row
+ * at a time (the desktop's from `md`, the phone's below), and jsdom draws
+ * no CSS.
  *
- * @returns The menu dialog.
+ * @returns The desktop row's button, then the phone row's.
  */
-async function openMenu() {
-	renderWithProviders(<NavBar />);
-	await userEvent.click(screen.getByRole('button', { name: 'Toggle menu' }));
-	return screen.findByRole('dialog', { name: 'Navigation menu' });
+function menuButtons() {
+	const [wide, phone] = screen.getAllByRole('button', {
+		name: en.NAVIGATION.MENU,
+	});
+	return { wide, phone };
 }
 
-describe('NavBar mobile menu', () => {
-	it('opens a named menu with the sections, the account link and the version', async () => {
-		mockNarrowScreen();
+/**
+ * Whether one element comes before another in the page.
+ *
+ * @param first - The element that should come first.
+ * @param second - The one that should follow.
+ * @returns True when `first` is before `second`.
+ */
+const isBefore = (first: Element, second: Element) =>
+	Boolean(
+		first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING
+	);
+
+/**
+ * Renders the top row on the home page and opens the menu.
+ *
+ * @param from - Which button opens it: the phone row's or the desktop
+ *   row's (`md` and up).
+ * @returns The menu dialog.
+ */
+async function openMenu(from: 'phone' | 'wide' = 'phone') {
+	renderWithProviders(<NavBar />);
+	await userEvent.click(menuButtons()[from]);
+	return screen.findByRole('dialog', { name: en.NAVIGATION.MENU_LABEL });
+}
+
+describe('NavBar', () => {
+	it('starts each version of the brand row with the menu button, where the house icon was, the lines alone at every width (owner, 0.7.1)', () => {
+		renderWithProviders(<NavBar />);
+
+		const { wide, phone } = menuButtons();
+		const [wideWordmark, phoneWordmark] = screen.getAllByRole('link', {
+			name: SITE_NAME,
+		});
+		expect(isBefore(wide, wideWordmark)).toBe(true);
+		expect(isBefore(phone, phoneWordmark)).toBe(true);
+		// the name is the button's own text, hidden from the eye in both:
+		// the three lines say it (owner: "users know enough what the icon
+		// means")
+		expect(within(phone).getByText(en.NAVIGATION.MENU)).toHaveClass('sr-only');
+		expect(within(wide).getByText(en.NAVIGATION.MENU)).toHaveClass('sr-only');
+		expect(phone).not.toHaveAttribute('aria-label');
+		expect(wide).not.toHaveAttribute('aria-label');
+	});
+
+	it("ends the phone's row with the account icon, the menu button's old place (owner, 0.7.1)", () => {
+		renderWithProviders(<NavBar />);
+
+		const [, phoneWordmark] = screen.getAllByRole('link', { name: SITE_NAME });
+		// the desktop row's icon, then the phone row's
+		const accountLinks = screen.getAllByRole('link', { name: 'Log In' });
+		expect(accountLinks).toHaveLength(2);
+		expect(isBefore(phoneWordmark, accountLinks[1])).toBe(true);
+		expect(
+			screen.queryByRole('link', { name: 'Home' })
+		).not.toBeInTheDocument();
+	});
+});
+
+describe('NavBar menu', () => {
+	it('opens a named menu with the sections in a navigation landmark, the account link and the version', async () => {
+		mockScreen(false);
 		const menu = await openMenu();
 
+		const sections = within(menu).getByRole('navigation');
 		// the home page is the current one
 		expect(
-			within(menu).getByRole('link', { name: en.NAVIGATION.TYPE })
+			within(sections).getByRole('link', { name: en.NAVIGATION.TYPE })
 		).toHaveAttribute('aria-current', 'page');
 		expect(
-			within(menu).getByRole('link', { name: en.NAVIGATION.BROWSE })
+			within(sections).getByRole('link', { name: en.NAVIGATION.BROWSE })
 		).not.toHaveAttribute('aria-current');
 		// Stats is for signed-in visitors only (plan 7.2e)
 		expect(
-			within(menu).queryByRole('link', { name: en.NAVIGATION.STATS })
+			within(sections).queryByRole('link', { name: en.NAVIGATION.STATS })
+		).not.toBeInTheDocument();
+		// the account link isn't a section
+		expect(
+			within(sections).queryByRole('link', { name: 'Log In' })
 		).not.toBeInTheDocument();
 		expect(within(menu).getByRole('link', { name: 'Log In' })).toBeVisible();
 		expect(within(menu).getByText(APP_VERSION)).toBeInTheDocument();
 	});
 
+	it("opens the same menu from the desktop row's button", async () => {
+		mockScreen(true);
+		const menu = await openMenu('wide');
+
+		expect(
+			within(menu).getByRole('link', { name: en.NAVIGATION.TYPE })
+		).toBeInTheDocument();
+	});
+
 	it('adds Stats to the sections once signed in (plan 7.2e)', async () => {
-		mockNarrowScreen();
+		mockScreen(false);
 		session.signIn();
 		const menu = await openMenu();
 
@@ -106,15 +181,16 @@ describe('NavBar mobile menu', () => {
 	});
 
 	it("links to the sections in the visitor's language (plan 4.6, CK)", async () => {
-		mockNarrowScreen();
+		mockScreen(false);
 		await i18n.changeLanguage('fr');
 		renderWithProviders(<NavBar />, {
 			route: localePath(PAGE_ROUTES.HOME, 'fr'),
 		});
 
-		await userEvent.click(
-			screen.getByRole('button', { name: fr.NAVIGATION.TOGGLE_MENU })
-		);
+		const [phone] = screen.getAllByRole('button', {
+			name: fr.NAVIGATION.MENU,
+		});
+		await userEvent.click(phone);
 		const menu = await screen.findByRole('dialog', {
 			name: fr.NAVIGATION.MENU_LABEL,
 		});
@@ -127,25 +203,28 @@ describe('NavBar mobile menu', () => {
 		).toHaveAttribute('href', localePath(PAGE_ROUTES.BROWSE, 'fr'));
 	});
 
-	it('tells screen readers that its button opens a dialog, and when', async () => {
-		mockNarrowScreen();
+	it('tells screen readers that both buttons open a dialog, and when', async () => {
+		mockScreen(false);
 		renderWithProviders(<NavBar />);
-		const menuButton = screen.getByRole('button', { name: 'Toggle menu' });
-		expect(menuButton).toHaveAttribute('aria-haspopup', 'dialog');
-		expect(menuButton).toHaveAttribute('aria-expanded', 'false');
+		for (const button of Object.values(menuButtons())) {
+			expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+			expect(button).toHaveAttribute('aria-expanded', 'false');
+		}
 
-		await userEvent.click(menuButton);
-		await screen.findByRole('dialog', { name: 'Navigation menu' });
+		await userEvent.click(menuButtons().phone);
+		await screen.findByRole('dialog', { name: en.NAVIGATION.MENU_LABEL });
 
-		// the open menu hides everything else from screen readers, its button
-		// included, so it's found by its element
-		expect(
-			document.querySelector('button[aria-haspopup="dialog"]')
-		).toHaveAttribute('aria-expanded', 'true');
+		// the open menu hides everything else from screen readers, the
+		// buttons included, so they're found by their element
+		const buttons = document.querySelectorAll('button[aria-haspopup="dialog"]');
+		expect(buttons).toHaveLength(2);
+		for (const button of buttons) {
+			expect(button).toHaveAttribute('aria-expanded', 'true');
+		}
 	});
 
 	it('closes when a link in it is followed, even to the current page', async () => {
-		mockNarrowScreen();
+		mockScreen(false);
 		const menu = await openMenu();
 
 		await userEvent.click(
@@ -158,7 +237,7 @@ describe('NavBar mobile menu', () => {
 	});
 
 	it('stays open when a language is picked in it, now in that language', async () => {
-		mockNarrowScreen();
+		mockScreen(false);
 		const menu = await openMenu();
 
 		// on the home page, this also moves to its French address (plan 4.6,
@@ -175,8 +254,8 @@ describe('NavBar mobile menu', () => {
 		).toBeInTheDocument();
 	});
 
-	it('closes from its close button and gives focus back to the menu button', async () => {
-		mockNarrowScreen();
+	it("closes from its close button and gives focus back to the phone row's button on a phone", async () => {
+		mockScreen(false);
 		const menu = await openMenu();
 
 		await userEvent.click(within(menu).getByRole('button', { name: 'Close' }));
@@ -185,19 +264,33 @@ describe('NavBar mobile menu', () => {
 			expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 		);
 		// focus comes back a moment after the menu has gone
-		await waitFor(() =>
-			expect(screen.getByRole('button', { name: 'Toggle menu' })).toHaveFocus()
-		);
+		await waitFor(() => expect(menuButtons().phone).toHaveFocus());
 	});
 
-	it('closes when the screen widens to md', async () => {
-		const widenToMd = mockNarrowScreen();
-		await openMenu();
+	it("gives focus back to the desktop row's button from md", async () => {
+		mockScreen(true);
+		const menu = await openMenu('wide');
 
-		widenToMd();
+		await userEvent.click(within(menu).getByRole('button', { name: 'Close' }));
 
 		await waitFor(() =>
 			expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 		);
+		await waitFor(() => expect(menuButtons().wide).toHaveFocus());
+	});
+
+	it('stays open when the screen widens to md, its button there too (K39 no longer applies), and gives focus to the one shown', async () => {
+		const resize = mockScreen(false);
+		const menu = await openMenu();
+
+		resize(true);
+		// a moment for the menu to close, as it did before 0.7.1
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(
+			screen.getByRole('dialog', { name: en.NAVIGATION.MENU_LABEL })
+		).toBeInTheDocument();
+
+		await userEvent.click(within(menu).getByRole('button', { name: 'Close' }));
+		await waitFor(() => expect(menuButtons().wide).toHaveFocus());
 	});
 });

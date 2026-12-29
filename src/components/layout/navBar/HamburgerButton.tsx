@@ -20,7 +20,13 @@ interface HamburgerButtonProps {
 }
 
 /**
- * The three-line button that opens the mobile menu.
+ * The three-line button that opens the menu (the pages, the account,
+ * language, style and theme), at the left of the brand row. Two of them
+ * are on the page, one per version of the row, the same at every width:
+ * the lines alone, in a 24px box like the row's other icons (owner, 0.7.1:
+ * "users know enough what the icon means"). "Menu" is its name, as its own
+ * text hidden from the eye: the word a visitor says for it, with voice
+ * control too.
  *
  * @param props.isOpen - Whether the menu is open (draws an X).
  * @param props.onClick - Opens or closes the menu.
@@ -40,18 +46,23 @@ export function HamburgerButton({
 			ref={ref}
 			type="button"
 			onClick={onClick}
-			aria-label={t('NAVIGATION.TOGGLE_MENU')}
 			// what base-ui's own dialog trigger tells screen readers: it opens
 			// a dialog, and whether that dialog is open
 			aria-haspopup="dialog"
 			aria-expanded={isOpen}
-			className="flex h-6 w-6 cursor-pointer flex-col items-center justify-center"
+			className="flex h-6 w-6 cursor-pointer items-center justify-center"
 		>
-			<span className={cn(LINE, isOpen && 'translate-y-1.5 rotate-45')} />
-			<span className={cn(LINE, 'mt-1', isOpen && 'opacity-0')} />
 			<span
-				className={cn(LINE, 'mt-1', isOpen && '-translate-y-1.5 -rotate-45')}
-			/>
+				aria-hidden="true"
+				className="flex size-6 flex-col items-center justify-center"
+			>
+				<span className={cn(LINE, isOpen && 'translate-y-1.5 rotate-45')} />
+				<span className={cn(LINE, 'mt-1', isOpen && 'opacity-0')} />
+				<span
+					className={cn(LINE, 'mt-1', isOpen && '-translate-y-1.5 -rotate-45')}
+				/>
+			</span>
+			<span className="sr-only">{t('NAVIGATION.MENU')}</span>
 		</button>
 	);
 }

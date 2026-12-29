@@ -26,12 +26,11 @@
     "OTHER": "Autre"
   },
   "NAVIGATION": {
-    "HOME": "Accueil",
     "TYPE": "Taper",
     "BROWSE": "Parcourir",
     "STATS": "Stats",
     "SKIP_TO_CONTENT": "Passer au contenu principal",
-    "TOGGLE_MENU": "Ouvrir le menu",
+    "MENU": "Menu",
     "MENU_LABEL": "Menu de navigation"
   },
   "THEME": {

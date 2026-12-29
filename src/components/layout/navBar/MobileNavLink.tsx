@@ -11,9 +11,9 @@ interface MobileNavLinkProps {
 }
 
 /**
- * A full-width link in the mobile menu. The link to the current page is
- * amber, underlined and `aria-current="page"`, like the section bar's. The
- * menu closes by itself on any navigation (see `NavBar`), so the link needs
+ * A full-width link in the menu. The link to the current page is amber,
+ * underlined (Classic) or bold (Modern) and `aria-current="page"`. The
+ * menu closes by itself on any navigation (see `Header`), so the link needs
  * no click handler.
  *
  * @param props.linkTo - Where it goes (a path from `routes.ts`).

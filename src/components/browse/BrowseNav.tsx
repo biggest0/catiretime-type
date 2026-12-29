@@ -20,8 +20,8 @@ interface BrowseNavProps {
 /**
  * The row of links at the top of Browse that takes visitors to a section
  * (owner, 11f): News now, each other kind as it's built (Phase 12). A
- * navigation landmark of its own, named apart from the section bar (only
- * one `<nav>` may go unnamed). Each link keeps the list's category and
+ * navigation landmark of its own, named apart from the menu's section links
+ * (only one `<nav>` may go unnamed). Each link keeps the list's category and
  * page, and carries `IN_PAGE_NAVIGATION`: the page then puts focus on the
  * section's heading, which scrolls it into view (`RouteFocus` would have
  * put it on the page's own heading).

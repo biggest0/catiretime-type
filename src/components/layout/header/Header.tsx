@@ -1,9 +1,10 @@
-import { SectionBar } from '@/components/layout/header/SectionBar';
 import { NavBar } from '@/components/layout/navBar/NavBar';
 
 /**
- * The site header: the brand row and the section links, stuck to the top of
- * the window as the page scrolls. Render it once, inside the router.
+ * The site header: the brand row, its menu button opening the menu that
+ * holds the pages (owner, 0.7.1: the section bar under the row until
+ * then), stuck to the top of the window as the page scrolls. Render it
+ * once, inside the router.
  *
  * @returns The header.
  */
@@ -24,7 +25,6 @@ export function Header() {
 		<header className="sticky top-0 z-30 bg-background supports-backdrop-filter:bg-background-glass supports-backdrop-filter:backdrop-blur-lg">
 			<div className="mx-auto w-full max-w-page px-4">
 				<NavBar />
-				<SectionBar />
 			</div>
 		</header>
 	);

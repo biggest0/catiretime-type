@@ -21,8 +21,8 @@ import { homeAddress } from './support/home';
 // main.tsx loads i18n and that i18n catches the language it picks at
 // startup, and that a language the app doesn't support never reaches the
 // page. The next pick a language in the app, from the header and from the
-// phone's menu. The last check that French labels fit their buttons, and
-// the section bar fits, on the narrowest screen.
+// menu. The last check that French labels fit their buttons, and the
+// menu's links fit, on the narrowest screen.
 
 test.beforeEach(async ({ page }) => {
 	await stubAnonymousVisitor(page);
@@ -36,8 +36,9 @@ test.beforeEach(async ({ page }) => {
  */
 async function expectFrenchHomePage(page: Page) {
 	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+	// the account link's name: the menu button's ("Menu") is the same in both
 	await expect(
-		page.getByRole('navigation').getByRole('link', { name: fr.NAVIGATION.TYPE })
+		page.getByRole('banner').getByRole('link', { name: fr.AUTH.LOGIN })
 	).toBeVisible();
 	await expect(
 		page.getByRole('heading', { level: 1, name: fr.SEO.HOME.TITLE })
@@ -213,11 +214,16 @@ test('links on the French home page stay in French', async ({ page }) => {
 	await page.goto('/fr/');
 	await expectFrenchHomePage(page);
 
-	// the wordmark, then the section bar's link: the same page, same language
+	// the wordmark, then the menu's link: the same page, same language
 	await page.getByRole('link', { name: SITE_NAME }).click();
 	await expectFrenchHomePage(page);
 	expect(new URL(page.url()).pathname).toBe('/fr/');
 	await page
+		.getByRole('banner')
+		.getByRole('button', { name: fr.NAVIGATION.MENU })
+		.click();
+	await page
+		.getByRole('dialog')
 		.getByRole('navigation')
 		.getByRole('link', { name: fr.NAVIGATION.TYPE })
 		.click();
@@ -225,12 +231,12 @@ test('links on the French home page stay in French', async ({ page }) => {
 	expect(new URL(page.url()).pathname).toBe('/fr/');
 });
 
-test("the phone menu's language row translates the page, menu included", async ({
+test("the menu's language row translates the page, menu included", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 375, height: 812 });
 	await page.goto('/');
-	await page.getByRole('button', { name: 'Toggle menu' }).click();
+	await page.getByRole('button', { name: en.NAVIGATION.MENU }).click();
 	const menu = page.getByRole('dialog');
 
 	// "Language" unfolds the languages beside it
@@ -360,10 +366,11 @@ for (const [path, signedIn, state] of [
 	});
 }
 
-// The section bar never scrolls sideways (owner, L1) and never wraps a name
-// (`whitespace-nowrap`): French in Classic's spaced capitals is its widest
-// case. Signed in, the bar is at its longest (Stats joins it, plan 7.2e).
-test(`the section bar fits at ${NARROWEST} px in French Classic`, async ({
+// The menu's links never scroll sideways (owner, L1, the section bar's
+// rule until 0.7.1, when its links moved into the menu): French in Classic
+// is the widest case. Signed in, the list is at its longest (Stats joins
+// it, plan 7.2e).
+test(`the menu's links fit at ${NARROWEST} px in French Classic`, async ({
 	page,
 }) => {
 	await stubSignedInVisitor(page);
@@ -375,16 +382,19 @@ test(`the section bar fits at ${NARROWEST} px in French Classic`, async ({
 	}, APP_SETTING);
 	await page.setViewportSize({ width: NARROWEST, height: 760 });
 	await page.goto('/fr/');
-	const sections = page.getByRole('navigation');
-	// its last link: once it shows, the bar holds every section
+	await page
+		.getByRole('banner')
+		.getByRole('button', { name: fr.NAVIGATION.MENU })
+		.click();
+	const sections = page.getByRole('dialog').getByRole('navigation');
+	// its last link: once it shows, the menu holds every section
 	await expect(
 		sections.getByRole('link', { name: fr.NAVIGATION.STATS })
 	).toBeVisible();
 	// measured in the page's own fonts: the fallbacks have other widths
 	await page.evaluate(() => document.fonts.ready);
 
-	// each section link drawn past either end of the bar's lines (centred
-	// links that don't fit spill over both, and past the screen after that)
+	// each section link drawn past either side of the list
 	const outside = await sections.evaluate((nav) => {
 		const bar = nav.getBoundingClientRect();
 		return [...nav.querySelectorAll('a')].flatMap((link) => {

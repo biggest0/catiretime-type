@@ -631,16 +631,26 @@ for (const viewport of [
 		await page.goto(ARTICLE_ADDRESS);
 		await expect(page.getByRole('textbox')).toBeAttached();
 
-		// as wide as the header's section bar, its lines edge to edge
+		// as wide as the header's column, its line edge to edge: the header's
+		// box less its padding
 		const window = page
 			.locator('main [aria-hidden="true"].overflow-hidden')
 			.filter({ has: page.locator('[data-index]') });
 		const [text, bar] = await Promise.all([
 			window.boundingBox(),
-			page.getByRole('banner').getByRole('navigation').boundingBox(),
+			page
+				.getByRole('banner')
+				.locator(':scope > div')
+				.evaluate((column) => {
+					const box = column.getBoundingClientRect();
+					const style = getComputedStyle(column);
+					const left = parseFloat(style.paddingLeft);
+					const right = parseFloat(style.paddingRight);
+					return { x: box.x + left, width: box.width - left - right };
+				}),
 		]);
-		expect(text!.x).toBeCloseTo(bar!.x, 0);
-		expect(text!.width).toBeCloseTo(bar!.width, 0);
+		expect(text!.x).toBeCloseTo(bar.x, 0);
+		expect(text!.width).toBeCloseTo(bar.width, 0);
 
 		// room between the row above (its last line, the credit since
 		// 0.7.1) and the text, and between the text's rows (the bar, the

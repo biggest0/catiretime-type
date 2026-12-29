@@ -63,7 +63,8 @@ afterEach(async () => {
  * out: going to another language is its job.
  *
  * @returns One language per such link, in page order. Example: `['fr',
- *   'fr', 'fr']` for the wordmark, the house icon and the section bar.
+ *   'fr']` for the wordmark, in the brand row's two versions (the menu's
+ *   links show only while it's open; the house icon went in 0.7.1).
  */
 function languagesOfLinks() {
 	const pageLanguage = document.documentElement.lang;
@@ -184,8 +185,8 @@ describe('App', () => {
 			await screen.findByRole('heading', { level: 1 });
 
 			const languages = languagesOfLinks();
-			// the wordmark, the house icon and the section bar at least
-			expect(languages.length).toBeGreaterThanOrEqual(3);
+			// the wordmark, in both versions of the brand row
+			expect(languages.length).toBeGreaterThanOrEqual(2);
 			expect(new Set(languages)).toEqual(new Set(['fr']));
 		}
 	);
@@ -246,8 +247,9 @@ describe('App', () => {
 		renderApp('/');
 		expect(screen.getByText("This page didn't load.")).toBeInTheDocument();
 
-		// signed out, the header's account icon links to the login page
-		await userEvent.click(screen.getByRole('link', { name: 'Log In' }));
+		// signed out, the header's account icon links to the login page (one
+		// in each version of the brand row: jsdom draws no CSS)
+		await userEvent.click(screen.getAllByRole('link', { name: 'Log In' })[0]);
 
 		expect(
 			await screen.findByRole('heading', {
@@ -279,7 +281,7 @@ describe('App', () => {
 		// the frame breaks on the next page. A link, so the router gives that
 		// page its own history entry (entries pushed by hand all share one key)
 		footer.crashes = true;
-		await userEvent.click(screen.getByRole('link', { name: 'Log In' }));
+		await userEvent.click(screen.getAllByRole('link', { name: 'Log In' })[0]);
 		expect(
 			await screen.findByText("This page didn't load.")
 		).toBeInTheDocument();

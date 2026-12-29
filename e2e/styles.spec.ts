@@ -13,7 +13,7 @@ import {
 } from './support/stubApi';
 
 // The two visual styles' type, in the built app (plan 3.2b). Classic sets
-// labels (buttons, page titles, the section bar) in spaced
+// labels (buttons, page titles, the menu's headings) in spaced
 // capitals and underlines the current page or choice; Modern shows labels
 // as written and makes the current one bold (owner). The wordmark is in
 // capitals in both. And buttons as drawn, in each style and theme: the main
@@ -252,32 +252,14 @@ for (const style of ['classic', 'modern'] as const) {
 			});
 		}
 
-		test('the current section', async ({ page }) => {
-			await page.setViewportSize({ width: 1280, height: 800 });
-			await useStyle(page, style);
-			await page.goto('/');
-			const home = page
-				.getByRole('navigation')
-				.getByRole('link', { name: en.NAVIGATION.TYPE });
-
-			// Classic keeps the section bar's weight (500) on the current one
-			expect(await typeOf(home)).toMatchObject({
-				...EXPECTED[style].current,
-				...(style === 'classic' ? { weight: '500' } : {}),
-			});
-			expect(await typeOf(home)).toMatchObject({
-				case: EXPECTED[style].title.case,
-			});
-		});
-
-		test("the mobile menu's current page and language", async ({ page }) => {
+		// the current page is marked only here since 0.7.1, when the header's
+		// section bar gave way to the menu
+		test("the menu's current page and language", async ({ page }) => {
 			await page.setViewportSize({ width: 375, height: 800 });
 			await useStyle(page, style);
 			await page.goto('/');
 
-			await page
-				.getByRole('button', { name: en.NAVIGATION.TOGGLE_MENU })
-				.click();
+			await page.getByRole('button', { name: en.NAVIGATION.MENU }).click();
 			const menu = page.getByRole('dialog');
 			const home = menu.getByRole('link', { name: en.NAVIGATION.TYPE });
 			await expect(home).toBeVisible();

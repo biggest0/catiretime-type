@@ -176,7 +176,7 @@ export default function HomePage() {
 	};
 
 	return (
-		// the screen less the header (its clearance, 7.25rem: a few px more
+		// the screen less the header (its clearance, 4.75rem: a few px more
 		// than the header itself, so the text sits a little above the middle)
 		<section className="py-6 md:flex md:min-h-[calc(100svh-var(--header-clearance))] md:flex-col md:justify-center">
 			{/* no description: PageMeta uses the home description by default */}

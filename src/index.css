@@ -47,21 +47,23 @@
 
 	/* the room the sticky header takes at the top of the window, kept clear
 	   when the browser scrolls a focused control into view (scroll-padding-top
-	   on <html>, below). The header is 5.75rem on phones and 6.125rem from md
-	   (92 and 98 px, measured in both styles); this adds the focus ring's 4px
-	   and about 0.7rem for Safari, which lines up a text field's text, not
-	   its box, with this edge (TextField's py-2 above the text). If the
-	   header grows (more sections, a second row), raise this:
-	   e2e/focus.spec.ts fails when it no longer fits. */
-	--header-clearance: 7.25rem;
+	   on <html>, below). The header is the brand row and its line: 3.625rem
+	   on phones and 3.75rem from md (58 and 60 px, measured in both styles
+	   and all three browsers; 92 and 98 with the section bar under it, until
+	   0.7.1); this adds the focus ring's 4px and about 0.7rem for Safari,
+	   which lines up a text field's text, not its box, with this edge
+	   (TextField's py-2 above the text). If the header grows (a second row,
+	   bigger type), raise this: e2e/focus.spec.ts fails when it no longer
+	   fits. */
+	--header-clearance: 4.75rem;
 
 	/* corner radius: rounded-sm … rounded-4xl are all derived from it (see
 	   @theme inline), so this one value rounds or squares every corner.
 	   0rem keeps the square newspaper look; the same in both themes */
 	--radius: 0rem;
 
-	/* labels: the text a style sets apart (buttons, page titles, the
-	   section bar, menu headings). Classic: capitals, spaced out, at a
+	/* labels: the text a style sets apart (buttons, page titles, menu
+	   headings). Classic: capitals, spaced out, at a
 	   small size on buttons and menu items. The wordmark is in capitals in
 	   every style (owner). Used through the label-case, label-size,
 	   label-tracking and button-tracking utilities (after @theme) */
@@ -71,7 +73,7 @@
 	--label-tracking: 0.05em; /* = tracking-wider: menus, the side panel's title */
 	--button-tracking: 0.1em; /* = tracking-widest */
 
-	/* the current page or choice (section bar, mobile menu, language list):
+	/* the current page or choice (the menu's pages, its language list):
 	   underlined. It keeps its own weight: --current-weight isn't set
 	   here, so the current-item utility falls back to inherit */
 	--current-line: underline;
