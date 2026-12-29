@@ -7,8 +7,9 @@ import { useNavSections } from '@/hooks/useNavSections';
 import { localePath } from '@/i18n/languageAddress';
 
 /**
- * The mobile menu's section links, one per section the visitor sees
- * (`useNavSections()`, the same as the section bar).
+ * The menu's section links, one per section the visitor sees
+ * (`useNavSections()`): the only place they're shown since 0.7.1, when the
+ * header's section bar gave way to the menu (owner).
  *
  * @returns The links, stacked.
  */
@@ -25,7 +26,8 @@ export function NavigationLinks() {
 					key={path}
 					linkTo={localePath(path, language)}
 					linkLabel={t(labelKey)}
-					// current only at its own address, as in the section bar
+					// current only at its own address: `/` is under nothing, but
+					// `/fr/browse/` is under `/fr/`
 					end={path === PAGE_ROUTES.HOME}
 				/>
 			))}

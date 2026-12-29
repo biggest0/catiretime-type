@@ -27,18 +27,24 @@ interface TextSearchProps {
 }
 
 /**
- * The search on the row above the text (plan 11g-3b): a field named for
- * the kind shown ("Search the news", "Search Practice texts"; its hint the
- * same words, as it has no room for a visible label), then its button
- * (Enter searches too), then ✕: "Clear the search" with one on, "Close the
- * search" on a phone with none. It holds 200 characters (the backend's,
- * `SEARCH_MAX_LENGTH`), and what's sent is `cleanSearch`ed; a `<form>`
- * with `role="search"`, so screen readers list it as the page's search.
+ * The search in the row of choices, in the header's bar (plan 11g-3b,
+ * 0.7.1): a field named for the kind shown ("Search the news", "Search
+ * Practice texts"; its hint the same words, as it has no room for a visible
+ * label), with its icons inside its box (owner, 0.7.1): 🔍 at its start,
+ * drawn only (Enter, or a phone's Search key, sends: a form of one field
+ * sends on Enter, HTML's implicit submission), and ✕ at its end once
+ * something's typed or a search is on: "Clear the search" (with one on,
+ * it's cleared; with only text typed, the field is emptied, focus kept in
+ * it), or "Close the search" on a phone's open field with nothing in it.
+ * It holds 200 characters (the backend's, `SEARCH_MAX_LENGTH`), and what's
+ * sent is `cleanSearch`ed; a `<form>` with `role="search"`, so screen
+ * readers list it as the page's search.
  *
- * Always shown from tablet width (owner, 11g-3b: 1a); on a phone only once
- * opened or with a search on (2a: the row then holds it alone). The text
- * typed starts as the search on, and goes back to it when another comes
- * (adjusting state while rendering).
+ * Always shown from tablet width, about 320 px wide beside the kind (owner,
+ * 11g-3b: 1a; 0.7.1); on a phone only once opened or with a search on (2a:
+ * the row then holds it alone, across it). The text typed starts as the
+ * search on, and goes back to it when another comes (adjusting state while
+ * rendering).
  *
  * @param props - Its id, the kind, the search, whether it shows on a
  *   phone, its field's ref, and what to tell.
@@ -66,6 +72,10 @@ export default function TextSearch({
 		kind === 'practice' ? 'TYPING.SEARCH_PRACTICE' : 'TYPING.SEARCH_ARTICLE'
 	);
 	const searching = search !== null;
+	const typed = draft !== '';
+	// ✕: clear (a search on, or text typed), or close (a phone, nothing in it)
+	const clears = searching || typed;
+	const xName = t(clears ? 'TYPING.SEARCH_CLEAR' : 'TYPING.SEARCH_CLOSE');
 
 	return (
 		<form
@@ -76,10 +86,16 @@ export default function TextSearch({
 				onSubmit(cleanSearch(draft));
 			}}
 			className={cn(
-				'min-w-0 flex-1 items-center gap-1 md:flex',
-				shownOnPhone ? 'flex' : 'max-md:hidden'
+				'relative min-w-0 items-center md:flex md:w-80',
+				// across the row on a phone only: from md it keeps its width
+				shownOnPhone ? 'flex max-md:flex-1' : 'max-md:hidden'
 			)}
 		>
+			{/* drawn only, over the field's start: Enter sends */}
+			<LuSearch
+				aria-hidden="true"
+				className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
+			/>
 			<input
 				ref={inputRef}
 				type="search"
@@ -91,31 +107,28 @@ export default function TextSearch({
 				placeholder={name}
 				autoComplete="off"
 				enterKeyHint="search"
-				// the browser's own ✕ hidden: the form has its own
-				className="h-9 min-w-0 flex-1 truncate rounded-lg bg-muted px-3 text-sm text-foreground placeholder:text-placeholder forced-colors:border [&::-webkit-search-cancel-button]:appearance-none"
+				// room for the icons over it; the browser's own ✕ hidden: the
+				// form has its own
+				className="h-9 w-full min-w-0 flex-1 truncate rounded-lg bg-muted pr-9 pl-9 text-sm text-foreground placeholder:text-placeholder forced-colors:border [&::-webkit-search-cancel-button]:appearance-none"
 			/>
-			<Button
-				type="submit"
-				variant="ghost"
-				size="icon-sm"
-				aria-label={t('TYPING.SEARCH')}
-				title={t('TYPING.SEARCH')}
-			>
-				<LuSearch aria-hidden="true" />
-			</Button>
 			<Button
 				type="button"
 				variant="ghost"
-				size="icon-sm"
-				aria-label={t(
-					searching ? 'TYPING.SEARCH_CLEAR' : 'TYPING.SEARCH_CLOSE'
-				)}
-				title={t(searching ? 'TYPING.SEARCH_CLEAR' : 'TYPING.SEARCH_CLOSE')}
-				// with none on, only a phone's open field has it
-				className={searching ? undefined : 'md:hidden'}
-				onClick={searching ? onClear : onClose}
+				size="icon-xs"
+				aria-label={xName}
+				title={xName}
+				// over the field's end; with nothing in it, only a phone's open
+				// field has it (to close)
+				className={cn('absolute right-1', !clears && 'md:hidden')}
+				onClick={() => {
+					if (searching) onClear();
+					else if (typed) {
+						setDraft('');
+						inputRef.current?.focus();
+					} else onClose();
+				}}
 			>
-				<LuX aria-hidden="true" />
+				<LuX aria-hidden="true" className="size-4" />
 			</Button>
 		</form>
 	);

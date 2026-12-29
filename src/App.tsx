@@ -10,6 +10,7 @@ import { LanguageSuggestion } from '@/components/layout/navigation/LanguageSugge
 import { RouteFocus } from '@/components/layout/navigation/RouteFocus';
 import { ScrollToTop } from '@/components/layout/navigation/ScrollToTop';
 import { SkipLink } from '@/components/layout/navigation/SkipLink';
+import { PageBarProvider } from '@/contexts/PageBarProvider';
 import {
 	LOCALIZED_PAGES,
 	PAGE_ROUTES,
@@ -101,76 +102,80 @@ function AppLayout() {
 
 	return (
 		<RouteErrorBoundary resetKey={location.key}>
-			<SkipLink />
-			<Header />
-			<main
-				id={MAIN_CONTENT_ID}
-				className="mx-auto min-h-screen w-full max-w-page bg-background px-4 transition-colors duration-200"
-			>
-				{/* After a navigation: back to the top, then focus on the new
+			{/* the header's bar, which a page can fill with its own controls
+			    (0.7.1): around the header and <main>, so both reach it */}
+			<PageBarProvider>
+				<SkipLink />
+				<Header />
+				<main
+					id={MAIN_CONTENT_ID}
+					className="mx-auto min-h-screen w-full max-w-page bg-background px-4 transition-colors duration-200"
+				>
+					{/* After a navigation: back to the top, then focus on the new
 				    page's heading */}
-				<ScrollToTop />
-				<RouteFocus />
-				{/* "Aussi en français": the page in the visitor's own language,
+					<ScrollToTop />
+					<RouteFocus />
+					{/* "Aussi en français": the page in the visitor's own language,
 				    when its address has another (plan 4.6, CK) */}
-				<LanguageSuggestion visitorLanguage={VISITOR_LANGUAGE} />
-				{/* Outside Suspense, so it also catches a page file that fails to
+					<LanguageSuggestion visitorLanguage={VISITOR_LANGUAGE} />
+					{/* Outside Suspense, so it also catches a page file that fails to
 				    load: a tab left open across a deploy asks for files that are
 				    gone. */}
-				<RouteErrorBoundary resetKey={location.key}>
-					<Suspense fallback={<LoadingOverlay loading />}>
-						<Routes>
-							{/* The pages meant for search, in every language: `/` and
+					<RouteErrorBoundary resetKey={location.key}>
+						<Suspense fallback={<LoadingOverlay loading />}>
+							<Routes>
+								{/* The pages meant for search, in every language: `/` and
 							    `/browse/` in English, `/fr/` and `/fr/browse/` in French
 							    (plan 4.6, CK; D21) */}
-							{localizedRoutes(PAGE_ROUTES.HOME, <HomePage />)}
-							{localizedRoutes(PAGE_ROUTES.BROWSE, <BrowsePage />)}
-							{/* signed-in visitors only */}
-							<Route
-								path={PAGE_ROUTES.ACCOUNT}
-								element={
-									<RequireAuth>
-										<AccountPage />
-									</RequireAuth>
-								}
-							/>
-							<Route
-								path={PAGE_ROUTES.STATS}
-								element={
-									<RequireAuth>
-										<StatsPage />
-									</RequireAuth>
-								}
-							/>
-							<Route path={PAGE_ROUTES.LOGIN} element={<LoginPage />} />
-							<Route path={PAGE_ROUTES.REGISTER} element={<RegisterPage />} />
-							<Route
-								path={PAGE_ROUTES.GOOGLE_CALLBACK}
-								element={<GoogleCallbackPage />}
-							/>
-							<Route
-								path={PAGE_ROUTES.VERIFY_EMAIL}
-								element={<EmailVerificationPage />}
-							/>
-							<Route
-								path={PAGE_ROUTES.RESET_PASSWORD}
-								element={<ResetPasswordPage />}
-							/>
-							<Route
-								path={ROUTE_PATTERNS.NEW_PASSWORD}
-								element={<NewPasswordPage />}
-							/>
-							<Route
-								path={PAGE_ROUTES.PRIVACY}
-								element={<PrivacyPolicyPage />}
-							/>
-							{/* Every other address */}
-							<Route path="*" element={<NotFoundPage />} />
-						</Routes>
-					</Suspense>
-				</RouteErrorBoundary>
-			</main>
-			<Footer />
+								{localizedRoutes(PAGE_ROUTES.HOME, <HomePage />)}
+								{localizedRoutes(PAGE_ROUTES.BROWSE, <BrowsePage />)}
+								{/* signed-in visitors only */}
+								<Route
+									path={PAGE_ROUTES.ACCOUNT}
+									element={
+										<RequireAuth>
+											<AccountPage />
+										</RequireAuth>
+									}
+								/>
+								<Route
+									path={PAGE_ROUTES.STATS}
+									element={
+										<RequireAuth>
+											<StatsPage />
+										</RequireAuth>
+									}
+								/>
+								<Route path={PAGE_ROUTES.LOGIN} element={<LoginPage />} />
+								<Route path={PAGE_ROUTES.REGISTER} element={<RegisterPage />} />
+								<Route
+									path={PAGE_ROUTES.GOOGLE_CALLBACK}
+									element={<GoogleCallbackPage />}
+								/>
+								<Route
+									path={PAGE_ROUTES.VERIFY_EMAIL}
+									element={<EmailVerificationPage />}
+								/>
+								<Route
+									path={PAGE_ROUTES.RESET_PASSWORD}
+									element={<ResetPasswordPage />}
+								/>
+								<Route
+									path={ROUTE_PATTERNS.NEW_PASSWORD}
+									element={<NewPasswordPage />}
+								/>
+								<Route
+									path={PAGE_ROUTES.PRIVACY}
+									element={<PrivacyPolicyPage />}
+								/>
+								{/* Every other address */}
+								<Route path="*" element={<NotFoundPage />} />
+							</Routes>
+						</Suspense>
+					</RouteErrorBoundary>
+				</main>
+				<Footer />
+			</PageBarProvider>
 		</RouteErrorBoundary>
 	);
 }

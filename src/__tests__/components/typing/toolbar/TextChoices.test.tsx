@@ -1,9 +1,11 @@
-import { screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
+import { PageBarSlot } from '@/components/layout/header/PageBar';
+import type { Credit } from '@/components/typing/content/AttributionLine';
 import TextChoices, {
 	type ShownKind,
 } from '@/components/typing/toolbar/TextChoices';
@@ -48,24 +50,29 @@ function Address() {
 }
 
 /**
- * Renders the row for a kind, and the address.
+ * Renders the row for a kind, and the address; the header's bar first,
+ * where the row goes, as the header draws it above the page.
  *
  * @param kind - The kind of the text shown.
  * @param search - The search on, if any.
+ * @param credits - The text's credits, if it has any (an article's).
  * @returns Testing Library's result.
  */
 const renderRow = (
 	kind: ShownKind = 'practice',
-	search: string | null = null
+	search: string | null = null,
+	credits?: readonly Credit[]
 ) => {
 	searched = 0;
 	return renderWithProviders(
 		<>
+			<PageBarSlot />
 			<TextChoices
 				kind={kind}
 				search={search}
 				addressOf={addressOf}
 				onSearch={() => (searched += 1)}
+				credits={credits}
 			/>
 			<Address />
 		</>,
@@ -73,8 +80,20 @@ const renderRow = (
 	);
 };
 
-/** The kind's dropdown. */
+/** The kind's dropdown: base-ui's Select trigger, a button (owner, 0.7.1). */
 const dropdown = () => screen.getByRole('combobox', { name: en.TYPING.KIND });
+
+/**
+ * Chooses a kind as a pointer does: opens the dropdown's list, then clicks
+ * the kind.
+ *
+ * @param user - The test's user.
+ * @param name - The kind's name.
+ */
+async function chooseKind(user: UserEvent, name: string) {
+	await user.click(dropdown());
+	await user.click(await screen.findByRole('option', { name }));
+}
 
 afterEach(async () => {
 	await i18n.changeLanguage('en');
@@ -85,16 +104,29 @@ describe('TextChoices (plan 11g-3a)', () => {
 	it('shows the kind of the text, in a dropdown named for screen readers', () => {
 		renderRow('article');
 
-		expect(dropdown()).toHaveValue('article');
-		expect(dropdown()).toHaveDisplayValue(en.TYPING.KIND_ARTICLE);
+		expect(dropdown()).toHaveTextContent(en.TYPING.KIND_ARTICLE);
+		// the app's own list (owner, 0.7.1): a button opening it
+		expect(dropdown().tagName).toBe('BUTTON');
 	});
 
-	it('lists Practice then News (owner, 11g: 1b; a dropdown, 11g-3: 1a)', () => {
+	it('lists Practice then News in its own list, each with what it is (owner, 11g: 1b; 0.7.1)', async () => {
+		const user = userEvent.setup();
 		renderRow();
 
-		expect(
-			screen.getAllByRole('option').map((option) => option.textContent)
-		).toEqual([en.TYPING.KIND_PRACTICE, en.TYPING.KIND_ARTICLE]);
+		await user.click(dropdown());
+
+		const options = await screen.findAllByRole('option');
+		expect(options).toHaveLength(2);
+		expect(options[0]).toHaveAccessibleName(en.TYPING.KIND_PRACTICE);
+		expect(options[0]).toHaveAccessibleDescription(
+			en.TYPING.KIND_PRACTICE_HINT
+		);
+		expect(options[1]).toHaveAccessibleName(en.TYPING.KIND_ARTICLE);
+		expect(options[1]).toHaveAccessibleDescription(
+			en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
+		);
+		// the kind shown is the one chosen
+		expect(options[0]).toHaveAttribute('aria-selected', 'true');
 	});
 
 	it("says what the kind is, under the row, as the dropdown's description", () => {
@@ -115,60 +147,47 @@ describe('TextChoices (plan 11g-3a)', () => {
 		const user = userEvent.setup();
 		renderRow('practice');
 
-		await user.selectOptions(dropdown(), en.TYPING.KIND_ARTICLE);
+		await chooseKind(user, en.TYPING.KIND_ARTICLE);
 
 		await waitFor(() =>
 			expect(screen.getByTestId('address')).toHaveTextContent('?kind=article')
 		);
 		// a new entry, so Back returns; the page's own: focus and scroll stay
 		expect(screen.getByTestId('how')).toHaveTextContent('PUSH, in the page');
-		expect(dropdown()).toHaveFocus();
+		await waitFor(() => expect(dropdown()).toHaveFocus());
 	});
 
-	it('lets the letters typed on the dropdown go to the text (useTypeToFocus)', () => {
+	it('lets the letters typed on the dropdown go to the text, choosing nothing (useTypeToFocus)', async () => {
+		const user = userEvent.setup();
 		renderRow();
 
-		// a letter would otherwise pick a kind by its first letter, and a
-		// visitor starting to type would switch kinds without meaning to
+		// a letter would otherwise pick a kind by its first letter (base-ui's
+		// closed-trigger typeahead commits it, as a native dropdown does), and
+		// a visitor starting to type would switch kinds without meaning to
 		expect(dropdown()).toHaveAttribute('data-letters-to-text');
+		dropdown().focus();
+		await user.keyboard('n');
+
+		expect(screen.getByTestId('address')).toHaveTextContent(
+			'?kind=practice&id=1'
+		);
+		expect(dropdown()).toHaveTextContent(en.TYPING.KIND_PRACTICE);
 	});
 
-	it("offers New Text, a link to the kind's address, as the page's own change", async () => {
-		const user = userEvent.setup();
+	it('holds no New Text: it is under the text, beside Restart (owner, 0.7.1)', () => {
 		renderRow('article');
 
-		const link = screen.getByRole('link', { name: en.TYPING.NEW_TEXT });
-		expect(link).toHaveAttribute('href', '/?kind=article');
-		await user.click(link);
-
-		await waitFor(() =>
-			expect(screen.getByTestId('address')).toHaveTextContent('?kind=article')
-		);
-		expect(screen.getByTestId('how')).toHaveTextContent('PUSH, in the page');
+		expect(screen.queryByText(en.TYPING.NEW_TEXT)).not.toBeInTheDocument();
 	});
 
-	it('shows New Text as its icon alone on a phone, its name kept', () => {
+	it('puts the kind on the left and the gear on the right (owner, 10a)', () => {
 		renderRow();
 
-		const label = screen.getByText(en.TYPING.NEW_TEXT);
-		// hidden from the eye below sm (the row stays one line: owner,
-		// 11g-3: 2b), always there for screen readers
-		expect(label).toHaveClass('sr-only', 'sm:not-sr-only');
-	});
-
-	it('puts the kind on the left, then New Text and the gear on the right (owner, 10a)', () => {
-		renderRow();
-
-		const newText = screen.getByRole('link', { name: en.TYPING.NEW_TEXT });
 		const gear = screen.getByRole('button', { name: en.TYPING.SETTINGS });
 		expect(
-			dropdown().compareDocumentPosition(newText) &
+			dropdown().compareDocumentPosition(gear) &
 				Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
-		expect(
-			newText.compareDocumentPosition(gear) & Node.DOCUMENT_POSITION_FOLLOWING
-		).toBeTruthy();
-		expect(gear.parentElement).toBe(newText.parentElement);
 		expect(gear.parentElement).toHaveClass('ml-auto');
 	});
 
@@ -177,12 +196,12 @@ describe('TextChoices (plan 11g-3a)', () => {
 		renderRow('article');
 
 		const french = screen.getByRole('combobox', { name: fr.TYPING.KIND });
-		expect(french).toHaveDisplayValue(fr.TYPING.KIND_ARTICLE);
+		expect(french).toHaveTextContent(fr.TYPING.KIND_ARTICLE);
 		expect(french).toHaveAccessibleDescription(
 			fr.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
 		);
 		expect(
-			screen.getByRole('link', { name: fr.TYPING.NEW_TEXT })
+			screen.getByRole('button', { name: fr.TYPING.SETTINGS })
 		).toBeInTheDocument();
 	});
 
@@ -190,7 +209,7 @@ describe('TextChoices (plan 11g-3a)', () => {
 		const user = userEvent.setup();
 		renderRow('article', 'cat');
 
-		await user.selectOptions(dropdown(), en.TYPING.KIND_PRACTICE);
+		await chooseKind(user, en.TYPING.KIND_PRACTICE);
 
 		await waitFor(() =>
 			expect(screen.getByTestId('address')).toHaveTextContent(
@@ -202,14 +221,11 @@ describe('TextChoices (plan 11g-3a)', () => {
 
 describe('TextChoices, the search (plan 11g-3b)', () => {
 	/**
-	 * The phone's 🔍 button, which opens the field: the one that says
-	 * whether it's open. (jsdom draws no CSS, so the field's own search
-	 * button is there too; a browser only ever shows one of them.)
+	 * The phone's 🔍 button, which opens the field (the search's only
+	 * button named so since 0.7.1: the field has none of its own).
 	 */
 	const openButton = () =>
-		screen
-			.getAllByRole('button', { name: en.TYPING.SEARCH })
-			.find((button) => button.hasAttribute('aria-expanded'))!;
+		screen.getByRole('button', { name: en.TYPING.SEARCH });
 
 	/** The search field, named for the kind shown. */
 	const field = (name = en.TYPING.SEARCH_PRACTICE) =>
@@ -248,21 +264,58 @@ describe('TextChoices, the search (plan 11g-3b)', () => {
 		expect(searched).toBe(1);
 	});
 
-	it('searches with its button too', async () => {
-		const user = userEvent.setup();
+	it('has no button of its own: its 🔍 is drawn inside the field, Enter sends (owner, 0.7.1)', () => {
 		renderRow();
 
-		await user.type(field(), 'cat');
-		const submit = screen
-			.getAllByRole('button', { name: en.TYPING.SEARCH })
-			.find((button) => button.getAttribute('type') === 'submit')!;
-		await user.click(submit);
+		const form = screen.getByRole('search');
+		// one field, so Enter sends it (HTML's implicit submission)
+		expect(form.querySelector('[type="submit"]')).toBeNull();
+		expect(form.querySelectorAll('input')).toHaveLength(1);
+		// the icon before the field, for the eye only
+		const icon = form.querySelector('svg')!;
+		expect(icon).toHaveAttribute('aria-hidden', 'true');
+		expect(
+			icon.compareDocumentPosition(field()) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		// the phone's 🔍 is the one button named "Search"
+		expect(openButton()).toHaveAttribute('aria-expanded', 'false');
+	});
 
-		await waitFor(() =>
-			expect(screen.getByTestId('address')).toHaveTextContent(
-				'?kind=practice&q=cat'
-			)
+	it('is about 320 px wide from tablet width, its icons inside its box (owner, 0.7.1)', () => {
+		renderRow('article', 'cat');
+
+		const form = screen.getByRole('search');
+		expect(form).toHaveClass('md:w-80');
+		// across the row on a phone only, a search on or not (a plain flex-1
+		// stretched it on a desktop with a search on: seen in 0.7.1's shots)
+		const grows = [...form.classList].filter((name) => name.endsWith('flex-1'));
+		expect(grows).toEqual(['max-md:flex-1']);
+		// 🔍 and ✕ sit over the field, which keeps room for them
+		const clear = screen.getByRole('button', { name: en.TYPING.SEARCH_CLEAR });
+		expect(clear).toHaveClass('absolute');
+		expect(form.querySelector('svg')).toHaveClass('absolute');
+		expect(field(en.TYPING.SEARCH_ARTICLE)).toHaveClass('pl-9', 'pr-9');
+	});
+
+	it('shows ✕ once something is typed, which empties the field, focus kept, nothing sent (owner, 0.7.1)', async () => {
+		const user = userEvent.setup();
+		renderRow();
+		// none typed, none on: only a phone's open field has ✕, to close it
+		expect(
+			screen.getByRole('button', { name: en.TYPING.SEARCH_CLOSE })
+		).toHaveClass('md:hidden');
+
+		await user.type(field(), 'cat');
+		const clear = screen.getByRole('button', { name: en.TYPING.SEARCH_CLEAR });
+		expect(clear).not.toHaveClass('md:hidden');
+		await user.click(clear);
+
+		expect(field()).toHaveValue('');
+		expect(field()).toHaveFocus();
+		expect(screen.getByTestId('address')).toHaveTextContent(
+			'?kind=practice&id=1'
 		);
+		expect(searched).toBe(0);
 	});
 
 	it('changes nothing for an empty search with none on', async () => {
@@ -314,10 +367,10 @@ describe('TextChoices, the search (plan 11g-3b)', () => {
 
 		expect(field()).toHaveFocus();
 		expect(screen.getByRole('search')).not.toHaveClass('max-md:hidden');
-		// the kind, New Text and the gear make room while it's open
+		// the kind and the gear make room while it's open
 		expect(dropdown().parentElement).toHaveClass('max-md:hidden');
 		expect(
-			screen.getByRole('link', { name: en.TYPING.NEW_TEXT }).parentElement
+			screen.getByRole('button', { name: en.TYPING.SETTINGS }).parentElement
 		).toHaveClass('max-md:hidden');
 
 		await user.click(
@@ -328,14 +381,6 @@ describe('TextChoices, the search (plan 11g-3b)', () => {
 		await waitFor(() => expect(openButton()).toHaveFocus());
 	});
 
-	it('keeps the search with New Text', () => {
-		renderRow('article', 'cat');
-
-		expect(
-			screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
-		).toHaveAttribute('href', '/?kind=article&q=cat');
-	});
-
 	it('is written in French on a French page', async () => {
 		await i18n.changeLanguage('fr');
 		renderRow('practice', 'chat');
@@ -344,5 +389,122 @@ describe('TextChoices, the search (plan 11g-3b)', () => {
 		expect(
 			screen.getByRole('button', { name: fr.TYPING.SEARCH_CLEAR })
 		).toBeInTheDocument();
+	});
+});
+
+/**
+ * An article's credit, as the home page gives it.
+ *
+ * @param title - Its title.
+ * @param id - Its id.
+ * @returns The credit.
+ */
+const creditFor = (title: string, id: string): Credit => ({
+	title,
+	attribution: {
+		publisher: PARENT_SITE.name,
+		sourceUrl: `${PARENT_SITE.url}/article/${id}`,
+	},
+});
+
+const CAT = creditFor(
+	'Cat Wins Election',
+	'0ca44d28-1e3a-494d-bfbb-23948b6d4e96'
+);
+const DOG = creditFor(
+	'Dog Joins Senate',
+	'7d1e5f3a-2b4c-4d6e-8f90-a1b2c3d4e5f6'
+);
+
+/** The News kind's description, as drawn. */
+const NEWS_HINT = en.TYPING.KIND_ARTICLE_HINT.replace(
+	'{{parentSite}}',
+	PARENT_SITE.name
+);
+
+/**
+ * The header's bar, where the row is drawn.
+ *
+ * @returns Its element.
+ */
+const headerBar = () => document.querySelector<HTMLElement>('[data-page-bar]')!;
+
+describe("TextChoices, in the header's bar (owner, 0.7.1)", () => {
+	it("draws the kind, the search and the gear in the header's bar, the text's line in the page", () => {
+		renderRow();
+
+		const bar = headerBar();
+		expect(within(bar).getByRole('combobox', { name: en.TYPING.KIND })).toBe(
+			dropdown()
+		);
+		expect(within(bar).getByRole('search')).toBeInTheDocument();
+		expect(
+			within(bar).getByRole('button', { name: en.TYPING.SETTINGS })
+		).toBeInTheDocument();
+		const line = screen.getByText(en.TYPING.KIND_PRACTICE_HINT);
+		expect(bar).not.toContainElement(line);
+		// still the dropdown's description, from the page below
+		expect(dropdown()).toHaveAccessibleDescription(
+			en.TYPING.KIND_PRACTICE_HINT
+		);
+	});
+
+	it("keeps an article's credit in the page too", () => {
+		renderRow('article', null, [CAT]);
+
+		const credit = screen.getByRole('link', {
+			name: en.TYPING.CREDIT_LINK.replace('{{title}}', CAT.title).replace(
+				'{{publisher}}',
+				PARENT_SITE.name
+			),
+		});
+		expect(headerBar()).not.toContainElement(credit);
+	});
+});
+
+describe("TextChoices, the text's line (owner, 0.7.1)", () => {
+	it("shows the text's credit under the row, in place of the kind's description", () => {
+		renderRow('article', null, [CAT]);
+
+		const credit = screen.getByRole('link', {
+			name: en.TYPING.CREDIT_LINK.replace('{{title}}', CAT.title).replace(
+				'{{publisher}}',
+				PARENT_SITE.name
+			),
+		});
+		expect(credit).toHaveAttribute('href', CAT.attribution.sourceUrl);
+		// under the row: after its last control, the gear
+		const gear = screen.getByRole('button', { name: en.TYPING.SETTINGS });
+		expect(
+			gear.compareDocumentPosition(credit) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(screen.getByText(NEWS_HINT)).not.toBeVisible();
+	});
+
+	it("keeps the kind's description for screen readers while the credit shows", () => {
+		renderRow('article', null, [CAT]);
+
+		expect(dropdown()).toHaveAccessibleDescription(NEWS_HINT);
+	});
+
+	it("shows the kind's description with no credit: a Practice text, or an article on its way", () => {
+		for (const kind of ['practice', 'article'] as const) {
+			const { unmount } = renderRow(kind, null, []);
+			const hint =
+				kind === 'practice' ? en.TYPING.KIND_PRACTICE_HINT : NEWS_HINT;
+
+			expect(screen.getByText(hint)).toBeVisible();
+			expect(dropdown()).toHaveAccessibleDescription(hint);
+			expect(screen.queryByRole('link')).not.toBeInTheDocument();
+			unmount();
+		}
+	});
+
+	it('names each article of a run over several, in order (plan 11g-2)', () => {
+		renderRow('article', null, [CAT, DOG]);
+
+		expect(
+			screen.getAllByRole('link').map((link) => link.getAttribute('href'))
+		).toEqual([CAT.attribution.sourceUrl, DOG.attribution.sourceUrl]);
 	});
 });

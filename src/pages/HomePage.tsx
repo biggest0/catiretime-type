@@ -56,17 +56,20 @@ import {
  * text is the page (owner, 9.3d): its title is for screen readers only,
  * and the text spans the page's width, as the header does (owner, after
  * 11g-3b: "increase it to the width of the entire body"; it was a 48rem
- * column, 9.3d), centred in the screen from tablet width. On a phone it
- * stays near the top, where the keyboard leaves room. Above the text, the
- * row of choices (`TextChoices`, 11g-3a): the kind of text on the left (a
- * dropdown: Practice, News), the search, New Text and the settings' gear
- * on the right (owner, 10a), what the kind is in a line under it. **The
- * search** (`?q=…`, 11g-3b) searches the kind shown: a Practice text
- * holding it, picked in the app (`useChosenText`), or a random article
- * matching it, from the backend (`useArticleFill`); it stays in the
- * address through Next, New Text and a change of kind, and once its text
- * comes, focus goes there (owner, 11g: 3a). With none matching, "No
- * article matches “C++”." and "Clear the search" (4a).
+ * column, 9.3d), centred from tablet width in the room under the text's
+ * line. On a phone it stays near the top, where the keyboard leaves room.
+ * The row of choices (`TextChoices`, 11g-3a) is in the header's bar, under
+ * the brand row (owner, 0.7.1): the kind of text on the left (a dropdown:
+ * Practice, News), the search, and the settings' gear on the right (owner,
+ * 10a); what the kind is, or the article's credit, in a line at the top of
+ * the page, right under the header. Under the text, Restart, then New Text
+ * (another text of the kind, the search kept) until the finish and Next after
+ * it (owner, 0.7.1). **The search** (`?q=…`, 11g-3b) searches the kind shown: a
+ * Practice text holding it, picked in the app (`useChosenText`), or a random
+ * article matching it, from the backend (`useArticleFill`); it stays in the
+ * address through Next, New Text and a change of kind, and once its text comes,
+ * focus goes there (owner, 11g: 3a). With none matching, "No article matches
+ * “C++”." and "Clear the search" (4a).
  *
  * @returns The home page.
  */
@@ -108,16 +111,22 @@ export default function HomePage() {
 		finished
 	);
 
-	// after a search, focus goes to the text once it comes (owner, 11g: 3a):
-	// the entry the search left, then the first text shown on another one
-	const [searchedFrom, setSearchedFrom] = useState<string | null>(null);
-	const leftSearch = searchedFrom !== null && searchedFrom !== location.key;
-	const focusText = leftSearch && content.status === 'ready';
+	// where focus goes once the next text comes: into the text after a
+	// search (owner, 11g: 3a), back on New Text after it (0.7.1: the run,
+	// New Text with it, leaves the page while an article loads). Kept from
+	// the entry it was asked on until the first text shown on another one
+	const [focusAfter, setFocusAfter] = useState<{
+		from: string;
+		target: 'text' | 'newText';
+	} | null>(null);
+	const left = focusAfter !== null && focusAfter.from !== location.key;
+	const focusTarget =
+		left && content.status === 'ready' ? focusAfter.target : null;
 	// once it's there, or none came (no match, not found, failed), nothing
 	// more waits
 	useEffect(() => {
-		if (leftSearch && content.status !== 'loading') setSearchedFrom(null);
-	}, [leftSearch, content.status]);
+		if (left && content.status !== 'loading') setFocusAfter(null);
+	}, [left, content.status]);
 
 	/**
 	 * What Next does for what comes next: a link to its address (the run's
@@ -151,7 +160,8 @@ export default function HomePage() {
 	 *
 	 * @param shown - The kind.
 	 * @param withSearch - The search to keep, or `null` for none.
-	 * @returns Its address, e.g. `{ pathname: '/', search: '?kind=article&q=cat' }`.
+	 * @returns Its address, e.g.
+	 *   `{ pathname: '/', search: '?kind=article&q=cat' }`.
 	 */
 	const kindAddress = (shown: ShownKind, withSearch: string | null) => ({
 		pathname: localePath(PAGE_ROUTES.HOME, language),
@@ -161,100 +171,113 @@ export default function HomePage() {
 				: articleQuery([], 1, withSearch),
 	});
 
-	/** Try Again's click: ask again, then focus the page's start (the button goes). */
+	/**
+	 * Try Again's click: ask again, then focus the page's start (the button
+	 * goes).
+	 */
 	const retry = () => {
 		if (content.status === 'failed') content.retry();
 		focusPageStart();
 	};
 
 	return (
-		// the screen less the header (its clearance, 7.25rem: a few px more
-		// than the header itself, so the text sits a little above the middle)
-		<section className="py-6 md:flex md:min-h-[calc(100svh-var(--header-clearance))] md:flex-col md:justify-center">
+		// the screen less the header (its clearance: on this page 7.875rem,
+		// the header holding the row of choices, a few px more than it)
+		<section className="py-6 md:flex md:min-h-[calc(100svh-var(--header-clearance))] md:flex-col">
 			{/* no description: PageMeta uses the home description by default */}
 			<PageMeta title={t('SEO.HOME.TITLE')} />
 			<h1 className="sr-only">{t('SEO.HOME.TITLE')}</h1>
 			{/* the page's width, as the header's (owner, after 11g-3b) */}
-			<div className="w-full">
-				{/* the row above the text: the kind, the search, New Text, the
-				    settings (11g-3a, 11g-3b). The page's, not the
+			<div className="w-full md:flex md:flex-1 md:flex-col">
+				{/* the row of choices: the kind, the search, the settings
+				    (11g-3a, 11g-3b), drawn in the header's bar (0.7.1), and the
+				    text's line here, at the page's top. The page's, not the
 				    run's, so it stays while an article loads and a dialog open
 				    then stays open (plan 11d) */}
 				<TextChoices
 					kind={kind}
 					search={search}
 					addressOf={kindAddress}
-					onSearch={() => setSearchedFrom(location.key)}
+					onSearch={() => setFocusAfter({ from: location.key, target: 'text' })}
+					// the text's line: the run's articles' credits (0.7.1)
+					credits={content.status === 'ready' ? content.texts : []}
 				/>
-				{content.status === 'ready' ? (
-					<TypingPractice
-						segments={content.segments}
-						options={{ errorMode, typography, lineBreaks }}
-						display={{
-							caretStyle,
-							smoothCaret,
-							showLiveWpm,
-							showLiveAccuracy,
-							visibleLines,
-							fontSize,
-							font,
-						}}
-						credits={content.texts}
-						next={nextAction(content.next)}
-						onFinishedChange={setFinished}
-						focusOnStart={focusText}
-					/>
-				) : (
-					<TextStatus display={{ visibleLines, fontSize }}>
-						{content.status === 'loading' && t('TYPING.ARTICLE_LOADING')}
-						{content.status === 'notFound' && (
-							<p>
-								{kind === 'practice'
-									? t('TYPING.TEXT_NOT_FOUND')
-									: t('TYPING.ARTICLE_NOT_FOUND')}{' '}
-								<Link
-									to={localePath(PAGE_ROUTES.HOME, language)}
-									className={TEXT_LINK}
-								>
-									{t('TYPING.TYPE_SOMETHING_ELSE')}
-								</Link>
-							</p>
-						)}
-						{content.status === 'noMatch' && (
-							<p>
-								{t(
-									kind === 'practice'
-										? 'TYPING.NO_MATCH_PRACTICE'
-										: 'TYPING.NO_MATCH_ARTICLE',
-									{ search: search ?? '' }
-								)}{' '}
-								<Link to={kindAddress(kind, null)} className={TEXT_LINK}>
-									{t('TYPING.SEARCH_CLEAR')}
-								</Link>
-							</p>
-						)}
-						{content.status === 'failed' && (
-							<SectionErrorMessage
-								message={
-									<>
-										{t('TYPING.ARTICLE_LOAD_ERROR')}{' '}
-										{/* built into the app: no server needed (2b) */}
-										<Link
-											to={{
-												pathname: localePath(PAGE_ROUTES.HOME, language),
-												search: practiceQuery(),
-											}}
-											className={TEXT_LINK}
-										>
-											{t('TYPING.TYPE_PRACTICE')}
-										</Link>
-									</>
-								}
-								onRetry={retry}
-							/>
-						)}
-					</TextStatus>
-				)}
+				{/* from md, the run in the middle of the room under the line */}
+				<div className="md:flex md:flex-1 md:flex-col md:justify-center">
+					{content.status === 'ready' ? (
+						<TypingPractice
+							segments={content.segments}
+							options={{ errorMode, typography, lineBreaks }}
+							display={{
+								caretStyle,
+								smoothCaret,
+								showLiveWpm,
+								showLiveAccuracy,
+								visibleLines,
+								fontSize,
+								font,
+							}}
+							next={nextAction(content.next)}
+							newText={kindAddress(kind, search)}
+							onNewText={() =>
+								setFocusAfter({ from: location.key, target: 'newText' })
+							}
+							onFinishedChange={setFinished}
+							focusOnStart={focusTarget === 'text'}
+							focusNewText={focusTarget === 'newText'}
+						/>
+					) : (
+						<TextStatus display={{ visibleLines, fontSize }}>
+							{content.status === 'loading' && t('TYPING.ARTICLE_LOADING')}
+							{content.status === 'notFound' && (
+								<p>
+									{kind === 'practice'
+										? t('TYPING.TEXT_NOT_FOUND')
+										: t('TYPING.ARTICLE_NOT_FOUND')}{' '}
+									<Link
+										to={localePath(PAGE_ROUTES.HOME, language)}
+										className={TEXT_LINK}
+									>
+										{t('TYPING.TYPE_SOMETHING_ELSE')}
+									</Link>
+								</p>
+							)}
+							{content.status === 'noMatch' && (
+								<p>
+									{t(
+										kind === 'practice'
+											? 'TYPING.NO_MATCH_PRACTICE'
+											: 'TYPING.NO_MATCH_ARTICLE',
+										{ search: search ?? '' }
+									)}{' '}
+									<Link to={kindAddress(kind, null)} className={TEXT_LINK}>
+										{t('TYPING.SEARCH_CLEAR')}
+									</Link>
+								</p>
+							)}
+							{content.status === 'failed' && (
+								<SectionErrorMessage
+									message={
+										<>
+											{t('TYPING.ARTICLE_LOAD_ERROR')}{' '}
+											{/* built into the app: no server needed (2b) */}
+											<Link
+												to={{
+													pathname: localePath(PAGE_ROUTES.HOME, language),
+													search: practiceQuery(),
+												}}
+												className={TEXT_LINK}
+											>
+												{t('TYPING.TYPE_PRACTICE')}
+											</Link>
+										</>
+									}
+									onRetry={retry}
+								/>
+							)}
+						</TextStatus>
+					)}
+				</div>
 			</div>
 		</section>
 	);

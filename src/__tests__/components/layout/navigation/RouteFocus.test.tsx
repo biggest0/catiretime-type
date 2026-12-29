@@ -136,9 +136,15 @@ describe('RouteFocus in the app', () => {
 		await waitFor(() => expect(heading).toHaveFocus());
 	});
 
-	it("leaves focus on the new page's heading after a link in the mobile menu", async () => {
-		await userEvent.click(screen.getByRole('button', { name: 'Toggle menu' }));
-		const menu = await screen.findByRole('dialog', { name: 'Navigation menu' });
+	it("leaves focus on the new page's heading after a link in the menu", async () => {
+		// the brand row's two versions, each with its menu button, are both on
+		// the page: jsdom draws no CSS
+		await userEvent.click(
+			screen.getAllByRole('button', { name: en.NAVIGATION.MENU })[0]
+		);
+		const menu = await screen.findByRole('dialog', {
+			name: en.NAVIGATION.MENU_LABEL,
+		});
 
 		await userEvent.click(within(menu).getByRole('link', { name: 'Log In' }));
 

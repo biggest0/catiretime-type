@@ -29,6 +29,21 @@ test.beforeEach(async ({ page }) => {
 const RING_SPACE = 4;
 
 /**
+ * The space above a text field's text inside its box (`TextField`'s
+ * `py-2`): Safari scrolls a field's text, not its box, to the padding's
+ * edge, so the box's top is this far above it (index.css's clearance).
+ */
+const FIELD_TEXT_SPACE = 8;
+
+/**
+ * The room the clearance may keep beyond what the header needs: its 1rem
+ * rounding. More, and a page whose header is shorter than the tallest
+ * would leave a gap above a control (a clearance sized for the typing
+ * page's bar on every page, say).
+ */
+const SPARE_SPACE = 16;
+
+/**
  * Saves a theme and a visual style the way the app does, before the page
  * loads.
  *
@@ -64,8 +79,8 @@ for (const themeMode of ['light', 'dark']) {
 		await page.goto('/no-such-page');
 		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-		// every link and button a keyboard can reach (the phone's menu button
-		// is hidden at this width)
+		// every link and button a keyboard can reach (the brand row's menu
+		// button is hidden at this width, the bar's shown)
 		const stops = await page.locator('a[href]:visible, button:visible').count();
 		expect(stops).toBeGreaterThan(8);
 
@@ -142,28 +157,38 @@ test('Shift+Tab never leaves a control hidden under the header', async ({
 	await expect(header.locator(':focus')).toHaveCount(1);
 });
 
-for (const width of [360, 1280]) {
-	for (const visualStyle of ['classic', 'modern']) {
-		test(`the page keeps room for the header above a focused control (${width} px, ${visualStyle})`, async ({
-			page,
-		}) => {
-			await saveTheme(page, 'light', visualStyle);
-			await page.setViewportSize({ width, height: 800 });
-			await page.goto('/');
-			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+// the typing page, whose header holds its bar of choices (0.7.1), and a
+// page whose header is the brand row alone
+for (const address of ['/', PAGE_ROUTES.LOGIN]) {
+	for (const width of [360, 1280]) {
+		for (const visualStyle of ['classic', 'modern']) {
+			test(`the page keeps room for the header above a focused control, and no more (${address}, ${width} px, ${visualStyle})`, async ({
+				page,
+			}) => {
+				await saveTheme(page, 'light', visualStyle);
+				await page.setViewportSize({ width, height: 800 });
+				await page.goto(address);
+				await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-			const { headerHeight, scrollPadding } = await page.evaluate(() => ({
-				headerHeight: document.querySelector('header')!.getBoundingClientRect()
-					.height,
-				scrollPadding: parseFloat(
-					getComputedStyle(document.documentElement).scrollPaddingTop
-				),
-			}));
+				const { headerHeight, scrollPadding } = await page.evaluate(() => ({
+					headerHeight: document
+						.querySelector('header')!
+						.getBoundingClientRect().height,
+					scrollPadding: parseFloat(
+						getComputedStyle(document.documentElement).scrollPaddingTop
+					),
+				}));
 
-			// if the header grows (more sections, a second row), the padding in
-			// index.css must grow with it
-			expect(scrollPadding).toBeGreaterThanOrEqual(headerHeight + RING_SPACE);
-		});
+				// if the header grows (a taller bar, a third row), the padding
+				// in index.css must grow with it: the header, the ring, and the
+				// room Safari leaves above a field's box
+				const needed = headerHeight + RING_SPACE + FIELD_TEXT_SPACE;
+				expect(scrollPadding).toBeGreaterThanOrEqual(needed);
+				// and no more than its rounding: the typing page's clearance is
+				// its own (index.css, :has)
+				expect(scrollPadding).toBeLessThanOrEqual(needed + SPARE_SPACE);
+			});
+		}
 	}
 }
 
@@ -282,12 +307,12 @@ test("a link followed by keyboard puts focus on the new page's heading", async (
 	await expect(heading).toHaveCSS('outline-style', 'none');
 });
 
-test("a link in the mobile menu leaves focus on the new page's heading", async ({
+test("a link in the menu leaves focus on the new page's heading", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 375, height: 812 });
 	await page.goto('/');
-	await page.getByRole('button', { name: 'Toggle menu' }).click();
+	await page.getByRole('button', { name: en.NAVIGATION.MENU }).click();
 	const menu = page.getByRole('dialog');
 
 	await menu.getByRole('link', { name: 'Log In' }).click();

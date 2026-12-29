@@ -1,9 +1,11 @@
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LuArrowRight, LuRotateCcw } from 'react-icons/lu';
+import { LuArrowRight, LuRotateCcw, LuShuffle } from 'react-icons/lu';
 import { Link, type To } from 'react-router-dom';
 
 import { Button } from '@/components/ui/Button';
 import { buttonVariants } from '@/components/ui/buttonVariants';
+import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
 
 /**
  * What Next does (plan 11e, 11g): go to an address (an article's next
@@ -18,37 +20,79 @@ interface TypingToolbarProps {
 	onRestart: () => void;
 	/** What Next does; no Next without it (before the finish). */
 	next?: NextAction;
+	/** Where New Text goes; no New Text without it (after the finish). */
+	newText?: To;
+	/** Told when New Text is pressed. */
+	onNewText?: () => void;
+	/** Puts focus on New Text as it's shown: the text it asked for came. */
+	focusNewText?: boolean;
 }
 
 /**
- * The run's controls (plan 9.3h, 11e): Restart, which Esc also does, and,
- * once the run is finished, Next beside it (owner, 11e: 2a). Under the text
- * and its length, centred, with room above it so it's easy to spot and not
- * taken for part of the text (owner, 9.3h: 40 px; 120 px from tablet width,
- * owner, 2026-12-27: "3x more"); outline buttons, whose border
- * shows they're controls. After the field in the page's order: Tab from
- * the field lands on Restart, then Next (plan 9.1b). Next is a link (Back
- * then returns), so it's announced as one and can open in a tab. The two
- * wrap onto two lines where they don't fit side by side. The settings are a gear
- * above the text (owner, 10a), and no setting gets its own button on the
- * page (owner, 10h).
+ * The run's controls (plan 9.3h, 11e, 0.7.1): Restart, which Esc also does,
+ * then New Text before and during the run, Next once it's finished (owner,
+ * 0.7.1: "when the typing is finished it should just be restart or next,
+ * while during typing or on the initial typing page it should be restart
+ * and new text"). The caller gives one or the other. Under the text and its
+ * length, centred, with room above it so it's easy to spot and not taken
+ * for part of the text (owner, 9.3h: 40 px; 120 px from tablet width,
+ * owner, 2026-12-27: "3x more"); outline buttons, whose border shows
+ * they're controls. After the field in the page's order: Tab from the
+ * field lands on Restart, then the next (plan 9.1b).
  *
- * @param props - What Restart calls, and what Next does.
+ * Both others are links, announced as such, which can open in a tab. Next
+ * goes to the next text (Back then returns), focus to the new page's
+ * heading. New Text goes to another text of the kind shown, as the page's
+ * own change (`IN_PAGE_NAVIGATION`): a new entry, focus kept on it and the
+ * page where it is, so it can be pressed again. When its text has to load
+ * (an article), the run, and New Text with it, leaves the page meanwhile:
+ * the page then asks for focus on the new New Text once the text comes
+ * (`focusNewText`), as a search asks for it in the text. The buttons wrap
+ * onto two lines where they don't fit side by side. The settings are a
+ * gear at the right end of the header's bar (owner, 10a; above the text
+ * until 0.7.1), and no setting gets its own button on the page (owner,
+ * 10h).
+ *
+ * @param props - What Restart calls, what Next does, where New Text goes,
+ *   who to tell when it's pressed, and whether to focus it.
  * @returns The controls.
  */
-export default function TypingToolbar({ onRestart, next }: TypingToolbarProps) {
+export default function TypingToolbar({
+	onRestart,
+	next,
+	newText,
+	onNewText,
+	focusNewText = false,
+}: TypingToolbarProps) {
 	const { t } = useTranslation();
+	const look = buttonVariants({ variant: 'outline', size: 'sm' });
+	const newTextRef = useRef<HTMLAnchorElement>(null);
+
+	// the text New Text asked for came: focus on it again, to press it again
+	useEffect(() => {
+		if (focusNewText) newTextRef.current?.focus();
+	}, [focusNewText]);
+
 	return (
 		<div className="mt-10 flex flex-wrap justify-center gap-3 md:mt-30">
 			<Button type="button" variant="outline" size="sm" onClick={onRestart}>
 				<LuRotateCcw aria-hidden="true" data-icon="inline-start" />
 				{t('TYPING.RESTART')}
 			</Button>
-			{next && (
+			{newText !== undefined && (
 				<Link
-					to={next.to}
-					className={buttonVariants({ variant: 'outline', size: 'sm' })}
+					ref={newTextRef}
+					to={newText}
+					state={IN_PAGE_NAVIGATION}
+					className={look}
+					onClick={onNewText}
 				>
+					<LuShuffle aria-hidden="true" data-icon="inline-start" />
+					{t('TYPING.NEW_TEXT')}
+				</Link>
+			)}
+			{next && (
+				<Link to={next.to} className={look}>
 					{t('TYPING.NEXT')}
 					<LuArrowRight aria-hidden="true" data-icon="inline-end" />
 				</Link>

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Locator, test, type Page } from '@playwright/test';
 
 import { APP_SETTING, UI_LANGUAGE } from '../src/constants/keys';
 import { PARENT_SITE, SITE_NAME } from '../src/constants/site';
@@ -21,8 +21,8 @@ import { homeAddress } from './support/home';
 // main.tsx loads i18n and that i18n catches the language it picks at
 // startup, and that a language the app doesn't support never reaches the
 // page. The next pick a language in the app, from the header and from the
-// phone's menu. The last check that French labels fit their buttons, and
-// the section bar fits, on the narrowest screen.
+// menu. The last check that French labels fit their buttons, and the
+// menu's links fit, on the narrowest screen.
 
 test.beforeEach(async ({ page }) => {
 	await stubAnonymousVisitor(page);
@@ -36,8 +36,9 @@ test.beforeEach(async ({ page }) => {
  */
 async function expectFrenchHomePage(page: Page) {
 	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+	// the account link's name: the menu button's ("Menu") is the same in both
 	await expect(
-		page.getByRole('navigation').getByRole('link', { name: fr.NAVIGATION.TYPE })
+		page.getByRole('banner').getByRole('link', { name: fr.AUTH.LOGIN })
 	).toBeVisible();
 	await expect(
 		page.getByRole('heading', { level: 1, name: fr.SEO.HOME.TITLE })
@@ -213,11 +214,16 @@ test('links on the French home page stay in French', async ({ page }) => {
 	await page.goto('/fr/');
 	await expectFrenchHomePage(page);
 
-	// the wordmark, then the section bar's link: the same page, same language
+	// the wordmark, then the menu's link: the same page, same language
 	await page.getByRole('link', { name: SITE_NAME }).click();
 	await expectFrenchHomePage(page);
 	expect(new URL(page.url()).pathname).toBe('/fr/');
 	await page
+		.getByRole('banner')
+		.getByRole('button', { name: fr.NAVIGATION.MENU })
+		.click();
+	await page
+		.getByRole('dialog')
 		.getByRole('navigation')
 		.getByRole('link', { name: fr.NAVIGATION.TYPE })
 		.click();
@@ -225,12 +231,12 @@ test('links on the French home page stay in French', async ({ page }) => {
 	expect(new URL(page.url()).pathname).toBe('/fr/');
 });
 
-test("the phone menu's language row translates the page, menu included", async ({
+test("the menu's language row translates the page, menu included", async ({
 	page,
 }) => {
 	await page.setViewportSize({ width: 375, height: 812 });
 	await page.goto('/');
-	await page.getByRole('button', { name: 'Toggle menu' }).click();
+	await page.getByRole('button', { name: en.NAVIGATION.MENU }).click();
 	const menu = page.getByRole('dialog');
 
 	// "Language" unfolds the languages beside it
@@ -327,11 +333,17 @@ for (const [path, signedIn, state] of [
 			).toBeVisible();
 		}
 
-		// each button or link whose text runs past its own box. Text hidden
-		// from the eye on purpose (`sr-only`: New Text's name on a phone, plan
-		// 11g-3a) is clipped by design, not cut off, so only drawn text counts
-		const cutOff = await page.getByRole('main').evaluate((main) =>
-			[...main.querySelectorAll('button, a')].flatMap((control) => {
+		// each button or link, in the page or the header (the typing page's
+		// choices are in its bar since 0.7.1), whose text runs past its own
+		// box. Text hidden from the eye on purpose (`sr-only`, as New Text's
+		// name on a phone was, plan 11g-3a) is clipped by design, not cut
+		// off, so only drawn text counts
+		const cutOff = await page.evaluate(() =>
+			[
+				...document.querySelectorAll(
+					'header button, header a, main button, main a'
+				),
+			].flatMap((control) => {
 				const walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
 				const drawn: DOMRect[] = [];
 				for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -359,10 +371,11 @@ for (const [path, signedIn, state] of [
 	});
 }
 
-// The section bar never scrolls sideways (owner, L1) and never wraps a name
-// (`whitespace-nowrap`): French in Classic's spaced capitals is its widest
-// case. Signed in, the bar is at its longest (Stats joins it, plan 7.2e).
-test(`the section bar fits at ${NARROWEST} px in French Classic`, async ({
+// The menu's links never scroll sideways (owner, L1, the section bar's
+// rule until 0.7.1, when its links moved into the menu): French in Classic
+// is the widest case. Signed in, the list is at its longest (Stats joins
+// it, plan 7.2e).
+test(`the menu's links fit at ${NARROWEST} px in French Classic`, async ({
 	page,
 }) => {
 	await stubSignedInVisitor(page);
@@ -374,16 +387,19 @@ test(`the section bar fits at ${NARROWEST} px in French Classic`, async ({
 	}, APP_SETTING);
 	await page.setViewportSize({ width: NARROWEST, height: 760 });
 	await page.goto('/fr/');
-	const sections = page.getByRole('navigation');
-	// its last link: once it shows, the bar holds every section
+	await page
+		.getByRole('banner')
+		.getByRole('button', { name: fr.NAVIGATION.MENU })
+		.click();
+	const sections = page.getByRole('dialog').getByRole('navigation');
+	// its last link: once it shows, the menu holds every section
 	await expect(
 		sections.getByRole('link', { name: fr.NAVIGATION.STATS })
 	).toBeVisible();
 	// measured in the page's own fonts: the fallbacks have other widths
 	await page.evaluate(() => document.fonts.ready);
 
-	// each section link drawn past either end of the bar's lines (centred
-	// links that don't fit spill over both, and past the screen after that)
+	// each section link drawn past either side of the list
 	const outside = await sections.evaluate((nav) => {
 		const bar = nav.getBoundingClientRect();
 		return [...nav.querySelectorAll('a')].flatMap((link) => {
@@ -404,7 +420,7 @@ test(`the section bar fits at ${NARROWEST} px in French Classic`, async ({
 
 // A finished run's Restart and Next (plan 11e) side by side, or one under
 // the other where they don't fit, never cut off or past the screen.
-test(`the results' Restart and Next fit at ${NARROWEST} px in French Classic`, async ({
+test(`Restart with New Text, then with Next, fit at ${NARROWEST} px in French Classic (owner, 0.7.1)`, async ({
 	page,
 }) => {
 	await page.addInitScript(
@@ -422,16 +438,14 @@ test(`the results' Restart and Next fit at ${NARROWEST} px in French Classic`, a
 	await page.evaluate(() => document.fonts.ready);
 	await expect(page.getByRole('textbox')).toBeAttached();
 
-	// lenient (the default): any key moves the caret on, so one key per
-	// character drawn finishes the Practice text
-	const characters = await page.locator('main [data-index]').count();
-	await page.keyboard.type('x'.repeat(characters));
-	const restart = page.getByRole('button', { name: fr.TYPING.RESTART });
-	const next = page.getByRole('link', { name: fr.TYPING.NEXT });
-	await expect(next).toBeVisible();
-
-	for (const control of [restart, next]) {
-		const fit = await control.evaluate((element) => {
+	/**
+	 * Whether a control's label fits inside it, and it inside the screen.
+	 *
+	 * @param control - The button or link.
+	 * @returns The two, e.g. `{ label: true, screen: true }`.
+	 */
+	const fit = (control: Locator) =>
+		control.evaluate((element) => {
 			const text = document.createRange();
 			text.selectNodeContents(element);
 			const drawn = text.getBoundingClientRect();
@@ -441,14 +455,32 @@ test(`the results' Restart and Next fit at ${NARROWEST} px in French Classic`, a
 				screen: box.left >= 0 && box.right <= window.innerWidth,
 			};
 		});
-		expect(fit).toEqual({ label: true, screen: true });
+	const restart = page.getByRole('button', { name: fr.TYPING.RESTART });
+	const newText = page.getByRole('link', { name: fr.TYPING.NEW_TEXT });
+	const next = page.getByRole('link', { name: fr.TYPING.NEXT });
+
+	// before the run: Restart and New Text
+	for (const control of [restart, newText]) {
+		expect(await fit(control)).toEqual({ label: true, screen: true });
+	}
+
+	// lenient (the default): any key moves the caret on, so one key per
+	// character drawn finishes the Practice text
+	const characters = await page.locator('main [data-index]').count();
+	await page.keyboard.type('x'.repeat(characters));
+	await expect(next).toBeVisible();
+	await expect(newText).toBeHidden();
+
+	// after the finish: Restart and Next
+	for (const control of [restart, next]) {
+		expect(await fit(control)).toEqual({ label: true, screen: true });
 	}
 });
 
 // The typing settings' dialog (plan 10a) at its narrowest, in French
 // Classic's spaced capitals: its title clears the close button (it ran
 // under it, measured), and no key's name breaks inside its box.
-test(`the search open on a phone keeps the row to one line at ${NARROWEST} px in French Classic (plan 11g-3b: 2a)`, async ({
+test(`the search open on a phone takes the row, its ✕ inside the field, at ${NARROWEST} px in French Classic (plan 11g-3b: 2a; 0.7.1)`, async ({
 	page,
 }) => {
 	await page.addInitScript(
@@ -465,20 +497,40 @@ test(`the search open on a phone keeps the row to one line at ${NARROWEST} px in
 	await page.goto('/fr/?kind=practice&q=zzzz');
 	await page.evaluate(() => document.fonts.ready);
 
-	const row = [
-		page.getByRole('searchbox', { name: fr.TYPING.SEARCH_PRACTICE }),
-		page.getByRole('button', { name: fr.TYPING.SEARCH }),
-		page.getByRole('button', { name: fr.TYPING.SEARCH_CLEAR }),
-	];
-	const boxes = await Promise.all(row.map((control) => control.boundingBox()));
-	const middles = boxes.map((box) => box!.y + box!.height / 2);
-	expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(1);
-	expect(boxes[0]!.x).toBeGreaterThanOrEqual(16);
-	expect(boxes[2]!.x + boxes[2]!.width).toBeLessThanOrEqual(
-		NARROWEST - 16 + 0.5
+	const field = page.getByRole('searchbox', {
+		name: fr.TYPING.SEARCH_PRACTICE,
+	});
+	const clear = page.getByRole('button', { name: fr.TYPING.SEARCH_CLEAR });
+	const [box, clearBox] = await Promise.all([
+		field.boundingBox(),
+		clear.boundingBox(),
+	]);
+	// the field across the row, inside the page's gutters, ✕ inside it on
+	// its line (owner, 0.7.1: the icons inside the field)
+	expect(box!.x).toBeGreaterThanOrEqual(16);
+	expect(box!.x + box!.width).toBeLessThanOrEqual(NARROWEST - 16 + 0.5);
+	expect(clearBox!.x).toBeGreaterThan(box!.x);
+	expect(clearBox!.x + clearBox!.width).toBeLessThanOrEqual(
+		box!.x + box!.width + 0.5
 	);
-	// the field keeps room for what's typed (its hint: the test below)
-	expect(boxes[0]!.width).toBeGreaterThan(150);
+	expect(
+		Math.abs(clearBox!.y + clearBox!.height / 2 - (box!.y + box!.height / 2))
+	).toBeLessThan(1);
+	// the field keeps room for what's typed, past its icons (its hint: the
+	// test below)
+	// from the drawn box: a search field's clientWidth leaves its padding
+	// out already in Chromium and Firefox (216 of 288 px here, measured)
+	const room = await field.evaluate((input) => {
+		const style = getComputedStyle(input);
+		return (
+			input.getBoundingClientRect().width -
+			parseFloat(style.paddingLeft) -
+			parseFloat(style.paddingRight) -
+			parseFloat(style.borderLeftWidth) -
+			parseFloat(style.borderRightWidth)
+		);
+	});
+	expect(room).toBeGreaterThan(150);
 });
 
 for (const visualStyle of ['classic', 'modern'] as const) {
@@ -526,11 +578,15 @@ for (const visualStyle of ['classic', 'modern'] as const) {
 				document.body.append(probe);
 				const drawn = probe.getBoundingClientRect().width;
 				probe.remove();
+				// from the drawn box: a search field's clientWidth leaves its
+				// padding out already in Chromium and Firefox (found in 0.7.1)
 				return {
 					room:
-						input.clientWidth -
+						input.getBoundingClientRect().width -
 						parseFloat(style.paddingLeft) -
-						parseFloat(style.paddingRight),
+						parseFloat(style.paddingRight) -
+						parseFloat(style.borderLeftWidth) -
+						parseFloat(style.borderRightWidth),
 					width: drawn,
 				};
 			});
@@ -543,7 +599,12 @@ for (const kind of ['practice', 'article'] as const) {
 	test(`the row above the text keeps to one line at ${NARROWEST} px in French Classic: ${kind} (plan 11g-3a; owner, 11g-3: 2b)`, async ({
 		page,
 	}) => {
-		await stubArticle(page);
+		// the article held: the line under the row says what News is while
+		// it loads (its credit takes that place once it comes, 0.7.1)
+		await page.route(
+			(url) => url.pathname.startsWith('/api/articles/'),
+			() => {}
+		);
 		await page.addInitScript(
 			([languageKey, settingKey]) => {
 				localStorage.setItem(languageKey, 'fr');
@@ -560,14 +621,15 @@ for (const kind of ['practice', 'article'] as const) {
 				? '/fr/?kind=practice&id=1'
 				: `/fr/?kind=article&id=${TEST_ARTICLE.id}`
 		);
-		await expect(page.getByRole('textbox')).toBeAttached();
+		await expect(
+			page.getByRole('combobox', { name: fr.TYPING.KIND })
+		).toBeVisible();
 		await page.evaluate(() => document.fonts.ready);
 
 		const row = [
 			page.getByRole('combobox', { name: fr.TYPING.KIND }),
 			// the search's way in on a phone (11g-3b)
 			page.getByRole('button', { name: fr.TYPING.SEARCH }),
-			page.getByRole('link', { name: fr.TYPING.NEW_TEXT }),
 			page.getByRole('button', { name: fr.TYPING.SETTINGS }),
 		];
 		const boxes = await Promise.all(
@@ -578,7 +640,7 @@ for (const kind of ['practice', 'article'] as const) {
 		expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(1);
 		// inside the page's 16 px gutters, none over another
 		expect(boxes[0]!.x).toBeGreaterThanOrEqual(16);
-		expect(boxes[3]!.x + boxes[3]!.width).toBeLessThanOrEqual(
+		expect(boxes[2]!.x + boxes[2]!.width).toBeLessThanOrEqual(
 			NARROWEST - 16 + 0.5
 		);
 		expect(boxes[0]!.x + boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x);

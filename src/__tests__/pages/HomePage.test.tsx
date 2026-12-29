@@ -11,6 +11,7 @@ import { useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
+import { PageBarSlot } from '@/components/layout/header/PageBar';
 import { APP_SETTING } from '@/constants/keys';
 import { PRACTICE_TEXTS } from '@/constants/practiceTexts';
 import { PARENT_SITE } from '@/constants/site';
@@ -23,13 +24,26 @@ import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
 import { matchesSearch } from '@/utils/typing/textSearch';
 
 /**
+ * The home page under the header's bar, where its row above the text goes
+ * (0.7.1). A redraw must give the same shape, or React starts a new page.
+ *
+ * @returns The two.
+ */
+const homeWithBar = () => (
+	<>
+		<PageBarSlot />
+		<HomePage />
+	</>
+);
+
+/**
  * Renders the home page and gives its parts.
  *
  * @returns The typing field, the text drawn (every character, in order)
  *   and Testing Library's result.
  */
 function renderHome() {
-	const result = renderWithProviders(<HomePage />);
+	const result = renderWithProviders(homeWithBar());
 	const drawnText = () =>
 		[...result.container.querySelectorAll('[data-index]')]
 			.map((char) => char.textContent)
@@ -128,7 +142,7 @@ describe('HomePage', () => {
 		);
 
 		// as the app's layout does, on a navigation or a sign-in
-		rerender(<HomePage />);
+		rerender(homeWithBar());
 
 		expect(container.querySelector('[data-index="0"]')).toHaveClass(
 			'text-typing-correct'
@@ -311,7 +325,7 @@ describe('HomePage', () => {
 		).toHaveClass('sr-only');
 	});
 
-	it('spans the page with the text, as the header does, centred in the screen from tablet width (owner, after 11g-3b)', () => {
+	it("spans the page with the text, as the header does, centred from tablet width in the room under the text's line (owner, after 11g-3b; 0.7.1)", () => {
 		const { container } = renderHome();
 		const section = container.querySelector('section');
 		const column = section!.firstElementChild!.nextElementSibling!;
@@ -321,9 +335,17 @@ describe('HomePage', () => {
 		expect(column).toHaveClass('w-full');
 		expect(column.className).not.toMatch(/max-w-/);
 		expect(section).toHaveClass(
-			'md:min-h-[calc(100svh-var(--header-clearance))]',
-			'md:justify-center'
+			'md:min-h-[calc(100svh-var(--header-clearance))]'
 		);
+		// the room under the line, the run in its middle (e2e measures it)
+		const room = screen.getByRole('textbox').closest('.md\\:justify-center');
+		expect(room).toHaveClass('md:flex-1');
+		expect(column).toContainElement(room as HTMLElement);
+		expect(
+			screen
+				.getByText(en.TYPING.KIND_PRACTICE_HINT)
+				.compareDocumentPosition(room!) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
 	});
 
 	it('puts the settings’ gear above the text, on the right (owner, 10a)', () => {
@@ -335,7 +357,7 @@ describe('HomePage', () => {
 		expect(
 			gear.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
-		// the row's right end, after New Text (plan 11g-3a)
+		// the row's right end (plan 11g-3a)
 		expect(gear.parentElement).toHaveClass('ml-auto');
 	});
 
@@ -444,9 +466,11 @@ function Address() {
  *   text's place, the address's query, and Testing Library's result.
  */
 function renderAt(route: string) {
-	// inside the app's <main>, where focusPageStart() looks for the heading
+	// inside the app's <main>, where focusPageStart() looks for the heading,
+	// under the header's bar, where the row above the text goes (0.7.1)
 	const result = renderWithProviders(
 		<>
+			<PageBarSlot />
 			<main id={MAIN_CONTENT_ID}>
 				<HomePage />
 			</main>
@@ -464,11 +488,11 @@ function renderAt(route: string) {
 }
 
 describe('HomePage, with an article in its address (plan 11d)', () => {
-	it('types the article the address names, credited to Çatire Time under it', async () => {
+	it('types the article the address names, credited to Çatire Time above it, under the row (owner, 0.7.1)', async () => {
 		serve({ status: 200 });
 		const { drawnText } = renderAt(ARTICLE_ADDRESS);
 
-		await screen.findByRole('textbox');
+		const field = await screen.findByRole('textbox');
 
 		// its first paragraph: one a run by default (plan 11e)
 		expect(drawnText()).toContain('The cat won.');
@@ -482,6 +506,47 @@ describe('HomePage, with an article in its address (plan 11d)', () => {
 			'href',
 			`${PARENT_SITE.url}/article/${ARTICLE_ID}`
 		);
+		// the text's line, in the kind's description's place: before the text
+		expect(
+			credit.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(
+			screen.getByText(
+				en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
+			)
+		).not.toBeVisible();
+	});
+
+	it("says what the kind is in the text's line while the article loads, then its credit (owner, 0.7.1)", async () => {
+		serve({ status: 200 });
+		renderAt(ARTICLE_ADDRESS);
+		const hint = en.TYPING.KIND_ARTICLE_HINT.replace(
+			'{{parentSite}}',
+			PARENT_SITE.name
+		);
+
+		expect(screen.getByText(hint)).toBeVisible();
+
+		await screen.findByRole('textbox');
+		expect(screen.getByText(hint)).not.toBeVisible();
+	});
+
+	it('keeps the credit with the results once the run is finished (owner, 0.7.1)', async () => {
+		serve({ status: 200 });
+		renderAt(ARTICLE_ADDRESS);
+		const field = await screen.findByRole('textbox');
+
+		insert(field, 'The cat won.');
+		await screen.findByRole('region', { name: en.TYPING.RESULTS });
+
+		expect(
+			screen.getByRole('link', {
+				name: en.TYPING.CREDIT_LINK.replace('{{title}}', ARTICLE.title).replace(
+					'{{publisher}}',
+					PARENT_SITE.name
+				),
+			})
+		).toBeInTheDocument();
 	});
 
 	it("says it is loading, in the text's place, the gear usable (owner, 11d: 1a)", async () => {
@@ -785,29 +850,61 @@ describe('HomePage, the language switched around a run (plan 11h)', () => {
 	});
 });
 
+/**
+ * The kind's dropdown (base-ui's Select trigger, plan 0.7.1).
+ *
+ * @returns The trigger.
+ */
+function kindDropdown() {
+	return screen.getByRole('combobox', { name: en.TYPING.KIND });
+}
+
+/**
+ * Chooses a kind from the dropdown's list, as a pointer does.
+ *
+ * @param user - The test's user.
+ * @param name - The kind's name.
+ */
+async function chooseKind(
+	user: ReturnType<typeof userEvent.setup>,
+	name: string
+) {
+	await user.click(kindDropdown());
+	await user.click(await screen.findByRole('option', { name }));
+}
+
 describe('HomePage, the row above the text (plan 11g-3a)', () => {
-	/** The kind's dropdown. */
-	const kindDropdown = () =>
-		screen.getByRole('combobox', { name: en.TYPING.KIND });
+	it("draws the row in the header's bar, and the text's line above the text (owner, 0.7.1)", () => {
+		renderAt('/?kind=practice&id=3');
+
+		const bar = document.querySelector<HTMLElement>('[data-page-bar]')!;
+		expect(bar).toContainElement(kindDropdown());
+		const main = screen.getByRole('main');
+		const line = within(main).getByText(en.TYPING.KIND_PRACTICE_HINT);
+		expect(
+			line.compareDocumentPosition(screen.getByRole('textbox')) &
+				Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+	});
 
 	it("shows the text's kind: Practice for a Practice text, News for an article", async () => {
 		serve({ status: 200 });
 		renderAt('/?kind=practice&id=3');
-		expect(kindDropdown()).toHaveValue('practice');
+		expect(kindDropdown()).toHaveTextContent(en.TYPING.KIND_PRACTICE);
 		expect(kindDropdown()).toHaveAccessibleDescription(
 			en.TYPING.KIND_PRACTICE_HINT
 		);
 		cleanup();
 
 		renderAt(ARTICLE_ADDRESS);
-		expect(kindDropdown()).toHaveValue('article');
+		expect(kindDropdown()).toHaveTextContent(en.TYPING.KIND_ARTICLE);
 	});
 
 	it('shows the kind asked for while it loads, and when it is not found', () => {
 		serve('hold');
 		renderAt('/?kind=article&id=..');
 
-		expect(kindDropdown()).toHaveValue('article');
+		expect(kindDropdown()).toHaveTextContent(en.TYPING.KIND_ARTICLE);
 	});
 
 	it('types a random article once News is chosen, its id written in', async () => {
@@ -815,15 +912,15 @@ describe('HomePage, the row above the text (plan 11g-3a)', () => {
 		const received = serve({ status: 200 });
 		const { address, drawnText } = renderAt('/?kind=practice&id=3');
 
-		await user.selectOptions(kindDropdown(), en.TYPING.KIND_ARTICLE);
+		await chooseKind(user, en.TYPING.KIND_ARTICLE);
 
 		await waitFor(() =>
 			expect(address()).toBe(`?kind=article&id=${RANDOM._id}`)
 		);
 		await waitFor(() => expect(drawnText()).toContain(RANDOM.paragraphs[0]));
 		expect(new URL(received[0].url).pathname).toBe('/api/articles/random');
-		expect(kindDropdown()).toHaveValue('article');
-		expect(kindDropdown()).toHaveFocus();
+		expect(kindDropdown()).toHaveTextContent(en.TYPING.KIND_ARTICLE);
+		await waitFor(() => expect(kindDropdown()).toHaveFocus());
 	});
 
 	it('types a Practice text not seen yet once Practice is chosen', async () => {
@@ -832,7 +929,7 @@ describe('HomePage, the row above the text (plan 11g-3a)', () => {
 		const { address, drawnText } = renderAt(ARTICLE_ADDRESS);
 		await screen.findByRole('textbox');
 
-		await user.selectOptions(kindDropdown(), en.TYPING.KIND_PRACTICE);
+		await chooseKind(user, en.TYPING.KIND_PRACTICE);
 
 		await waitFor(() => expect(address()).toBe('?kind=practice&id=1'));
 		expect(drawnText()).toContain(FIRST.en[0].text);
@@ -871,6 +968,26 @@ describe('HomePage, the row above the text (plan 11g-3a)', () => {
 		expect(new URL(random.url).searchParams.get('exclude')).toBe(ARTICLE_ID);
 	});
 
+	it('puts focus back on New Text once the random article comes (owner, 0.7.1)', async () => {
+		const user = userEvent.setup();
+		serve({ status: 200 });
+		const { address } = renderAt(ARTICLE_ADDRESS);
+		await screen.findByRole('textbox');
+
+		await user.click(screen.getByRole('link', { name: en.TYPING.NEW_TEXT }));
+
+		// the run leaves while the article loads, New Text with it: once the
+		// new one is drawn, focus is on its New Text, to press it again
+		await waitFor(() =>
+			expect(address()).toBe(`?kind=article&id=${RANDOM._id}`)
+		);
+		await waitFor(() =>
+			expect(
+				screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
+			).toHaveFocus()
+		);
+	});
+
 	it('links New Text to the French address on the French page', async () => {
 		await i18n.changeLanguage('fr');
 		renderAt('/fr/?kind=practice&id=3');
@@ -878,6 +995,32 @@ describe('HomePage, the row above the text (plan 11g-3a)', () => {
 		expect(
 			screen.getByRole('link', { name: fr.TYPING.NEW_TEXT })
 		).toHaveAttribute('href', '/fr/?kind=practice');
+	});
+
+	it('puts New Text under the text, after Restart (owner, 0.7.1)', () => {
+		renderAt('/?kind=practice&id=3');
+
+		const field = screen.getByRole('textbox');
+		const restart = screen.getByRole('button', { name: en.TYPING.RESTART });
+		const newText = screen.getByRole('link', { name: en.TYPING.NEW_TEXT });
+		// after the field and Restart in the page's order: Tab from the
+		// field reaches Restart, then New Text
+		expect(
+			field.compareDocumentPosition(restart) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(
+			restart.compareDocumentPosition(newText) &
+				Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(newText.parentElement).toBe(restart.parentElement);
+	});
+
+	it('keeps the search with New Text', () => {
+		renderAt('/?kind=practice&id=1&q=cat');
+
+		expect(
+			screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
+		).toHaveAttribute('href', '/?kind=practice&q=cat');
 	});
 });
 
@@ -999,10 +1142,7 @@ describe('HomePage, the search (plan 11g-3b)', () => {
 			en.TYPING.NO_MATCH_PRACTICE.replace('{{search}}', 'dog')
 		);
 
-		await user.selectOptions(
-			screen.getByRole('combobox', { name: en.TYPING.KIND }),
-			en.TYPING.KIND_ARTICLE
-		);
+		await chooseKind(user, en.TYPING.KIND_ARTICLE);
 
 		await waitFor(() =>
 			expect(received.some((r) => r.url.includes('/random'))).toBe(true)

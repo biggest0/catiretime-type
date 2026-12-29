@@ -68,7 +68,7 @@ describe('Footer', () => {
 		).toBeInTheDocument();
 	});
 
-	it('adds no navigation landmark (the section bar is the only one)', () => {
+	it("adds no navigation landmark (the menu's section links are the only unnamed one)", () => {
 		const footer = renderFooter();
 
 		expect(within(footer).queryByRole('navigation')).not.toBeInTheDocument();

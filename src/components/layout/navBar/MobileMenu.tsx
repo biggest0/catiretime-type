@@ -1,4 +1,3 @@
-import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuX } from 'react-icons/lu';
 
@@ -17,30 +16,28 @@ import { isFocusInPageContent } from '@/utils/a11y/pageFocus';
 interface MobileMenuProps {
 	isOpen: boolean;
 	onClose: () => void;
-	returnFocusRef: RefObject<HTMLButtonElement | null>;
+	menuButton: () => HTMLButtonElement | null;
 }
 
 /**
- * The full-screen mobile menu, on the `Sheet` primitive (base-ui Dialog):
- * focus trap, Escape, page scroll lock and focus return come with it. On
- * top: the theme toggle and a close button; then the section links, the
- * account link, the language row, the social links, and the app version at
- * the bottom. A swipe to the right closes it too, the panel following the
- * finger. Small screens only: `NavBar` closes it if the window grows to
- * `md`.
+ * The menu, on the `Sheet` primitive (base-ui Dialog): focus trap, Escape,
+ * page scroll lock and focus return come with it. On top: the theme toggle
+ * and a close button; then the section links (the page's only place for
+ * them since 0.7.1), the account link, the language row, the style, the
+ * social links, and the app version at the bottom. A swipe to the right
+ * closes it too, the panel following the finger. The whole screen on a
+ * phone; from `md` a panel at the right edge, the page dimmed beside it
+ * (owner, 0.7.1: "the phone's side menu" at every width; the name is from
+ * when it was the phones' only).
  *
  * @param props.isOpen - Whether the menu is showing.
  * @param props.onClose - Closes it (the close button, Escape, a swipe).
- * @param props.returnFocusRef - The menu button, which gets focus back when
- *   the menu closes (unless a link in it was followed: focus is then on the
- *   new page's heading, and stays there).
+ * @param props.menuButton - Gives the menu button shown now, which gets
+ *   focus back when the menu closes (unless a link in it was followed:
+ *   focus is then on the new page's heading, and stays there).
  * @returns The menu (nothing while closed).
  */
-export function MobileMenu({
-	isOpen,
-	onClose,
-	returnFocusRef,
-}: MobileMenuProps) {
+export function MobileMenu({ isOpen, onClose, menuButton }: MobileMenuProps) {
 	const { t } = useTranslation();
 	const { isDragging, dragOffset, touchHandlers } = useSwipeToClose(onClose);
 
@@ -53,15 +50,15 @@ export function MobileMenu({
 				// a navigation: RouteFocus has just put it on the new page's
 				// heading, and base-ui would take it back for a named element.
 				// `false` means "leave focus where it is".
-				finalFocus={() =>
-					isFocusInPageContent() ? false : returnFocusRef.current
-				}
+				finalFocus={() => (isFocusInPageContent() ? false : menuButton())}
 				// no visible title, so the label names the dialog
 				aria-label={t('NAVIGATION.MENU_LABEL')}
 				className={cn(
 					// Each override repeats the Sheet's own `data-[side=right]:`
 					// prefix: a plain class (border-l-0) loses to the prefixed one.
-					'bg-background text-foreground-secondary data-[side=right]:w-full data-[side=right]:border-l-0 data-[side=right]:sm:max-w-none md:hidden',
+					// The whole screen below md, with no edge line; from md the
+					// Sheet's own width (24rem) and line, the page dimmed beside it
+					'bg-background text-foreground-secondary data-[side=right]:w-full data-[side=right]:border-l-0 data-[side=right]:sm:max-w-none data-[side=right]:md:max-w-sm data-[side=right]:md:border-l',
 					// follow the finger without the slide animation's delay
 					isDragging && 'transition-none'
 				)}
@@ -85,7 +82,11 @@ export function MobileMenu({
 							</button>
 						</div>
 
-						<NavigationLinks />
+						{/* the page's one unnamed navigation landmark (M1): the
+						    header has none of its own since 0.7.1 */}
+						<nav>
+							<NavigationLinks />
+						</nav>
 
 						{/* Account, language and style */}
 						<div className="mt-6 border-t border-border-subtle pt-4">

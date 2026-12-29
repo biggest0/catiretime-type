@@ -21,7 +21,7 @@ interface CategoryLinksProps {
  * address (so Back and a shared link keep it: 1a). A list named for what
  * it holds. The one shown is marked for screen readers (`aria-current`)
  * and for the eye by more than colour (`current-item`: underlined in
- * Classic, bold in Modern), as the section bar's current link is. Each
+ * Classic, bold in Modern), as the menu's current page is. Each
  * link carries `IN_PAGE_NAVIGATION`, so focus stays on it and the page
  * doesn't scroll: only the list below changes.
  *

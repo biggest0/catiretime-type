@@ -49,9 +49,9 @@ describe('TextStatus', () => {
 
 		const room = container.querySelectorAll('[data-room]');
 		expect([...room].map((part) => part.getAttribute('data-room'))).toEqual([
+			// the credit is above the text since 0.7.1 (the row's line)
 			'progress',
 			'length',
-			'credit',
 			'restart',
 		]);
 		for (const part of room) {

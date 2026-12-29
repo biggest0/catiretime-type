@@ -37,9 +37,9 @@ export interface TextSegment {
 }
 
 /**
- * Who published a text and where it can be read in full: the credit under
- * it (plan 11c). More fields join with the kinds that need them (an author,
- * a work, a translator: Phase 12).
+ * Who published a text and where it can be read in full: the credit in the
+ * text's line, above it (plan 11c; under it until 0.7.1). More fields join
+ * with the kinds that need them (an author, a work, a translator: Phase 12).
  */
 export interface Attribution {
 	/** Who published it, e.g. `'Çatire Time'`. */
@@ -187,7 +187,10 @@ export interface RunState {
 	index: number;
 	/** One per grapheme of `prepared`, in order. */
 	states: readonly CharState[];
-	/** Every typed character and every deletion that changed the run, in order. */
+	/**
+	 * Every typed character and every deletion that changed the run, in
+	 * order.
+	 */
 	keystrokes: readonly Keystroke[];
 	/**
 	 * How many characters stood right (correct or corrected) at the end of

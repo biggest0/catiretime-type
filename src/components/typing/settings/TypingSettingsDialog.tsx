@@ -47,10 +47,11 @@ function Keys({ keys }: KeysProps) {
 }
 
 /**
- * The typing settings (plan 10a): a gear above the text, on the right
- * (owner, 10a: the settings do another job than Restart, which stays alone
- * under the text; the row holds the kind, the search and New Text on its
- * left: `TextChoices`, 11g-3), opening a dialog: the accuracy settings first (10b), each a
+ * The typing settings (plan 10a): a gear at the right end of the row of
+ * choices, in the header's bar since 0.7.1 (owner, 10a: the settings do
+ * another job than Restart, which is under the text with New Text or Next,
+ * 0.7.1; the row holds the kind and the search on its left: `TextChoices`,
+ * 11g-3), opening a dialog: the accuracy settings first (10b), each a
  * `SegmentedChoice` saved at once (owner, 10b: 2a, no Save button, as the
  * theme; the font a `SelectChoice` dropdown, 10g), then the paragraphs an
  * article's run takes (11e, a new run on a change), the display settings

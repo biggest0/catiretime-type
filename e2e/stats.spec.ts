@@ -15,13 +15,19 @@ test('signed out, there is no Stats link, and the page leads to log in, then bac
 }) => {
 	await stubLogin(page);
 	await page.goto('/');
-	const sections = page.getByRole('navigation');
+	// the pages are in the menu (0.7.1)
+	const menuButton = page
+		.getByRole('banner')
+		.getByRole('button', { name: en.NAVIGATION.MENU });
+	const sections = page.getByRole('dialog').getByRole('navigation');
+	await menuButton.click();
 	await expect(
 		sections.getByRole('link', { name: en.NAVIGATION.TYPE })
 	).toBeVisible();
 	await expect(
 		sections.getByRole('link', { name: en.NAVIGATION.STATS })
 	).toHaveCount(0);
+	await page.keyboard.press('Escape');
 
 	await page.goto('/stats');
 
@@ -38,6 +44,7 @@ test('signed out, there is no Stats link, and the page leads to log in, then bac
 		page.getByRole('heading', { level: 1, name: en.SEO.STATS.TITLE })
 	).toBeVisible();
 	// signed in now: the link is there, marked as the current page
+	await menuButton.click();
 	await expect(
 		sections.getByRole('link', { name: en.NAVIGATION.STATS })
 	).toHaveAttribute('aria-current', 'page');

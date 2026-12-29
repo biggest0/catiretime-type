@@ -7,11 +7,8 @@ import {
 	type MouseEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { To } from 'react-router-dom';
 
-import {
-	AttributionLine,
-	type Credit,
-} from '@/components/typing/content/AttributionLine';
 import LiveStats from '@/components/typing/stats/LiveStats';
 import ProgressBar from '@/components/typing/stats/ProgressBar';
 import TextLength from '@/components/typing/stats/TextLength';
@@ -43,13 +40,14 @@ interface TypingPracticeProps {
 	options: RunOptions;
 	/** How the text is drawn (plan 10d); a change never starts a new run. */
 	display: TypingDisplay;
-	/**
-	 * The run's articles' credits, in order (plan 11d; several, 11g-2); none
-	 * for a Practice text.
-	 */
-	credits?: readonly Credit[];
 	/** What Next does, offered beside Restart once the run is finished (11e). */
 	next?: NextAction;
+	/** Where New Text goes: another text of the kind shown. */
+	newText?: To;
+	/** Told when New Text is pressed (the page then focuses it again). */
+	onNewText?: () => void;
+	/** Puts focus on New Text as it's shown: the text it asked for came. */
+	focusNewText?: boolean;
 	/**
 	 * Told whether the run is finished, each time that changes (11h): the
 	 * home page keeps a finished run's text through a language switch.
@@ -67,17 +65,16 @@ interface TypingPracticeProps {
  * (`useTypingSession`), the keyboard (`useTypingInput`, through
  * `HiddenInput`), the text (`TypingSurface`), a bar that fills as it's
  * typed (`ProgressBar`), its length and the live figures under that
- * (`TextLength`, `LiveStats`: one row, 9.3i), the text's credit when it
- * has one (`AttributionLine`: "From Çatire Time", 11d; each article of a
- * run over several, 11g-2) and
- * Restart (`TypingToolbar`, 9.3h), with Next beside it once the run is
- * finished (11e: a link to the next text's address, 11g). The settings'
- * gear above it is the page's (11d). Once the run is finished, its results
- * take the text's
- * place (`ResultsPanel`; owner, 9.3k: 1a), above the bar, full; the field
- * stays, so focus keeps its place and Esc still restarts. Esc or Restart starts
- * again; after Restart, focus goes back to the field so the next key
- * types.
+ * (`TextLength`, `LiveStats`: one row, 9.3i), and Restart
+ * (`TypingToolbar`, 9.3h), with New Text beside it until the finish and
+ * Next in its place after (owner, 0.7.1; Next: a link to the next text's
+ * address, 11e, 11g). The row of choices is the page's (11d), drawn in the
+ * header's bar (0.7.1), and so is the text's credit, in the text's line at
+ * the top of the page (0.7.1). Once the run is finished, its results take
+ * the text's place (`ResultsPanel`; owner, 9.3k: 1a), above the bar, full;
+ * the field stays, so focus keeps its place and Esc still restarts. Esc or
+ * Restart starts again; after Restart, focus goes back to the field so the
+ * next key types.
  *
  * Screen readers hear the result once: a status line, always on the page
  * (a live region must exist before its text changes), says it at the
@@ -89,17 +86,20 @@ interface TypingPracticeProps {
  * the click puts focus in the field: a press on text takes focus away from
  * the field (measured in all three browsers).
  *
- * @param props - The text, the run's settings, the display settings, the
- *   text's credits, what Next does, who to tell when it finishes, and
- *   whether to take focus as it's shown.
+ * @param props - The text, the run's settings, the display settings, what
+ *   Next does, where New Text goes, who to tell when
+ *   New Text is pressed and when the run finishes, and where focus goes as
+ *   it's shown (the field, or New Text).
  * @returns The run on screen.
  */
 export default function TypingPractice({
 	segments,
 	options,
 	display,
-	credits = [],
 	next,
+	newText,
+	onNewText,
+	focusNewText = false,
 	onFinishedChange,
 	focusOnStart = false,
 }: TypingPracticeProps) {
@@ -139,9 +139,11 @@ export default function TypingPractice({
 		focusField();
 	};
 
-	// Next, once finished: a link, which leaves focus to the new page (its
-	// heading); the next key typed goes to the text (useTypeToFocus)
+	// New Text before and during the run, Next once it's finished, never
+	// both (owner, 0.7.1). Next leaves focus to the new page (its heading);
+	// the next key typed goes to the text (useTypeToFocus)
 	const nextAction = finished ? next : undefined;
+	const newTextAction = finished ? undefined : newText;
 
 	// what screen readers hear at the finish, once
 	let summary = '';
@@ -182,12 +184,16 @@ export default function TypingPractice({
 					/>
 				</div>
 			)}
-			{/* under the text's length, or the results: the same text */}
-			{credits.length > 0 && <AttributionLine credits={credits} />}
 			<p role="status" className="sr-only">
 				{summary}
 			</p>
-			<TypingToolbar onRestart={restartFromButton} next={nextAction} />
+			<TypingToolbar
+				onRestart={restartFromButton}
+				next={nextAction}
+				newText={newTextAction}
+				onNewText={onNewText}
+				focusNewText={focusNewText && !finished}
+			/>
 		</div>
 	);
 }

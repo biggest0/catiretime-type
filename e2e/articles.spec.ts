@@ -81,7 +81,7 @@ function statusLine(page: Page, message: string) {
 	return page.getByRole('status').filter({ hasText: message });
 }
 
-test('an article from the address is typed, credited to Çatire Time under it', async ({
+test('an article from the address is typed, credited to Çatire Time above it, in the line under the row (owner, 0.7.1)', async ({
 	page,
 }) => {
 	const asked = await stubArticle(page);
@@ -114,6 +114,22 @@ test('an article from the address is typed, credited to Çatire Time under it', 
 	await expect(credit.locator('..')).toHaveText(
 		`${en.TYPING.CREDIT_FROM} ${PARENT_SITE.name}`
 	);
+	// no underline at rest, one on hover (owner, 0.7.1: "remove the
+	// underline of Catire Time"); the new-tab icon after it stays
+	await expect(credit).toHaveCSS('text-decoration-line', 'none');
+	await credit.hover();
+	await expect(credit).toHaveCSS('text-decoration-line', 'underline');
+	await expect(credit.locator('svg')).toBeVisible();
+	// above the text, in the kind's description's place (owner, 0.7.1)
+	const window = page
+		.locator('main [aria-hidden="true"].overflow-hidden')
+		.filter({ has: page.locator('[data-index]') });
+	expect(await spaceBetween(credit.locator('..'), window)).toBeGreaterThan(0);
+	await expect(
+		page.getByText(
+			en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
+		)
+	).toBeHidden();
 });
 
 test('the French page asks for the article in French', async ({ page }) => {
@@ -322,7 +338,7 @@ for (const viewport of [
 	{ width: 1280, height: 900 },
 	{ width: 375, height: 667 },
 ]) {
-	test(`a run of 3 paragraphs goes on into a random article, both credited, nothing moving, at ${viewport.width} px (owner, 11g: 5a; 11g-2: b)`, async ({
+	test(`a run of 3 paragraphs goes on into a random article, both credited on one line, nothing moving, at ${viewport.width} px (owner, 11g: 5a; 0.7.1)`, async ({
 		page,
 	}) => {
 		await page.setViewportSize(viewport);
@@ -356,8 +372,8 @@ for (const viewport of [
 			.poll(() => drawnText(page))
 			.toBe([...TEST_ARTICLE.paragraphs.en, SECOND.paragraphs.en[0]].join('↵'));
 
-		// nothing on screen moved as the text arrived, however tall the
-		// credit's line (owner, 11d: 1a)
+		// nothing on screen moved as the text arrived: the credit took the
+		// kind's description's place, one line for one (owner, 11d: 1a)
 		const window = page
 			.locator('main [aria-hidden="true"].overflow-hidden')
 			.filter({ has: page.locator('[data-index]') });
@@ -392,15 +408,12 @@ for (const viewport of [
 				.locator('span')
 				.first()
 				.evaluate((span) => getComputedStyle(span).textOverflow === 'ellipsis');
-		if (viewport.width >= 768) {
-			// where the text is centred: one line, a title cut where it would wrap
-			expect(box!.height).toBeLessThanOrEqual(lineHeight + 1);
-			expect(await titleCut(links[1])).toBe(true);
-		} else {
-			// a phone: the line wraps, every title whole (owner, 11g-2: b)
-			expect(box!.height).toBeGreaterThan(lineHeight + 1);
-			for (const link of links) expect(await titleCut(link)).toBe(false);
-		}
+		// one line on every screen, a title cut where it would wrap (owner,
+		// 0.7.1: above the text, a second line would move it)
+		expect(box!.height).toBeLessThanOrEqual(lineHeight + 1);
+		for (const link of links) expect(await titleCut(link)).toBe(true);
+		// on a phone the long second title is cut: the line keeps to the screen
+		expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width - 16 + 0.5);
 
 		// Next goes on in the second article, then a random one fills the run
 		await page.keyboard.type(
@@ -423,14 +436,15 @@ test('News chosen from the row gives a random article, focus kept there; a lette
 	await stubRandomArticles(page);
 	await page.goto(`/?${TYPING_QUERY.KIND}=practice&${TYPING_QUERY.ID}=1`);
 	const kind = page.getByRole('combobox', { name: en.TYPING.KIND });
-	await expect(kind).toHaveValue('practice');
+	await expect(kind).toHaveText(en.TYPING.KIND_PRACTICE);
 
-	await kind.selectOption('article');
-	await kind.focus();
+	// the app's own list (owner, 0.7.1): open it, then pick News
+	await kind.click();
+	await page.getByRole('option', { name: en.TYPING.KIND_ARTICLE }).click();
 
 	await expect(page).toHaveURL(runAddress(TEST_ARTICLE.id));
 	await expect.poll(() => drawnText(page)).toBe(TEST_ARTICLE.paragraphs.en[0]);
-	await expect(kind).toHaveValue('article');
+	await expect(kind).toHaveText(en.TYPING.KIND_ARTICLE);
 	await expect(kind).toBeFocused();
 	await expect(page.locator('main')).toContainText(
 		en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
@@ -443,9 +457,45 @@ test('News chosen from the row gives a random article, focus kept there; a lette
 	await expect(page.locator('main [data-index="0"]')).toHaveClass(
 		/text-typing-incorrect/
 	);
-	await expect(kind).toHaveValue('article');
+	await expect(kind).toHaveText(en.TYPING.KIND_ARTICLE);
 	await expect(page).toHaveURL(runAddress(TEST_ARTICLE.id));
 	await expect(page.getByRole('textbox')).toBeFocused();
+});
+
+test('the kind chosen with the keyboard: the down arrow opens the list on the kind shown, a letter moves in it, Enter chooses, focus back on the dropdown (0.7.1)', async ({
+	page,
+}) => {
+	await stubArticle(page);
+	await stubRandomArticles(page);
+	await page.goto(`/?${TYPING_QUERY.KIND}=practice&${TYPING_QUERY.ID}=1`);
+	const kind = page.getByRole('combobox', { name: en.TYPING.KIND });
+	const practice = page.getByRole('option', { name: en.TYPING.KIND_PRACTICE });
+	const news = page.getByRole('option', { name: en.TYPING.KIND_ARTICLE });
+	await kind.focus();
+
+	// the W3C's select-only combobox: the down arrow opens it, on the kind
+	// shown, each with what it is
+	await page.keyboard.press('ArrowDown');
+	await expect(page.getByRole('listbox')).toBeVisible();
+	await expect(practice).toBeFocused();
+	await expect(news).toHaveAccessibleDescription(
+		en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
+	);
+
+	// in the open list a letter moves to the kind it starts, and isn't typed
+	// into the text
+	await page.keyboard.press('n');
+	await expect(news).toBeFocused();
+	await expect(page.locator('main [data-index="0"]')).toHaveClass(
+		/text-typing-pending/
+	);
+
+	await page.keyboard.press('Enter');
+
+	await expect(page).toHaveURL(runAddress(TEST_ARTICLE.id));
+	await expect(page.getByRole('listbox')).toBeHidden();
+	await expect(kind).toHaveText(en.TYPING.KIND_ARTICLE);
+	await expect(kind).toBeFocused();
 });
 
 test('New Text gives another article, focus kept on it; Back returns (plan 11g-3a)', async ({
@@ -489,6 +539,12 @@ test('a search of the news types a match, focus in the text; Next keeps the sear
 	expect(random().at(-1)!.searchParams.get('q')).toBe('owl');
 	// focus in the text once it came (owner, 11g: 3a): the next key types
 	await expect(page.getByRole('textbox')).toBeFocused();
+	// the field stays about 320 px wide, beside the kind (owner, 0.7.1),
+	// with a search on too
+	expect((await page.getByRole('search').boundingBox())!.width).toBeCloseTo(
+		320,
+		0
+	);
 	await page.keyboard.type(THIRD.paragraphs.en[0]);
 
 	await expect(
@@ -539,7 +595,7 @@ test('on a phone, the search opens in the row’s place; ✕ closes it, focus ba
 	await expect(field).toBeFocused();
 	await expect(kind).toBeHidden();
 	await expect(
-		page.getByRole('link', { name: en.TYPING.NEW_TEXT })
+		page.getByRole('button', { name: en.TYPING.SETTINGS })
 	).toBeHidden();
 
 	await page.getByRole('button', { name: en.TYPING.SEARCH_CLOSE }).click();
@@ -567,7 +623,7 @@ for (const viewport of [
 	{ width: 1280, height: 900 },
 	{ width: 375, height: 667 },
 ]) {
-	test(`the text spans the page as the header does, with room above it, before the credit and before Restart, at ${viewport.width} px (owner, after 11g-3b)`, async ({
+	test(`the text spans the page as the header does, with room above it and before Restart, at ${viewport.width} px (owner, after 11g-3b; 0.7.1)`, async ({
 		page,
 	}) => {
 		await page.setViewportSize(viewport);
@@ -575,29 +631,30 @@ for (const viewport of [
 		await page.goto(ARTICLE_ADDRESS);
 		await expect(page.getByRole('textbox')).toBeAttached();
 
-		// as wide as the header's section bar, its lines edge to edge
+		// as wide as the header's column, its line edge to edge: the header's
+		// box less its padding
 		const window = page
 			.locator('main [aria-hidden="true"].overflow-hidden')
 			.filter({ has: page.locator('[data-index]') });
 		const [text, bar] = await Promise.all([
 			window.boundingBox(),
-			page.getByRole('banner').getByRole('navigation').boundingBox(),
+			page
+				.getByRole('banner')
+				.locator(':scope > div')
+				.evaluate((column) => {
+					const box = column.getBoundingClientRect();
+					const style = getComputedStyle(column);
+					const left = parseFloat(style.paddingLeft);
+					const right = parseFloat(style.paddingRight);
+					return { x: box.x + left, width: box.width - left - right };
+				}),
 		]);
-		expect(text!.x).toBeCloseTo(bar!.x, 0);
-		expect(text!.width).toBeCloseTo(bar!.width, 0);
+		expect(text!.x).toBeCloseTo(bar.x, 0);
+		expect(text!.width).toBeCloseTo(bar.width, 0);
 
-		// room between the row above and the text, and between the text's
-		// rows (the bar, the length) and the credit
-		const description = page.getByText(
-			en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
-		);
-		// three times the room from tablet width (owner, 2026-12-27: "about
-		// 3x more"); on a phone as before, so the text stays above the keyboard
-		const wide = viewport.width >= 768;
-		expect(await spaceBetween(description, window)).toBeGreaterThanOrEqual(
-			wide ? 72 : 24
-		);
-		const length = page.getByText(/^\d+ words/);
+		// room between the text's line (the credit since 0.7.1) and the
+		// text, and between the text's rows (the bar, the length) and
+		// Restart
 		const credit = page
 			.getByRole('link', {
 				name: en.TYPING.CREDIT_LINK.replace(
@@ -606,12 +663,98 @@ for (const viewport of [
 				).replace('{{publisher}}', PARENT_SITE.name),
 			})
 			.locator('..');
-		expect(await spaceBetween(length, credit)).toBeGreaterThanOrEqual(
+		// three times the room from tablet width (owner, 2026-12-27: "about
+		// 3x more"); on a phone as before, so the text stays above the keyboard
+		const wide = viewport.width >= 768;
+		expect(await spaceBetween(credit, window)).toBeGreaterThanOrEqual(
 			wide ? 72 : 24
 		);
+		const length = page.getByText(/^\d+ words/);
 		const restart = page.getByRole('button', { name: en.TYPING.RESTART });
-		expect(await spaceBetween(credit, restart)).toBeGreaterThanOrEqual(
+		expect(await spaceBetween(length, restart)).toBeGreaterThanOrEqual(
 			wide ? 120 : 40
 		);
+	});
+}
+
+for (const viewport of [
+	{ width: 1280, height: 900 },
+	{ width: 375, height: 667 },
+]) {
+	test(`the choices are in the header's bar under the brand row, the text's line at the top of the page, at ${viewport.width} px (owner, 0.7.1)`, async ({
+		page,
+	}) => {
+		await page.setViewportSize(viewport);
+		await page.goto('/?kind=practice&id=1');
+		await expect(page.getByRole('textbox')).toBeAttached();
+		const wide = viewport.width >= 768;
+		const banner = page.getByRole('banner');
+		const bar = banner.locator('[data-page-bar]');
+
+		// in the header's bar: the kind, the search (behind 🔍 on a phone)
+		// and the gear
+		await expect(
+			bar.getByRole('combobox', { name: en.TYPING.KIND })
+		).toBeVisible();
+		await expect(
+			wide
+				? bar.getByRole('search')
+				: bar.getByRole('button', { name: en.TYPING.SEARCH, exact: true })
+		).toBeVisible();
+		await expect(
+			bar.getByRole('button', { name: en.TYPING.SETTINGS })
+		).toBeVisible();
+		// under the brand row, the header ending with it
+		const brandRow = banner.locator(':scope > div > div').first();
+		const [row, barBox, header] = await Promise.all([
+			brandRow.boundingBox(),
+			bar.boundingBox(),
+			banner.boundingBox(),
+		]);
+		expect(barBox!.y).toBeCloseTo(row!.y + row!.height, 0);
+		expect(barBox!.y + barBox!.height).toBeCloseTo(
+			header!.y + header!.height,
+			0
+		);
+
+		// the text's line in the page, 24 px under the header ("right below
+		// the header but still spaced from the actual typing text")
+		const line = page.getByRole('main').getByText(en.TYPING.KIND_PRACTICE_HINT);
+		expect(await spaceBetween(banner, line)).toBe(24);
+		const window = page
+			.locator('main [aria-hidden="true"].overflow-hidden')
+			.filter({ has: page.locator('[data-index]') });
+		if (wide) {
+			// from md, the run (the text to Restart) in the middle of the room
+			// under the line, which keeps 72 px at least
+			const [lineBox, text, restart, section] = await Promise.all([
+				line.boundingBox(),
+				window.boundingBox(),
+				page.getByRole('button', { name: en.TYPING.RESTART }).boundingBox(),
+				page.locator('main > section').boundingBox(),
+			]);
+			const above = text!.y - (lineBox!.y + lineBox!.height) - 72;
+			const below =
+				section!.y + section!.height - 24 - (restart!.y + restart!.height);
+			expect(above).toBeGreaterThan(0);
+			expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
+		} else {
+			// on a phone right under it, above the keyboard
+			expect(await spaceBetween(line, window)).toBe(24);
+		}
+
+		// on a page with no choices, the header is the brand row alone
+		await banner.getByRole('button', { name: en.NAVIGATION.MENU }).click();
+		await page
+			.getByRole('dialog', { name: en.NAVIGATION.MENU_LABEL })
+			.getByRole('link', { name: en.NAVIGATION.BROWSE })
+			.click();
+		await expect(page).toHaveURL(/\/browse\/$/);
+		await expect(bar).toBeHidden();
+		const [rowAfter, headerAfter] = await Promise.all([
+			brandRow.boundingBox(),
+			banner.boundingBox(),
+		]);
+		expect(headerAfter!.height).toBeCloseTo(rowAfter!.height, 0);
 	});
 }
