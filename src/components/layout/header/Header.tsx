@@ -1,3 +1,4 @@
+import { PageBarSlot } from '@/components/layout/header/PageBar';
 import { NavBar } from '@/components/layout/navBar/NavBar';
 
 /**
@@ -25,6 +26,7 @@ export function Header() {
 		<header className="sticky top-0 z-30 bg-background supports-backdrop-filter:bg-background-glass supports-backdrop-filter:backdrop-blur-lg">
 			<div className="mx-auto w-full max-w-page px-4">
 				<NavBar />
+				<PageBarSlot />
 			</div>
 		</header>
 	);

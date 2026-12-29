@@ -54,7 +54,7 @@
 	   which lines up a text field's text, not its box, with this edge
 	   (TextField's py-2 above the text). If the header grows (a second row,
 	   bigger type), raise this: e2e/focus.spec.ts fails when it no longer
-	   fits. */
+	   fits. A page that fills the header's bar has its own, below. */
 	--header-clearance: 4.75rem;
 
 	/* corner radius: rounded-sm … rounded-4xl are all derived from it (see
@@ -147,6 +147,17 @@
 	   focus and highlight colour): the main line, a shape, 3:1 on the
 	   page and on a card */
 	--chart-main: #16a34a; /* green-600 | 3.3:1 on white */
+}
+
+/*
+ * The header is taller on a page that fills its bar under the brand row
+ * (PageBar, 0.7.1: the typing page's kind, search and gear): 50 px more,
+ * the bar's 48 and its line, so 6.875rem from md (110 px) and 6.75rem on
+ * phones (108 px). The clearance rises with it, by the same 1rem, only
+ * while the bar holds something: every other page keeps its own room.
+ */
+:root:has([data-page-bar] > *) {
+	--header-clearance: 7.875rem;
 }
 
 /* Dark mode: same variable names, dark values. Components need no changes. */
