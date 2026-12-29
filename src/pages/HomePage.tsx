@@ -62,15 +62,14 @@ import {
  * the brand row (owner, 0.7.1): the kind of text on the left (a dropdown:
  * Practice, News), the search, and the settings' gear on the right (owner,
  * 10a); what the kind is, or the article's credit, in a line at the top of
- * the page, right under the header. Under the text,
- * Restart, then New Text (another text of the kind, the search kept) until
- * the finish and Next after it (owner, 0.7.1). **The
- * search** (`?q=…`, 11g-3b) searches the kind shown: a Practice text
- * holding it, picked in the app (`useChosenText`), or a random article
- * matching it, from the backend (`useArticleFill`); it stays in the
- * address through Next, New Text and a change of kind, and once its text
- * comes, focus goes there (owner, 11g: 3a). With none matching, "No
- * article matches “C++”." and "Clear the search" (4a).
+ * the page, right under the header. Under the text, Restart, then New Text
+ * (another text of the kind, the search kept) until the finish and Next after
+ * it (owner, 0.7.1). **The search** (`?q=…`, 11g-3b) searches the kind shown: a
+ * Practice text holding it, picked in the app (`useChosenText`), or a random
+ * article matching it, from the backend (`useArticleFill`); it stays in the
+ * address through Next, New Text and a change of kind, and once its text comes,
+ * focus goes there (owner, 11g: 3a). With none matching, "No article matches
+ * “C++”." and "Clear the search" (4a).
  *
  * @returns The home page.
  */
@@ -161,7 +160,8 @@ export default function HomePage() {
 	 *
 	 * @param shown - The kind.
 	 * @param withSearch - The search to keep, or `null` for none.
-	 * @returns Its address, e.g. `{ pathname: '/', search: '?kind=article&q=cat' }`.
+	 * @returns Its address, e.g.
+	 *   `{ pathname: '/', search: '?kind=article&q=cat' }`.
 	 */
 	const kindAddress = (shown: ShownKind, withSearch: string | null) => ({
 		pathname: localePath(PAGE_ROUTES.HOME, language),
@@ -171,7 +171,10 @@ export default function HomePage() {
 				: articleQuery([], 1, withSearch),
 	});
 
-	/** Try Again's click: ask again, then focus the page's start (the button goes). */
+	/**
+	 * Try Again's click: ask again, then focus the page's start (the button
+	 * goes).
+	 */
 	const retry = () => {
 		if (content.status === 'failed') content.retry();
 		focusPageStart();

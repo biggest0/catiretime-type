@@ -17,8 +17,8 @@ import {
 // capitals and underlines the current page or choice; Modern shows labels
 // as written and makes the current one bold (owner). The wordmark is in
 // capitals in both. And buttons as drawn, in each style and theme: the main
-// button's text readable on its fill at rest and hovered (K16), and a
-// button that waits ("Resend in 30 Seconds") still readable, ring included (BX).
+// button's text readable on its fill at rest and hovered (K16), and a button
+// that waits ("Resend in 30 Seconds") still readable, ring included (BX).
 
 /** The contrast text needs on what's behind it (WCAG 1.4.3). */
 const MIN_TEXT_CONTRAST = 4.5;

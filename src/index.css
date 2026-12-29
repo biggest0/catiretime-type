@@ -18,7 +18,8 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
-/* Class-based dark mode: AppSettingProvider toggles the `dark` class on <html>. */
+/* Class-based dark mode: AppSettingProvider toggles the `dark` class on
+   <html>. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
@@ -98,7 +99,8 @@
 		0.8
 	); /* a surface floating above the page; at 50% the content scrolling underneath stayed legible through it */
 
-	/* text ramp (foreground = headings; secondary = body; muted-foreground = captions) */
+	/* text ramp (foreground = headings; secondary = body; muted-foreground =
+	   captions) */
 	--foreground-secondary: #4b5563; /* gray-600 | body text, form inputs, nav links */
 	--muted-foreground: #6b7280; /* gray-500 | dates, captions, metadata, icons */
 	--section-label: #92400e; /* amber-800 | section labels and page titles; deliberately not --brand, which reads as "interactive" */

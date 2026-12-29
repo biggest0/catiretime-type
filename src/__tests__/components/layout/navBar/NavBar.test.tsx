@@ -33,7 +33,8 @@ type MediaListener = (event: { matches: boolean }) => void;
 
 /**
  * Replaces `matchMedia` with a screen of one width, which a test can
- * change, as a turned tablet does. Every other query (the OS theme) reports no match.
+ * change, as a turned tablet does. Every other query (the OS theme) reports no
+ * match.
  *
  * @param wide - Whether the screen starts at `md` or wider.
  * @returns A function that sets the width again: `true` for `md` and up.

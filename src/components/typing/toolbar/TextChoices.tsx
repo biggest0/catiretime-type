@@ -63,20 +63,18 @@ interface TextChoicesProps {
  * The row of choices (plan D21, 11g-3a, 11g-3b), in the header's bar
  * under the brand row since 0.7.1 (owner: "the page's choices in a bar
  * under the brand row"; `PageBar`, a portal: drawn there, still this
- * component's): the kind of text on
- * the left, a dropdown (owner, 11g-3: 1a, as more kinds join in Phase 12:
- * Practice and News so far, 11g: 1b), then the search (`TextSearch`), and
- * on the right the settings' gear (`TypingSettingsDialog`; owner, 10a).
- * New Text is under the text, beside Restart (owner, 0.7.1:
- * `TypingToolbar`). In the page, at its top, the text's own line (owner,
- * 0.7.1: "right below the header but still spaced from the actual typing
- * text"): an
- * article's credit ("From Çatire Time: A · B", `AttributionLine`), or what
- * the kind is (owner, 11g: "default type practice text or something like
- * that") for a Practice text and while an article is on its way, so the
- * credit takes its place, one line for another, and nothing moves. The
- * kind's description is the dropdown's for screen readers either way (a
- * hidden copy while the credit shows).
+ * component's): the kind of text on the left, a dropdown (owner, 11g-3: 1a, as
+ * more kinds join in Phase 12: Practice and News so far, 11g: 1b), then the
+ * search (`TextSearch`), and on the right the settings' gear
+ * (`TypingSettingsDialog`; owner, 10a). New Text is under the text, beside
+ * Restart (owner, 0.7.1: `TypingToolbar`). In the page, at its top, the text's
+ * own line (owner, 0.7.1: "right below the header but still spaced from the
+ * actual typing text"): an article's credit ("From Çatire Time: A · B",
+ * `AttributionLine`), or what the kind is (owner, 11g: "default type practice
+ * text or something like that") for a Practice text and while an article is on
+ * its way, so the credit takes its place, one line for another, and nothing
+ * moves. The kind's description is the dropdown's for screen readers either way
+ * (a hidden copy while the credit shows).
  *
  * Choosing a kind goes to its address, so one of its texts comes (one not
  * seen yet, at random): a new history entry, so Back returns to the text
