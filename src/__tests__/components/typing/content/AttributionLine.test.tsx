@@ -126,8 +126,8 @@ describe('AttributionLine, a run over several articles (owner, 11g: 5a)', () => 
 		renderWithProviders(<AttributionLine credits={[FIRST, SECOND]} />);
 
 		// above the text: a second line would move the text as it arrives,
-		// and again on each Next; jsdom draws nothing, so
-		// e2e/articles.spec.ts measures it
+		// and again on each Next; jsdom draws nothing, so e2e/articles.spec.ts
+		// measures it
 		const line = screen.getAllByRole('link')[0].closest('p');
 		expect(line).toHaveClass('flex', 'whitespace-nowrap');
 		for (const link of screen.getAllByRole('link')) {
@@ -190,15 +190,18 @@ describe('AttributionLine, its links (owner, 0.7.1)', () => {
 });
 
 describe('AttributionLine, its place (owner, 0.7.1)', () => {
-	it('takes the classes of its place, with no margin of its own', () => {
+	it('has no margin of its own: its place gives the room around it', () => {
 		for (const credits of [[FIRST], [FIRST, SECOND]]) {
 			const { unmount } = renderWithProviders(
-				<AttributionLine credits={credits} className="mt-1" />
+				<AttributionLine credits={credits} />
 			);
 
-			const line = screen.getAllByRole('link')[0].closest('p');
-			expect(line).toHaveClass('mt-1');
-			expect(line).not.toHaveClass('mt-6');
+			// a margin, at any width (`mt-6`, `md:mb-18`…)
+			const line = screen.getAllByRole('link')[0].closest('p')!;
+			const margins = [...line.classList].filter((name) =>
+				/^(\w+:)*-?m[trblxy]?-/.test(name)
+			);
+			expect(margins).toEqual([]);
 			unmount();
 		}
 	});

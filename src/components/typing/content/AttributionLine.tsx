@@ -12,8 +12,6 @@ export type Credit = Pick<TypingText, 'title' | 'attribution'>;
 interface AttributionLineProps {
 	/** The run's texts, in order: one, or several (a run over articles). */
 	credits: readonly Credit[];
-	/** Its place's classes (a margin), merged last. */
-	className?: string;
 }
 
 /** The icon after a link that opens a new tab, for the eye. */
@@ -30,34 +28,34 @@ const NEW_TAB_ICON = 'ml-1 inline size-[1em] align-[-0.125em]';
 const CREDIT_LINK = cn(TEXT_LINK, 'no-underline hover:underline');
 
 /**
- * A text's credit (owner, plan 11d), in the line under the row above the
- * text (owner, 0.7.1: "the From Catire Time with the url link should
- * replace this", the kind's description): "From Çatire Time", the
- * publisher's name a link to the text there, opening in a new tab so the
- * run isn't lost. A run over several articles (11g-2; owner, 11g: 5a)
+ * A text's credit (owner, plan 11d), in the text's line at the top of the
+ * page, above the text (owner, 0.7.1: "the From Catire Time with the url
+ * link should replace this", the kind's description): "From Çatire Time",
+ * the publisher's name a link to the text there, opening in a new tab so
+ * the run isn't lost. A run over several articles (11g-2; owner, 11g: 5a)
  * names each, its title the link: "From Çatire Time: A · B". It stays on
  * one line on every screen, each title cut short with "…" where it would
  * wrap (the whole one in its `title`; owner, 0.7.1, which ended 11g-2's
  * wrapping on phones): above the text, a second line would move it down as
  * it arrives and on each Next, and take a phone's room. Its links have no
- * underline until hovered (`CREDIT_LINK`). Its place gives its margin
- * (`className`). Screen readers hear where each link goes and that it opens a tab
- * ("Read “Cat Wins Election” on Çatire Time (opens in a new tab)"), a name
- * that holds the words on screen (WCAG 2.5.3). `noreferrer`: the site
- * sends no referrer anywhere (`index.html`, owner BD1).
+ * underline until hovered (`CREDIT_LINK`). It has no margin: its place
+ * (`TextChoices`' line) gives the room around it. Screen readers hear
+ * where each link goes and that it opens a tab ("Read “Cat Wins Election”
+ * on Çatire Time (opens in a new tab)"), a name that holds the words on
+ * screen (WCAG 2.5.3). `noreferrer`: the site sends no referrer anywhere
+ * (`index.html`, owner BD1).
  *
  * @param props.credits - The run's texts' credits, in order.
- * @param props.className - Its place's classes.
  * @returns The credit's line.
  */
-export function AttributionLine({ credits, className }: AttributionLineProps) {
+export function AttributionLine({ credits }: AttributionLineProps) {
 	const { t } = useTranslation();
 
 	// one text: its publisher's name is the link
 	if (credits.length === 1) {
 		const [{ title, attribution }] = credits;
 		return (
-			<p className={cn('text-sm text-muted-foreground', className)}>
+			<p className="text-sm text-muted-foreground">
 				{t('TYPING.CREDIT_FROM')}{' '}
 				<a
 					href={attribution.sourceUrl}
@@ -83,12 +81,7 @@ export function AttributionLine({ credits, className }: AttributionLineProps) {
 	// seen, and in the text a copy takes
 	const { publisher } = credits[0].attribution;
 	return (
-		<p
-			className={cn(
-				'flex text-sm whitespace-nowrap text-muted-foreground',
-				className
-			)}
-		>
+		<p className="flex text-sm whitespace-nowrap text-muted-foreground">
 			<span className="shrink-0 whitespace-pre">
 				{t('TYPING.CREDIT_FROM_SEVERAL', { publisher })}{' '}
 			</span>
