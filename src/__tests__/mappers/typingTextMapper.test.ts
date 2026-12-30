@@ -304,15 +304,25 @@ describe('mapPassageToTypingText (plan 12.3d)', () => {
 		expect(mapPassageToTypingText(untitled).title).toBe('Small Hours');
 	});
 
-	it("credits the work's author, the work and what's known of it", () => {
+	it("credits the work's author, its own title, the work and what's known of it", () => {
 		// strict: no translator is none, not undefined
 		expect(mapPassageToTypingText(passage()).attribution).toStrictEqual({
 			type: 'work',
 			author: 'Mara Quill',
+			passageTitle: 'The Kettle',
 			workTitle: 'Small Hours',
 			year: 1908,
 			sourceUrl: 'https://example.com/small-hours',
 		});
+	});
+
+	it('leaves its own title out of the credit when it has none (12.5a)', () => {
+		const untitled = passage();
+		delete untitled.title;
+
+		expect(mapPassageToTypingText(untitled).attribution).not.toHaveProperty(
+			'passageTitle'
+		);
 	});
 
 	it('credits a translation with its translator', () => {

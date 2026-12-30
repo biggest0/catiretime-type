@@ -175,15 +175,18 @@ export function mapQuoteToTypingText(quote: Quote): TypingText {
  * Turns a passage into the text a run types (plan 12.3d): a poem line by
  * line (`stanzaSegments`), prose by the paragraph, as an article. Named by
  * its own title (a poem's, a chapter's), else its work's; credited to the
- * work's author, the work, its year, translator and source.
+ * work's author, its own title when it has one (12.5a), the work, its year,
+ * translator and source.
  *
  * @param passage - The passage, as `getPassage` or `getRandomPassages`
  *   gives it.
  * @returns The typing text, e.g. `{ id, kind: 'passage', title: 'The
- *   Kettle', segments, attribution: { type: 'work', author, workTitle,
- *   … } }`.
+ *   Kettle', segments, attribution: { type: 'work', author, passageTitle:
+ *   'The Kettle', workTitle, … } }`.
  */
 export function mapPassageToTypingText(passage: PassageDetail): TypingText {
+	const attribution = workCredit(passage);
+	if (passage.title !== undefined) attribution.passageTitle = passage.title;
 	return {
 		id: passage.id,
 		kind: 'passage',
@@ -192,6 +195,6 @@ export function mapPassageToTypingText(passage: PassageDetail): TypingText {
 			passage.form === 'poem'
 				? stanzaSegments(passage.paragraphs)
 				: paragraphSegments(passage.paragraphs),
-		attribution: workCredit(passage),
+		attribution,
 	};
 }

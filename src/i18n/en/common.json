@@ -377,6 +377,8 @@
     "TYPE_PRACTICE": "Type a Practice text",
     "CREDIT_FROM": "From",
     "CREDIT_LINK": "Read “{{title}}” on {{publisher}} (opens in a new tab)",
-    "CREDIT_FROM_SEVERAL": "From {{publisher}}:"
+    "CREDIT_FROM_SEVERAL": "From {{publisher}}:",
+    "CREDIT_PASSAGE_TITLE": "“{{title}}”",
+    "CREDIT_TRANSLATOR": "translated by {{translator}}"
   }
 }

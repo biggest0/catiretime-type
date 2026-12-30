@@ -50,18 +50,24 @@ export interface PublisherCredit {
 
 /**
  * A quote's or a passage's credit (plan 12.3d, §5.4): who wrote it, and
- * from what. Only the facts: how the line reads them is 12.5's. A field the
- * text has none of is left out.
+ * from what; the credit line reads it (12.5a). A field the text has none
+ * of is left out.
  */
 export interface WorkCredit {
 	type: 'work';
 	author: string;
+	/** A passage's own title, a poem's or a chapter's (12.5a). */
+	passageTitle?: string;
 	/** The work it's from (a passage's always, a quote's when known). */
 	workTitle?: string;
+	/** Its year: a translation's, for a translation (handoff §22). */
 	year?: number;
 	/** A translation's translator. */
 	translator?: string;
-	/** Where the text was taken from, e.g. a digital library's page. */
+	/**
+	 * Where the text was taken from, e.g. a digital library's page. Never
+	 * shown or linked (owner, 12.5a: 2c, no link out of the site).
+	 */
 	sourceUrl?: string;
 }
 

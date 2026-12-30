@@ -377,6 +377,8 @@
     "TYPE_PRACTICE": "Taper un texte d'entraînement",
     "CREDIT_FROM": "Tiré de",
     "CREDIT_LINK": "Lire «\u00a0{{title}}\u00a0» sur {{publisher}} (s'ouvre dans un nouvel onglet)",
-    "CREDIT_FROM_SEVERAL": "Tiré de {{publisher}}\u00a0:"
+    "CREDIT_FROM_SEVERAL": "Tiré de {{publisher}}\u00a0:",
+    "CREDIT_PASSAGE_TITLE": "«\u00a0{{title}}\u00a0»",
+    "CREDIT_TRANSLATOR": "traduit par {{translator}}"
   }
 }
