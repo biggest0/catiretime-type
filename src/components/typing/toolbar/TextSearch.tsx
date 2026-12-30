@@ -7,11 +7,18 @@ import { TYPING_QUERY } from '@/constants/routes';
 import { cn } from '@/lib/utils';
 import { cleanSearch, SEARCH_MAX_LENGTH } from '@/utils/typing/typingQuery';
 
+/** The field's name for each kind, its hint the same words. */
+const SEARCH_NAMES = {
+	practice: 'TYPING.SEARCH_PRACTICE',
+	article: 'TYPING.SEARCH_ARTICLE',
+	quote: 'TYPING.SEARCH_QUOTE',
+} as const;
+
 interface TextSearchProps {
 	/** The form's id (the phone's 🔍 button names it as what it opens). */
 	id: string;
-	/** Whether the kind shown is Practice or News: the field's name. */
-	kind: 'practice' | 'article';
+	/** The kind shown: the field's name. */
+	kind: keyof typeof SEARCH_NAMES;
 	/** The search on (the address's), or `null`. */
 	search: string | null;
 	/** Whether it's shown on a phone: opened, or a search on. */
@@ -68,9 +75,7 @@ export default function TextSearch({
 		setShownSearch(search);
 		setDraft(search ?? '');
 	}
-	const name = t(
-		kind === 'practice' ? 'TYPING.SEARCH_PRACTICE' : 'TYPING.SEARCH_ARTICLE'
-	);
+	const name = t(SEARCH_NAMES[kind]);
 	const searching = search !== null;
 	const typed = draft !== '';
 	// ✕: clear (a search on, or text typed), or close (a phone, nothing in it)

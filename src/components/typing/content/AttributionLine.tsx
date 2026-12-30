@@ -140,11 +140,15 @@ function ArticleLine({ credits }: { credits: readonly ArticleCredit[] }) {
 	);
 }
 
-/** A part of a work's credit given up first when the line is too long. */
-const CUT_FIRST = 'min-w-0 shrink-[100] truncate';
+/**
+ * A part of a work's credit given up first when the line is too long; never
+ * below `2em` (a letter and "…"), so a part cut away entirely leaves no
+ * `, ,` behind (seen in 12.5b's screenshots at 375 px).
+ */
+const CUT_FIRST = 'min-w-[2em] shrink-[100] truncate';
 
-/** A part given up once the first is gone. */
-const CUT_THEN = 'min-w-0 truncate';
+/** A part given up once the first is down to its letter. */
+const CUT_THEN = 'min-w-[2em] truncate';
 
 /** A part never cut: a comma between parts, the year. */
 const KEPT = 'shrink-0 whitespace-pre';

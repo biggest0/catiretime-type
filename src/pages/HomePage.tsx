@@ -22,9 +22,36 @@ import { focusPageStart } from '@/utils/a11y/pageFocus';
 import {
 	articleQuery,
 	practiceQuery,
+	quoteQuery,
 	readSearch,
 	readTextRequest,
 } from '@/utils/typing/typingQuery';
+
+/**
+ * What the text's place says for each kind, in its own words (plan 11d,
+ * 11g-3b; a quote's, 12.5b): on its way (a Practice text never is), not
+ * found, no match for the search, failed.
+ */
+const STATUS_TEXT = {
+	practice: {
+		loading: 'TYPING.ARTICLE_LOADING',
+		notFound: 'TYPING.TEXT_NOT_FOUND',
+		noMatch: 'TYPING.NO_MATCH_PRACTICE',
+		failed: 'TYPING.ARTICLE_LOAD_ERROR',
+	},
+	article: {
+		loading: 'TYPING.ARTICLE_LOADING',
+		notFound: 'TYPING.ARTICLE_NOT_FOUND',
+		noMatch: 'TYPING.NO_MATCH_ARTICLE',
+		failed: 'TYPING.ARTICLE_LOAD_ERROR',
+	},
+	quote: {
+		loading: 'TYPING.QUOTE_LOADING',
+		notFound: 'TYPING.QUOTE_NOT_FOUND',
+		noMatch: 'TYPING.NO_MATCH_QUOTE',
+		failed: 'TYPING.QUOTE_LOAD_ERROR',
+	},
+} as const satisfies Record<ShownKind, Record<string, string>>;
 
 /**
  * The home page, the typing page (plan D21, 9.3d). Its address says what
@@ -142,7 +169,9 @@ export default function HomePage() {
 		const query =
 			next.type === 'article'
 				? articleQuery(next.ids, next.from, search)
-				: practiceQuery(undefined, search);
+				: next.type === 'quote'
+					? quoteQuery(undefined, search)
+					: practiceQuery(undefined, search);
 		return {
 			to: { pathname: localePath(PAGE_ROUTES.HOME, language), search: query },
 		};
@@ -156,7 +185,8 @@ export default function HomePage() {
 
 	/**
 	 * A kind's address: one of its texts, picked (Practice: one not seen
-	 * yet) or random (News), in the page's language, matching a search.
+	 * yet) or random (News, Quotes), in the page's language, matching a
+	 * search.
 	 *
 	 * @param shown - The kind.
 	 * @param withSearch - The search to keep, or `null` for none.
@@ -168,7 +198,9 @@ export default function HomePage() {
 		search:
 			shown === 'practice'
 				? practiceQuery(undefined, withSearch)
-				: articleQuery([], 1, withSearch),
+				: shown === 'quote'
+					? quoteQuery(undefined, withSearch)
+					: articleQuery([], 1, withSearch),
 	});
 
 	/**
@@ -228,12 +260,10 @@ export default function HomePage() {
 						/>
 					) : (
 						<TextStatus display={{ visibleLines, fontSize }}>
-							{content.status === 'loading' && t('TYPING.ARTICLE_LOADING')}
+							{content.status === 'loading' && t(STATUS_TEXT[kind].loading)}
 							{content.status === 'notFound' && (
 								<p>
-									{kind === 'practice'
-										? t('TYPING.TEXT_NOT_FOUND')
-										: t('TYPING.ARTICLE_NOT_FOUND')}{' '}
+									{t(STATUS_TEXT[kind].notFound)}{' '}
 									<Link
 										to={localePath(PAGE_ROUTES.HOME, language)}
 										className={TEXT_LINK}
@@ -244,12 +274,7 @@ export default function HomePage() {
 							)}
 							{content.status === 'noMatch' && (
 								<p>
-									{t(
-										kind === 'practice'
-											? 'TYPING.NO_MATCH_PRACTICE'
-											: 'TYPING.NO_MATCH_ARTICLE',
-										{ search: search ?? '' }
-									)}{' '}
+									{t(STATUS_TEXT[kind].noMatch, { search: search ?? '' })}{' '}
 									<Link to={kindAddress(kind, null)} className={TEXT_LINK}>
 										{t('TYPING.SEARCH_CLEAR')}
 									</Link>
@@ -259,7 +284,7 @@ export default function HomePage() {
 								<SectionErrorMessage
 									message={
 										<>
-											{t('TYPING.ARTICLE_LOAD_ERROR')}{' '}
+											{t(STATUS_TEXT[kind].failed)}{' '}
 											{/* built into the app: no server needed (2b) */}
 											<Link
 												to={{

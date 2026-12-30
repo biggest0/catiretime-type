@@ -8,6 +8,7 @@ import { type TypingContent, useTypingContent } from '@/hooks/useTypingContent';
 import i18n from '@/i18n/config';
 import type { ParagraphCount } from '@/types/localStorageTypes';
 import type { ArticleDetailDTO } from '@/types/articleDto';
+import type { QuoteDTO } from '@/types/quoteDto';
 import {
 	type ChosenRequest,
 	readSearch,
@@ -508,6 +509,149 @@ describe('useTypingContent, a Practice search with no match (plan 11g-3b)', () =
 		const { last } = renderProbe({ type: 'noMatch', kind: 'practice' });
 
 		expect(last()).toEqual({ status: 'noMatch' });
+		expect(received).toHaveLength(0);
+	});
+});
+
+// Quotes (plan 12.5b): an original line by a made-up author (plan §5.4)
+
+const QUOTE = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+
+/** The quote as the backend sends it. */
+const QUOTE_DTO: QuoteDTO = {
+	_id: QUOTE,
+	text: 'The cat on the third floor keeps its own hours.',
+	author: 'Mara Quill',
+	work_title: 'Notes from the Third Floor',
+	year: 1911,
+	lang: 'en',
+	tags: [],
+	length: 'short',
+};
+
+/**
+ * Replaces fetch for the quote routes: the quote by its id gives each
+ * answer in turn (the last again after that), the random route that quote.
+ *
+ * @param answers - The quote route's answers (`'hold'`: never answers).
+ * @returns Every request.
+ */
+function fakeQuoteServer(
+	...answers: ({ status: number; body: unknown } | 'hold')[]
+): Request[] {
+	const received: Request[] = [];
+	let asked = 0;
+	vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+		const request = input instanceof Request ? input : new Request(input);
+		received.push(request);
+		const url = new URL(request.url);
+		const json = (status: number, body: unknown) =>
+			new Response(JSON.stringify(body), {
+				status,
+				headers: { 'Content-Type': 'application/json' },
+			});
+		if (url.pathname.endsWith('/random')) {
+			return json(200, { quotes: [QUOTE_DTO] });
+		}
+		asked += 1;
+		const answer = answers[Math.min(asked, answers.length) - 1];
+		if (answer === 'hold') return new Promise<Response>(() => {});
+		return json(answer.status, answer.body);
+	});
+	return received;
+}
+
+const QUOTE_FOUND = { status: 200, body: QUOTE_DTO };
+
+describe('useTypingContent, a quote (plan 12.5b)', () => {
+	it('loads the quote by its id, then gives its text, its credit and Next to another', async () => {
+		fakeQuoteServer(QUOTE_FOUND);
+		const { last } = renderProbe({ type: 'quote', id: QUOTE });
+		expect(last()).toEqual({ status: 'loading' });
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+		expect(textOf(last())).toBe(QUOTE_DTO.text);
+		expect(creditedIds(last())).toEqual([QUOTE]);
+		const ready = last();
+		expect(ready.status === 'ready' && ready.texts[0].attribution).toEqual({
+			type: 'work',
+			author: 'Mara Quill',
+			workTitle: 'Notes from the Third Floor',
+			year: 1911,
+		});
+		expect(ready.status === 'ready' && ready.next).toEqual({ type: 'quote' });
+	});
+
+	it('keeps the quote through a language switch: one language only (owner, 12.5b: 1a)', async () => {
+		const received = fakeQuoteServer(QUOTE_FOUND);
+		const { last } = renderProbe({ type: 'quote', id: QUOTE });
+		await waitFor(() => expect(last().status).toBe('ready'));
+		const segments = segmentsOf(last());
+
+		await act(() => i18n.changeLanguage('fr'));
+
+		// the same text, the same array: the run isn't started again
+		expect(segmentsOf(last())).toBe(segments);
+		expect(received).toHaveLength(1);
+	});
+
+	it('gives "not found" when the backend has no such quote', async () => {
+		fakeQuoteServer({
+			status: 404,
+			body: { error: 'Quote not found', code: 'QUOTE_NOT_FOUND' },
+		});
+		const { last } = renderProbe({ type: 'quote', id: QUOTE });
+
+		await waitFor(() => expect(last()).toEqual({ status: 'notFound' }));
+	});
+
+	it('gives "failed" for any other failure, and its retry asks again', async () => {
+		const received = fakeQuoteServer(
+			{ status: 500, body: { error: 'Boom', code: 'INTERNAL_ERROR' } },
+			QUOTE_FOUND
+		);
+		const { last } = renderProbe({ type: 'quote', id: QUOTE });
+		await waitFor(() => expect(last().status).toBe('failed'));
+
+		const failed = last();
+		await act(async () => {
+			if (failed.status === 'failed') failed.retry();
+		});
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+		expect(received).toHaveLength(2);
+	});
+
+	it('loads a random quote for an address with none, then types it from the address', async () => {
+		fakeQuoteServer(QUOTE_FOUND);
+		const { last, address } = renderAddressProbe('/?kind=quote', 1);
+		expect(last()).toEqual({ status: 'loading' });
+
+		await waitFor(() => expect(address()).toBe(`?kind=quote&id=${QUOTE}`));
+		await waitFor(() => expect(textOf(last())).toBe(QUOTE_DTO.text));
+	});
+
+	it('says no quote matches a search with none, and not found with no search', async () => {
+		vi.spyOn(globalThis, 'fetch').mockImplementation(
+			async () =>
+				new Response(
+					JSON.stringify({ error: 'No matching text', code: 'NO_MATCH' }),
+					{ status: 404, headers: { 'Content-Type': 'application/json' } }
+				)
+		);
+		const searched = renderAddressProbe('/?kind=quote&q=zzzz', 1);
+		await waitFor(() => expect(searched.last()).toEqual({ status: 'noMatch' }));
+		searched.unmount();
+
+		const none = renderAddressProbe('/?kind=quote', 1);
+		await waitFor(() => expect(none.last()).toEqual({ status: 'notFound' }));
+	});
+
+	it('gives "not found" for an id no quote can have, asking nothing', () => {
+		const received = fakeQuoteServer(QUOTE_FOUND);
+		const { last } = renderProbe({ type: 'notFound', kind: 'quote' });
+
+		expect(last()).toEqual({ status: 'notFound' });
 		expect(received).toHaveLength(0);
 	});
 });

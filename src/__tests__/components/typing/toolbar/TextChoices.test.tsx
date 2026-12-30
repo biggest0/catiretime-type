@@ -109,14 +109,16 @@ describe('TextChoices (plan 11g-3a)', () => {
 		expect(dropdown().tagName).toBe('BUTTON');
 	});
 
-	it('lists Practice then News in its own list, each with what it is (owner, 11g: 1b; 0.7.1)', async () => {
+	it('lists Practice, News then Quotes in its own list, each with what it is (owner, 11g: 1b; 0.7.1; 12.5b)', async () => {
 		const user = userEvent.setup();
 		renderRow();
 
 		await user.click(dropdown());
 
 		const options = await screen.findAllByRole('option');
-		expect(options).toHaveLength(2);
+		expect(options).toHaveLength(3);
+		expect(options[2]).toHaveAccessibleName(en.TYPING.KIND_QUOTE);
+		expect(options[2]).toHaveAccessibleDescription(en.TYPING.KIND_QUOTE_HINT);
 		expect(options[0]).toHaveAccessibleName(en.TYPING.KIND_PRACTICE);
 		expect(options[0]).toHaveAccessibleDescription(
 			en.TYPING.KIND_PRACTICE_HINT
@@ -507,5 +509,58 @@ describe("TextChoices, the text's line (owner, 0.7.1)", () => {
 		expect(
 			screen.getAllByRole('link').map((link) => link.getAttribute('href'))
 		).toEqual([CAT.attribution.sourceUrl, DOG.attribution.sourceUrl]);
+	});
+});
+
+describe('TextChoices, quotes (plan 12.5b)', () => {
+	it("goes to Quotes when chosen, the search kept, as the page's own change", async () => {
+		const user = userEvent.setup();
+		renderRow('practice', 'cat');
+
+		await chooseKind(user, en.TYPING.KIND_QUOTE);
+
+		await waitFor(() =>
+			expect(screen.getByTestId('address')).toHaveTextContent(
+				'?kind=quote&q=cat'
+			)
+		);
+		expect(screen.getByTestId('how')).toHaveTextContent('PUSH, in the page');
+	});
+
+	it('names the search for quotes, its hint the same words', () => {
+		renderRow('quote');
+
+		const search = screen.getByRole('searchbox', {
+			name: en.TYPING.SEARCH_QUOTE,
+		});
+		expect(search).toHaveAttribute('placeholder', en.TYPING.SEARCH_QUOTE);
+	});
+
+	it('keeps what the kind is to one line, cut with "…" where it doesn\'t fit (owner\'s wording, 12.5b)', () => {
+		renderRow('quote');
+
+		// jsdom draws nothing: e2e/language.spec.ts measures it at 320 px
+		const line = screen.getByText(en.TYPING.KIND_QUOTE_HINT);
+		expect(line).toHaveClass('truncate');
+		expect(dropdown()).toHaveAccessibleDescription(en.TYPING.KIND_QUOTE_HINT);
+	});
+
+	it("shows a quote's credit in the text's line, in place of what the kind is", () => {
+		renderRow('quote', null, [
+			{
+				title: 'The cat on the third floor keeps its own…',
+				attribution: {
+					type: 'work',
+					author: 'Mara Quill',
+					workTitle: 'Notes from the Third Floor',
+					year: 1911,
+				},
+			},
+		]);
+
+		expect(
+			screen.getByText('Notes from the Third Floor').closest('p')
+		).toHaveTextContent('Mara Quill, Notes from the Third Floor (1911)');
+		expect(screen.getByText(en.TYPING.KIND_QUOTE_HINT)).not.toBeVisible();
 	});
 });

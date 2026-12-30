@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils';
 import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
 
 /** The kinds of text the typing page offers so far (Phase 12 adds more). */
-export type ShownKind = 'practice' | 'article';
+export type ShownKind = 'practice' | 'article' | 'quote';
 
 /** Each kind, in the order listed, with its name and description. */
 const KINDS = [
@@ -37,6 +37,11 @@ const KINDS = [
 		value: 'article',
 		label: 'TYPING.KIND_ARTICLE',
 		description: 'TYPING.KIND_ARTICLE_HINT',
+	},
+	{
+		value: 'quote',
+		label: 'TYPING.KIND_QUOTE',
+		description: 'TYPING.KIND_QUOTE_HINT',
 	},
 ] as const;
 
@@ -268,7 +273,14 @@ export default function TextChoices({
 						<AttributionLine credits={credits} />
 					</>
 				) : (
-					<p id={descriptionId} className="text-sm text-muted-foreground">
+					// one line, as the credit in its place: cut with "…" where it
+					// doesn't fit (a quote's, the owner's wording, 12.5b), so the
+					// text doesn't move when a credit takes its place; the whole in
+					// the dropdown's list and for screen readers
+					<p
+						id={descriptionId}
+						className="truncate text-sm text-muted-foreground"
+					>
 						{description}
 					</p>
 				)}

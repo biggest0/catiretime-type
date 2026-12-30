@@ -4,35 +4,44 @@ import { useMemo } from 'react';
 import { PRACTICE_TEXTS } from '@/constants/practiceTexts';
 import { useArticleFill } from '@/hooks/useArticleFill';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useQuoteFill } from '@/hooks/useQuoteFill';
 import type { Language } from '@/i18n/types';
-import { mapArticleDetailToTypingText } from '@/mappers/typingTextMapper';
+import {
+	mapArticleDetailToTypingText,
+	mapQuoteToTypingText,
+} from '@/mappers/typingTextMapper';
 import { useGetArticleDetailQuery } from '@/store/api/articleEndpoints';
+import { useGetQuoteQuery } from '@/store/api/quoteEndpoints';
 import type { ParagraphCount } from '@/types/localStorageTypes';
-import type { ArticleText, TextSegment } from '@/types/typingTypes';
+import type { ArticleText, TextSegment, TypingText } from '@/types/typingTypes';
 import { paragraphRun } from '@/utils/typing/paragraphRun';
 import type { ChosenRequest } from '@/utils/typing/typingQuery';
 
 /**
  * What Next goes to after a run (plan 11e, 11g, 11g-2): the run's articles
- * from where it stopped (none left: random ones), or a Practice text not
- * seen yet (on a Practice text).
+ * from where it stopped (none left: random ones), a Practice text not seen
+ * yet (on a Practice text), or a random quote (on a quote, 12.5b).
  */
 export type NextText =
 	| { type: 'article'; ids: readonly string[]; from: number }
-	| { type: 'practice' };
+	| { type: 'practice' }
+	| { type: 'quote' };
 
 /** What the typing page has to show in the text's place (plan 11d). */
 export type TypingContent =
-	/** A text to type: its segments, the articles it's from (none for Practice), what's next. */
+	/**
+	 * A text to type: its segments, the texts it's from (the run's articles,
+	 * or its quote; none for Practice), what's next.
+	 */
 	| {
 			status: 'ready';
 			segments: readonly TextSegment[];
-			texts: readonly ArticleText[];
+			texts: readonly TypingText[];
 			next: NextText;
 	  }
-	/** An article on its way. */
+	/** An article or a quote on its way. */
 	| { status: 'loading' }
-	/** No such article, or one with nothing to type. */
+	/** No such article or quote, or one with nothing to type. */
 	| { status: 'notFound' }
 	/** No text of the kind holds the search (plan 11g-3b). */
 	| { status: 'noMatch' }
@@ -153,6 +162,12 @@ function useListedArticles(
  * goes on from where the run stopped: the listed articles' next paragraph,
  * then random ones.
  *
+ * A quote (12.5b): one a run (owner, 12.5b: 2a), read by its id with no
+ * language (it's in one: 1a, so a language switch keeps it, the same
+ * array), or, with none, a random one written in (`useQuoteFill`);
+ * credited to its author and work; Next a random one. "Not found" for a
+ * 404, or no quote at all; "no match" with a search and none.
+ *
  * @param request - What the address asks for, its text chosen (`useChosenText`).
  * @param options - The paragraphs a run takes, and the search.
  * @returns What to show, e.g. `{ status: 'ready', segments, texts, next }`.
@@ -169,6 +184,17 @@ export function useTypingContent(
 	const run = useMemo(
 		() => (listedTexts ? paragraphRun(listedTexts, from, paragraphs) : null),
 		[listedTexts, from, paragraphs]
+	);
+	// a quote by its id (in one language: none asked for), or a random one
+	const quoteId = request.type === 'quote' ? request.id : null;
+	const quoteRead = useGetQuoteQuery(quoteId ?? skipToken);
+	const quoteData = quoteRead.currentData;
+	const quoteTexts = useMemo(
+		() => (quoteData ? [mapQuoteToTypingText(quoteData)] : null),
+		[quoteData]
+	);
+	const quoteFill = useQuoteFill(
+		request.type === 'quote' ? { id: request.id, search } : null
 	);
 	const fill = useArticleFill(
 		request.type === 'article' && run
@@ -194,6 +220,28 @@ export function useTypingContent(
 	}
 	if (request.type === 'notFound') return { status: 'notFound' };
 	if (request.type === 'noMatch') return { status: 'noMatch' };
+
+	if (request.type === 'quote') {
+		// none named: a random one on its way into the address
+		if (request.id === null) {
+			if (quoteFill.status === 'failed') return quoteFill;
+			if (quoteFill.status === 'none') {
+				return { status: search === null ? 'notFound' : 'noMatch' };
+			}
+			return { status: 'loading' };
+		}
+		if (quoteRead.isError && !quoteRead.isFetching) {
+			if (isNotFound(quoteRead.error)) return { status: 'notFound' };
+			return { status: 'failed', retry: () => void quoteRead.refetch() };
+		}
+		if (!quoteTexts) return { status: 'loading' };
+		return {
+			status: 'ready',
+			segments: quoteTexts[0].segments,
+			texts: quoteTexts,
+			next: { type: 'quote' },
+		};
+	}
 
 	if (listed.status === 'failed') return listed;
 	if (listed.status === 'notFound') return { status: 'notFound' };

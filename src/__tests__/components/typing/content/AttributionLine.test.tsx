@@ -364,13 +364,14 @@ describe("AttributionLine, a work's credit (owner, 12.5a)", () => {
 			'whitespace-nowrap'
 		);
 		const work = screen.getByText('Small Hours');
-		expect(work).toHaveClass('truncate', 'min-w-0', 'shrink-[100]');
+		// never down to nothing: a letter and "…" at least (12.5b)
+		expect(work).toHaveClass('truncate', 'min-w-[2em]', 'shrink-[100]');
 		// the whole title, for a pointer resting on a cut one
 		expect(work).toHaveAttribute('title', 'Small Hours');
 		for (const text of ['Mara Quill', 'The Kettle']) {
 			expect(screen.getByText(text, { exact: false })).toHaveClass(
 				'truncate',
-				'min-w-0'
+				'min-w-[2em]'
 			);
 		}
 		expect(screen.getByText('(1908)', { exact: false })).toHaveClass(

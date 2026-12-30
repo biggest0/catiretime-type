@@ -1,12 +1,17 @@
 import { SEEN_TEXTS } from '@/constants/keys';
 import { isArticleId } from '@/utils/typing/typingQuery';
 
-/** The texts this tab has shown, by kind, oldest first (plan 11g, 11g-2). */
+/**
+ * The texts this tab has shown, by kind, oldest first (plan 11g, 11g-2,
+ * 12.5b).
+ */
 export interface SeenTexts {
 	/** The Practice texts' numbers. */
 	practice: readonly number[];
-	/** The articles' ids (11g-2), the latest `MAX_EXCLUDED` (`addSeenArticles`). */
+	/** The articles' ids (11g-2), the latest `MAX_EXCLUDED` (`addSeenIds`). */
 	article: readonly string[];
+	/** The quotes' ids (12.5b), the same way. */
+	quote: readonly string[];
 }
 
 /**
@@ -20,12 +25,13 @@ const isTextNumber = (value: unknown): value is number =>
 	Number.isInteger(value) && (value as number) >= 1;
 
 /**
- * Whether a value is an article's id as saved (`isArticleId`).
+ * Whether a value is a backend text's id as saved: an article's or a
+ * quote's, a lowercase UUID (`isArticleId`: every backend id's shape).
  *
  * @param value - Anything read back.
  * @returns `true` for e.g. `'0ca44d28-1e3a-494d-bfbb-23948b6d4e96'`.
  */
-const isSavedArticle = (value: unknown): value is string =>
+const isSavedId = (value: unknown): value is string =>
 	typeof value === 'string' && isArticleId(value);
 
 /**
@@ -53,7 +59,8 @@ function savedList<Value>(
  * Never throws: nothing saved, a value that isn't one, or storage that
  * refuses (a blocked or private window) gives nothing seen, which only
  * means a text may come again sooner. A memory saved before a kind joined
- * it (the articles, 11g-2) reads that kind as nothing seen.
+ * it (the articles, 11g-2; the quotes, 12.5b) reads that kind as nothing
+ * seen.
  *
  * @returns The seen texts, e.g. `{ practice: [3, 1], article: ['0ca44d28-…'] }`.
  */
@@ -64,10 +71,11 @@ export function readSeen(): SeenTexts {
 		);
 		return {
 			practice: savedList(saved, 'practice', isTextNumber),
-			article: savedList(saved, 'article', isSavedArticle),
+			article: savedList(saved, 'article', isSavedId),
+			quote: savedList(saved, 'quote', isSavedId),
 		};
 	} catch {
-		return { practice: [], article: [] };
+		return { practice: [], article: [], quote: [] };
 	}
 }
 

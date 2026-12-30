@@ -11,6 +11,7 @@ import {
 	MAX_SEED,
 	pickSeed,
 	practiceQuery,
+	quoteQuery,
 	readDrillRequest,
 	readSearch,
 	readTextRequest,
@@ -104,7 +105,7 @@ describe('readTextRequest', () => {
 		['Practice with no number', '?kind=practice'],
 		['Practice with an empty number', '?kind=practice&id='],
 		['an id with no kind', `?id=${ID}`],
-		['a kind not built yet (Phase 12)', `?kind=quote&id=${ID}`],
+		['a kind not built yet (Phase 12)', '?kind=drill&id=7'],
 		['a kind that is none', `?kind=poem&id=${ID}`],
 		['a kind in capitals', `?kind=Article&id=${ID}`],
 	])(
@@ -457,5 +458,40 @@ describe('pickSeed (plan 12.4c: 4a)', () => {
 				test,
 			});
 		}
+	});
+});
+
+describe('a quote in the address (plan 12.5b)', () => {
+	it('reads a quote by its id', () => {
+		expect(requestFor(`?kind=quote&id=${ID}`)).toEqual({
+			type: 'quote',
+			id: ID,
+		});
+	});
+
+	it('reads none named as a random one to write in', () => {
+		for (const query of ['?kind=quote', '?kind=quote&id=']) {
+			expect(requestFor(query)).toEqual({ type: 'quote', id: null });
+		}
+	});
+
+	it('says not found for an id no quote can have, asking nothing (K92)', () => {
+		for (const id of ['7', ID.toUpperCase(), '../x', `${ID},${SECOND}`]) {
+			expect({ id, request: requestFor(`?kind=quote&id=${id}`) }).toEqual({
+				id,
+				request: { type: 'notFound', kind: 'quote' },
+			});
+		}
+	});
+
+	it("writes a quote's query, and one to pick, the search last, as read back", () => {
+		expect(quoteQuery(ID)).toBe(`?kind=quote&id=${ID}`);
+		expect(quoteQuery()).toBe('?kind=quote');
+		expect(quoteQuery(ID, 'cat')).toBe(`?kind=quote&id=${ID}&q=cat`);
+		expect(quoteQuery(undefined, 'cat')).toBe('?kind=quote&q=cat');
+
+		const params = new URLSearchParams(quoteQuery(ID, 'cat'));
+		expect(readTextRequest(params)).toEqual({ type: 'quote', id: ID });
+		expect(readSearch(params)).toBe('cat');
 	});
 });

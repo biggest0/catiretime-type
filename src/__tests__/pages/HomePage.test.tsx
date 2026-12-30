@@ -20,6 +20,7 @@ import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
 import HomePage from '@/pages/HomePage';
 import type { ArticleDetailDTO } from '@/types/articleDto';
+import type { QuoteDTO } from '@/types/quoteDto';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
 import { matchesSearch } from '@/utils/typing/textSearch';
 
@@ -1149,5 +1150,149 @@ describe('HomePage, the search (plan 11g-3b)', () => {
 		);
 		const random = received.find((r) => r.url.includes('/random'))!;
 		expect(new URL(random.url).searchParams.get('q')).toBe('dog');
+	});
+});
+
+// Quotes (plan 12.5b): an original line by a made-up author (plan §5.4)
+
+const QUOTE_ID = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+const QUOTE_ADDRESS = `/?kind=quote&id=${QUOTE_ID}`;
+
+/** The quote as the backend sends it. */
+const QUOTE: QuoteDTO = {
+	_id: QUOTE_ID,
+	text: 'The cat keeps its own hours.',
+	author: 'Mara Quill',
+	work_title: 'Notes from the Third Floor',
+	year: 1911,
+	lang: 'en',
+	tags: [],
+	length: 'short',
+};
+
+/**
+ * Replaces fetch for the quote routes: the random route gives `QUOTE`, or
+ * none left; the quote by its id each answer in turn.
+ *
+ * @param answers - The quote route's answers (`QUOTE` by default), or
+ *   `'hold'` for one still on its way.
+ * @returns The requests, in order.
+ */
+function serveQuote(
+	...answers: ({ status: number; body?: unknown } | 'hold')[]
+): Request[] {
+	const received: Request[] = [];
+	let asked = 0;
+	vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+		const request = input instanceof Request ? input : new Request(input);
+		received.push(request);
+		const json = (status: number, body: unknown) =>
+			new Response(JSON.stringify(body), {
+				status,
+				headers: { 'Content-Type': 'application/json' },
+			});
+		const url = new URL(request.url);
+		if (url.pathname === '/api/typing/quotes/random') {
+			return url.searchParams.has('q')
+				? json(404, { error: 'No matching text', code: 'NO_MATCH' })
+				: json(200, { quotes: [QUOTE] });
+		}
+		asked += 1;
+		const answer = answers[Math.min(asked, answers.length) - 1];
+		if (answer === 'hold') return new Promise<Response>(() => {});
+		return json(answer.status, answer.body ?? QUOTE);
+	});
+	return received;
+}
+
+describe('HomePage, quotes (plan 12.5b)', () => {
+	it("types the quote the address names, its credit in the text's line, no link", async () => {
+		serveQuote({ status: 200 });
+		const { drawnText } = renderAt(QUOTE_ADDRESS);
+
+		await screen.findByRole('textbox');
+
+		expect(drawnText()).toBe(QUOTE.text);
+		expect(
+			screen.getByText('Notes from the Third Floor').closest('p')
+		).toHaveTextContent('Mara Quill, Notes from the Third Floor (1911)');
+		expect(screen.queryByRole('link', { name: /Mara Quill/ })).toBeNull();
+		// the row shows the kind
+		expect(
+			screen.getByRole('combobox', { name: en.TYPING.KIND })
+		).toHaveTextContent(en.TYPING.KIND_QUOTE);
+	});
+
+	it('picks a random quote for an address with none, and writes it in', async () => {
+		serveQuote({ status: 200 });
+		const { drawnText, address } = renderAt('/?kind=quote');
+
+		await screen.findByRole('textbox');
+
+		expect(drawnText()).toBe(QUOTE.text);
+		expect(address()).toBe(`?kind=quote&id=${QUOTE_ID}`);
+	});
+
+	it("says it is loading the quote, in the text's place", async () => {
+		serveQuote('hold');
+		const { status } = renderAt(QUOTE_ADDRESS);
+
+		await act(async () => {});
+
+		expect(status()).toHaveTextContent(en.TYPING.QUOTE_LOADING);
+	});
+
+	it("says a quote the backend doesn't have wasn't found, with a way out", async () => {
+		serveQuote({
+			status: 404,
+			body: { error: 'Quote not found', code: 'QUOTE_NOT_FOUND' },
+		});
+		const { status } = renderAt(QUOTE_ADDRESS);
+
+		await waitFor(() =>
+			expect(status()).toHaveTextContent(en.TYPING.QUOTE_NOT_FOUND)
+		);
+		expect(
+			screen.getByRole('link', { name: en.TYPING.TYPE_SOMETHING_ELSE })
+		).toHaveAttribute('href', '/');
+	});
+
+	it('says no quote matches a search with none, and clears it', async () => {
+		serveQuote({ status: 200 });
+		const { status } = renderAt('/?kind=quote&q=zzzz');
+
+		await waitFor(() =>
+			expect(status()).toHaveTextContent(
+				en.TYPING.NO_MATCH_QUOTE.replace('{{search}}', 'zzzz')
+			)
+		);
+		expect(
+			screen.getByRole('link', { name: en.TYPING.SEARCH_CLEAR })
+		).toHaveAttribute('href', '/?kind=quote');
+	});
+
+	it('says a quote failed to load, with Try Again and a Practice text', async () => {
+		serveQuote({ status: 500, body: { error: 'Internal server error' } });
+		const { status } = renderAt(QUOTE_ADDRESS);
+
+		await screen.findByRole('link', { name: en.TYPING.TYPE_PRACTICE });
+
+		expect(status()).toHaveTextContent(
+			`${en.TYPING.QUOTE_LOAD_ERROR} ${en.TYPING.TYPE_PRACTICE}`
+		);
+		expect(
+			screen.getByRole('button', { name: en.COMMON.RETRY })
+		).toBeInTheDocument();
+	});
+
+	it('offers another random quote as New Text, the search kept', async () => {
+		serveQuote({ status: 200 });
+		renderAt(`${QUOTE_ADDRESS}&q=cat`);
+
+		await screen.findByRole('textbox');
+
+		expect(
+			screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
+		).toHaveAttribute('href', '/?kind=quote&q=cat');
 	});
 });

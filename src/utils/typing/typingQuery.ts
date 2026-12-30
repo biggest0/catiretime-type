@@ -46,8 +46,10 @@ export type TextRequest =
 	 * `from` (1+) of the first; none: random ones, to be written in (11g-2).
 	 */
 	| { type: 'article'; ids: readonly string[]; from: number }
+	/** A quote by its id, or `null`: a random one to write in (12.5b). */
+	| { type: 'quote'; id: string | null }
 	/** An id that can't be one of its kind's: "not found", asking nothing. */
-	| { type: 'notFound'; kind: 'practice' | 'article' };
+	| { type: 'notFound'; kind: 'practice' | 'article' | 'quote' };
 
 /**
  * A request with its text chosen (`useChosenText`): a Practice text always
@@ -66,14 +68,16 @@ export type ChosenRequest =
  * 11d: 4a; 11g): no kind, a kind that isn't one, a kind built in Phase 12.
  * An article's `id` lists the run's articles (`id=A,B`, at most
  * `MAX_RUN_ARTICLES`, each once; plan 11g-2), and with none, random ones
- * are asked for. An id of the wrong shape gives "not found" (owner, 11d:
+ * are asked for. A quote's names one quote, by its id; with none, a random
+ * one is asked for (12.5b). An id of the wrong shape gives "not found" (owner, 11d:
  * 2a), so no request is built from it. An article's `from` is the
  * paragraph the run starts from in the first (owner, 11e: 4a), the first
  * when it names none.
  *
  * @param params - The address's query (`useSearchParams()`).
- * @returns What to type, e.g. `{ type: 'practice', id: 7 }` or
- *   `{ type: 'article', ids: ['0ca44d28-…'], from: 2 }`.
+ * @returns What to type, e.g. `{ type: 'practice', id: 7 }`,
+ *   `{ type: 'article', ids: ['0ca44d28-…'], from: 2 }` or `{ type: 'quote',
+ *   id: null }`.
  */
 export function readTextRequest(params: URLSearchParams): TextRequest {
 	const kind = params.get(TYPING_QUERY.KIND);
@@ -99,6 +103,14 @@ export function readTextRequest(params: URLSearchParams): TextRequest {
 			ids,
 			from: readQueryNumber(params.get(TYPING_QUERY.FROM)),
 		};
+	}
+	if (kind === 'quote') {
+		// none named: a random one, written in once it comes (12.5b); an id
+		// of another shape asks nothing (K92: every backend id is a UUID)
+		if (!id) return { type: 'quote', id: null };
+		return ARTICLE_ID.test(id)
+			? { type: 'quote', id }
+			: { type: 'notFound', kind: 'quote' };
 	}
 	return { type: 'practice', id: null };
 }
@@ -146,6 +158,22 @@ export function practiceQuery(
 ): string {
 	const params = new URLSearchParams({ [TYPING_QUERY.KIND]: 'practice' });
 	if (id !== undefined) params.set(TYPING_QUERY.ID, String(id));
+	if (search !== null) params.set(TYPING_QUERY.SEARCH, search);
+	return `?${params}`;
+}
+
+/**
+ * The typing page's query for a quote (plan 12.5b): by its id, or, with
+ * none, a random one to write in (New Text and Next on a quote, the kind
+ * chosen), as `readTextRequest` reads it back.
+ *
+ * @param id - The quote's id; none for a random one.
+ * @param search - The search, kept last (11g-3b); none by default.
+ * @returns The query, e.g. `'?kind=quote&id=a1b2…'` or `'?kind=quote&q=cat'`.
+ */
+export function quoteQuery(id?: string, search: string | null = null): string {
+	const params = new URLSearchParams({ [TYPING_QUERY.KIND]: 'quote' });
+	if (id !== undefined) params.set(TYPING_QUERY.ID, id);
 	if (search !== null) params.set(TYPING_QUERY.SEARCH, search);
 	return `?${params}`;
 }
