@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { leafEntries } from '@/__tests__/helpers/translationEntries';
+import { DRILL_LESSONS } from '@/constants/drillLessons';
 import { PRACTICE_TEXTS } from '@/constants/practiceTexts';
 import frCommon from '@/i18n/fr/common.json';
 
@@ -67,6 +68,14 @@ describe('French punctuation (Quebec, owner CB)', () => {
 			segments.fr.flatMap(({ text }) =>
 				spacingProblems(text).map((problem) => `text ${id}: ${problem}`)
 			)
+		);
+
+		expect(wrong).toEqual([]);
+	});
+
+	it("spaces the drill lessons' titles the same way (plan 12.4a)", () => {
+		const wrong = DRILL_LESSONS.flatMap(({ id, title }) =>
+			spacingProblems(title.fr).map((problem) => `lesson ${id}: ${problem}`)
 		);
 
 		expect(wrong).toEqual([]);
