@@ -391,11 +391,23 @@ test(`the menu's links fit at ${NARROWEST} px in French Classic`, async ({
 		.getByRole('banner')
 		.getByRole('button', { name: fr.NAVIGATION.MENU })
 		.click();
-	const sections = page.getByRole('dialog').getByRole('navigation');
+	const menu = page.getByRole('dialog');
+	const sections = menu.getByRole('navigation');
 	// its last link: once it shows, the menu holds every section
 	await expect(
 		sections.getByRole('link', { name: fr.NAVIGATION.STATS })
 	).toBeVisible();
+	// measured once the menu has stopped sliding in: on the way, WebKit can
+	// read the list's box up to half a pixel ahead of its links (1 run in 8
+	// failed, before 12.5b). The slide starts as base-ui removes its
+	// starting style, on the frame after the menu appears, with nothing
+	// moving before it; then wait for everything in it to stop
+	await expect(menu).not.toHaveAttribute('data-starting-style');
+	await expect
+		.poll(() =>
+			menu.evaluate((panel) => panel.getAnimations({ subtree: true }).length)
+		)
+		.toBe(0);
 	// measured in the page's own fonts: the fallbacks have other widths
 	await page.evaluate(() => document.fonts.ready);
 
