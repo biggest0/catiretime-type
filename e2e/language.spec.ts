@@ -595,14 +595,16 @@ for (const visualStyle of ['classic', 'modern'] as const) {
 	});
 }
 
-for (const kind of ['practice', 'article'] as const) {
+for (const kind of ['practice', 'article', 'quote'] as const) {
 	test(`the row above the text keeps to one line at ${NARROWEST} px in French Classic: ${kind} (plan 11g-3a; owner, 11g-3: 2b)`, async ({
 		page,
 	}) => {
-		// the article held: the line under the row says what News is while
+		// the text held: the line under the row says what the kind is while
 		// it loads (its credit takes that place once it comes, 0.7.1)
 		await page.route(
-			(url) => url.pathname.startsWith('/api/articles/'),
+			(url) =>
+				url.pathname.startsWith('/api/articles/') ||
+				url.pathname.startsWith('/api/typing/'),
 			() => {}
 		);
 		await page.addInitScript(
@@ -619,7 +621,9 @@ for (const kind of ['practice', 'article'] as const) {
 		await page.goto(
 			kind === 'practice'
 				? '/fr/?kind=practice&id=1'
-				: `/fr/?kind=article&id=${TEST_ARTICLE.id}`
+				: kind === 'quote'
+					? '/fr/?kind=quote'
+					: `/fr/?kind=article&id=${TEST_ARTICLE.id}`
 		);
 		await expect(
 			page.getByRole('combobox', { name: fr.TYPING.KIND })
@@ -647,16 +651,23 @@ for (const kind of ['practice', 'article'] as const) {
 
 		// what the kind is, on one line too
 		const description = page.getByText(
-			(kind === 'practice'
-				? fr.TYPING.KIND_PRACTICE_HINT
-				: fr.TYPING.KIND_ARTICLE_HINT
-			).replace('{{parentSite}}', PARENT_SITE.name)
+			{
+				practice: fr.TYPING.KIND_PRACTICE_HINT,
+				article: fr.TYPING.KIND_ARTICLE_HINT,
+				quote: fr.TYPING.KIND_QUOTE_HINT,
+			}[kind].replace('{{parentSite}}', PARENT_SITE.name)
 		);
 		const height = (await description.boundingBox())!.height;
 		const lineHeight = await description.evaluate((p) =>
 			parseFloat(getComputedStyle(p).lineHeight)
 		);
 		expect(height).toBeLessThanOrEqual(lineHeight + 1);
+		// whole for Practice and News; the quotes' (the owner's longer
+		// wording, 12.5b) cut with "…", the whole in the dropdown's list
+		const cut = await description.evaluate(
+			(p) => p.scrollWidth > p.clientWidth
+		);
+		expect(cut).toBe(kind === 'quote');
 	});
 }
 

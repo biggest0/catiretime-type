@@ -525,3 +525,118 @@ export async function stubArticleList(page: Page): Promise<() => URL[]> {
 	);
 	return () => asked;
 }
+
+/**
+ * The quotes the fake backend serves (plan 12.5b), as it sends them:
+ * original lines by made-up authors (plan §5.4). The random route gives
+ * them in this order, by language; the second English one has a long
+ * credit, cut short on a phone.
+ */
+export const TEST_QUOTES = [
+	{
+		_id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+		text: 'The cat on the third floor keeps its own hours.',
+		author: 'Mara Quill',
+		work_title: 'Notes from the Third Floor',
+		year: 1911,
+		lang: 'en',
+		tags: [],
+		length: 'short',
+	},
+	{
+		_id: 'c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f',
+		text: 'Every kettle in the building knows the hour.',
+		author: 'Theodora Ashworth-Lindqvist',
+		work_title: 'A Long and Patient Account of the Third Floor and Its Kettles',
+		year: 1904,
+		translator: 'Jules Arden',
+		lang: 'en',
+		tags: [],
+		length: 'short',
+	},
+	{
+		_id: 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e',
+		text: 'Le chat du troisième étage garde ses propres heures.',
+		author: 'Mara Quill',
+		work_title: 'Notes du troisième étage',
+		year: 1911,
+		lang: 'fr',
+		tags: [],
+		length: 'short',
+	},
+] as const;
+
+/** Where the quotes' random route is (handoff §22). */
+const RANDOM_QUOTES_PATH = '/api/typing/quotes/random';
+
+/**
+ * Answers a quote by its id (`/api/typing/quotes/:id`, plan 12.5b): one of
+ * `TEST_QUOTES`, whatever the page's language (a quote is in one), or 404
+ * `QUOTE_NOT_FOUND` for another id.
+ *
+ * @param page - The test's page.
+ * @returns The requests' addresses, in order.
+ */
+export async function stubQuote(page: Page): Promise<() => URL[]> {
+	const asked: URL[] = [];
+	await page.route(
+		(url) =>
+			url.pathname.startsWith('/api/typing/quotes/') &&
+			url.pathname !== RANDOM_QUOTES_PATH,
+		(route) => {
+			const url = new URL(route.request().url());
+			asked.push(url);
+			const quote = TEST_QUOTES.find(
+				({ _id }) => _id === url.pathname.split('/').pop()
+			);
+			return quote
+				? route.fulfill({ status: 200, json: quote })
+				: route.fulfill({
+						status: 404,
+						json: { error: 'Quote not found', code: 'QUOTE_NOT_FOUND' },
+					});
+		}
+	);
+	return () => asked;
+}
+
+/**
+ * Answers the quotes' random route as the backend does (handoff §22): the
+ * first `count` of `TEST_QUOTES` in the language asked, none of those left
+ * out, matching the search `q` in the text, the author or the work (letter
+ * case ignored); 404 `NO_MATCH` when none is left.
+ *
+ * @param page - The test's page.
+ * @returns The requests' addresses, in order.
+ */
+export async function stubRandomQuotes(page: Page): Promise<() => URL[]> {
+	const asked: URL[] = [];
+	await page.route(
+		(url) => url.pathname === RANDOM_QUOTES_PATH,
+		(route) => {
+			const url = new URL(route.request().url());
+			asked.push(url);
+			const exclude = (url.searchParams.get('exclude') ?? '').split(',');
+			const count = Number(url.searchParams.get('count') ?? 1);
+			const lang = url.searchParams.get('lang') ?? 'en';
+			const q = url.searchParams.get('q')?.toLowerCase();
+			const left = TEST_QUOTES.filter(
+				(quote) =>
+					quote.lang === lang &&
+					!exclude.includes(quote._id) &&
+					(!q ||
+						[quote.text, quote.author, quote.work_title].some((field) =>
+							field.toLowerCase().includes(q)
+						))
+			).slice(0, count);
+			if (left.length === 0) {
+				return route.fulfill({
+					status: 404,
+					json: { error: 'No matching text', code: 'NO_MATCH' },
+				});
+			}
+			return route.fulfill({ status: 200, json: { quotes: left } });
+		}
+	);
+	return () => asked;
+}
