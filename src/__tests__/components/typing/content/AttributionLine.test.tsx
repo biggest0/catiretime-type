@@ -364,8 +364,17 @@ describe("AttributionLine, a work's credit (owner, 12.5a)", () => {
 			'whitespace-nowrap'
 		);
 		const work = screen.getByText('Small Hours');
-		// never down to nothing: a letter and "…" at least (12.5b)
-		expect(work).toHaveClass('truncate', 'min-w-[2em]', 'shrink-[100]');
+		// never down to nothing: a letter and "…" at least (12.5b); the room
+		// the others leave, up to its whole length, so it's cut first and
+		// alone (12.5c: a shared shrinking cut the others by a sliver)
+		expect(work).toHaveClass(
+			'truncate',
+			'min-w-[2em]',
+			'basis-0',
+			'grow',
+			'max-w-max'
+		);
+		expect(work).not.toHaveClass('shrink-[100]');
 		// the whole title, for a pointer resting on a cut one
 		expect(work).toHaveAttribute('title', 'Small Hours');
 		for (const text of ['Mara Quill', 'The Kettle']) {

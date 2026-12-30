@@ -141,13 +141,21 @@ function ArticleLine({ credits }: { credits: readonly ArticleCredit[] }) {
 }
 
 /**
- * A part of a work's credit given up first when the line is too long; never
- * below `2em` (a letter and "…"), so a part cut away entirely leaves no
- * `, ,` behind (seen in 12.5b's screenshots at 375 px).
+ * A part of a work's credit given up first when the line is too long: it
+ * takes the room the other parts leave (from nothing, `basis-0`, growing,
+ * `grow`), up to its whole length (`max-w-max`), so it alone is cut while
+ * they fit; never below `2em` (a letter and "…"), so a part cut away
+ * entirely leaves no `, ,` behind (seen in 12.5b's screenshots at 375 px).
+ * Not a larger share of the shrinking (`shrink-[100]`, until 12.5c): the
+ * other parts still shrank by a fraction of a pixel, which drew them with
+ * "…" too ("Mara Q… ,", seen in 12.5c's screenshots, all three browsers).
  */
-const CUT_FIRST = 'min-w-[2em] shrink-[100] truncate';
+const CUT_FIRST = 'min-w-[2em] basis-0 grow max-w-max truncate';
 
-/** A part given up once the first is down to its letter. */
+/**
+ * A part given up once the first is down to its letter: they shrink only
+ * when they don't fit beside it.
+ */
 const CUT_THEN = 'min-w-[2em] truncate';
 
 /** A part never cut: a comma between parts, the year. */
@@ -161,9 +169,9 @@ const KEPT = 'shrink-0 whitespace-pre';
  * the translator named, then the year, the translation's (4a); a part it
  * hasn't, left out with its comma. **No link** (2c: nothing leads out of
  * the site), so the source isn't shown. One line, as an article's: where
- * it doesn't fit, the work's title gives way first (`CUT_FIRST`: its share
- * of the shrinking a hundredfold), then the other parts, with "…"; the
- * commas and the year stay. A cut title's whole is its `title`, for a
+ * it doesn't fit, the work's title gives way first (`CUT_FIRST`: it takes
+ * the room the others leave), then the other parts, with "…"; the commas
+ * and the year stay. A cut title's whole is its `title`, for a
  * pointer resting on it; screen readers hear the whole line.
  *
  * @param props.credit - The work's credit.
