@@ -12,6 +12,8 @@ const SEARCH_NAMES = {
 	practice: 'TYPING.SEARCH_PRACTICE',
 	article: 'TYPING.SEARCH_ARTICLE',
 	quote: 'TYPING.SEARCH_QUOTE',
+	prose: 'TYPING.SEARCH_PROSE',
+	poem: 'TYPING.SEARCH_POEM',
 } as const;
 
 interface TextSearchProps {

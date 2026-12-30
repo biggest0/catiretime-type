@@ -3,7 +3,7 @@ import { isArticleId } from '@/utils/typing/typingQuery';
 
 /**
  * The texts this tab has shown, by kind, oldest first (plan 11g, 11g-2,
- * 12.5b).
+ * 12.5b, 12.5c).
  */
 export interface SeenTexts {
 	/** The Practice texts' numbers. */
@@ -12,6 +12,10 @@ export interface SeenTexts {
 	article: readonly string[];
 	/** The quotes' ids (12.5b), the same way. */
 	quote: readonly string[];
+	/** The prose passages' ids (12.5c), the same way. */
+	prose: readonly string[];
+	/** The poems' ids (12.5c), apart from the prose: each kind its round. */
+	poem: readonly string[];
 }
 
 /**
@@ -25,8 +29,8 @@ const isTextNumber = (value: unknown): value is number =>
 	Number.isInteger(value) && (value as number) >= 1;
 
 /**
- * Whether a value is a backend text's id as saved: an article's or a
- * quote's, a lowercase UUID (`isArticleId`: every backend id's shape).
+ * Whether a value is a backend text's id as saved: an article's, a quote's
+ * or a passage's, a lowercase UUID (`isArticleId`: every backend id's shape).
  *
  * @param value - Anything read back.
  * @returns `true` for e.g. `'0ca44d28-1e3a-494d-bfbb-23948b6d4e96'`.
@@ -59,8 +63,8 @@ function savedList<Value>(
  * Never throws: nothing saved, a value that isn't one, or storage that
  * refuses (a blocked or private window) gives nothing seen, which only
  * means a text may come again sooner. A memory saved before a kind joined
- * it (the articles, 11g-2; the quotes, 12.5b) reads that kind as nothing
- * seen.
+ * it (the articles, 11g-2; the quotes, 12.5b; Prose and Poems, 12.5c)
+ * reads that kind as nothing seen.
  *
  * @returns The seen texts, e.g. `{ practice: [3, 1], article: ['0ca44d28-…'] }`.
  */
@@ -73,9 +77,11 @@ export function readSeen(): SeenTexts {
 			practice: savedList(saved, 'practice', isTextNumber),
 			article: savedList(saved, 'article', isSavedId),
 			quote: savedList(saved, 'quote', isSavedId),
+			prose: savedList(saved, 'prose', isSavedId),
+			poem: savedList(saved, 'poem', isSavedId),
 		};
 	} catch {
-		return { practice: [], article: [], quote: [] };
+		return { practice: [], article: [], quote: [], prose: [], poem: [] };
 	}
 }
 

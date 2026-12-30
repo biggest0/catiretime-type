@@ -52,14 +52,17 @@ export const LOCALIZED_PAGES = [PAGE_ROUTES.HOME, PAGE_ROUTES.BROWSE] as const;
 /**
  * The kinds of text the app runs, as the typing page's address names them
  * (`/?kind=practice`, plan D21): `practice`, the texts built into the app
- * (plan 11g), then those the backend serves. Browse has a section for each
- * kind with texts there.
+ * (plan 11g), then those the backend serves. The library's passages are
+ * two kinds, named by their work's form (plan 12.5c; owner: "prose and
+ * poem are very different in terms of category"): `prose`, `poem`. Browse
+ * has a section for each kind with texts there.
  */
 export const TEXT_KINDS = [
 	'practice',
 	'article',
-	'passage',
 	'quote',
+	'prose',
+	'poem',
 	'drill',
 ] as const;
 

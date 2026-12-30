@@ -233,7 +233,7 @@ describe('useArticleFill (plan 11g-2)', () => {
 	});
 
 	it('leaves out the articles this tab has shown, the latest first', async () => {
-		writeSeen({ practice: [], article: SEEN, quote: [] });
+		writeSeen({ practice: [], article: SEEN, quote: [], prose: [], poem: [] });
 		const { random } = fakeServer(some(B));
 		renderAt(`/?kind=article&id=${A}`, 3);
 
@@ -258,7 +258,13 @@ describe('useArticleFill (plan 11g-2)', () => {
 	});
 
 	it('remembers the run’s articles once it has them all', async () => {
-		writeSeen({ practice: [4], article: [SEEN[0]], quote: [] });
+		writeSeen({
+			practice: [4],
+			article: [SEEN[0]],
+			quote: [],
+			prose: [],
+			poem: [],
+		});
 		fakeServer(some(B, C));
 		renderAt('/?kind=article', 3);
 
@@ -269,6 +275,8 @@ describe('useArticleFill (plan 11g-2)', () => {
 				practice: [4],
 				article: [SEEN[0], B, C],
 				quote: [],
+				prose: [],
+				poem: [],
 			})
 		);
 	});
@@ -287,7 +295,7 @@ describe('useArticleFill (plan 11g-2)', () => {
 	});
 
 	it('starts a new round once every article has been shown, never the last one again', async () => {
-		writeSeen({ practice: [], article: SEEN, quote: [] });
+		writeSeen({ practice: [], article: SEEN, quote: [], prose: [], poem: [] });
 		const { random } = fakeServer(NONE_LEFT, some(B));
 		renderAt('/?kind=article', 2);
 
@@ -363,7 +371,7 @@ describe('useArticleFill (plan 11g-2)', () => {
 	});
 
 	it('starts no new round for a search with none left: the memory stays', async () => {
-		writeSeen({ practice: [], article: SEEN, quote: [] });
+		writeSeen({ practice: [], article: SEEN, quote: [], prose: [], poem: [] });
 		const { random } = fakeServer(NONE_LEFT);
 		renderAt('/?kind=article&q=zzzz', 2);
 

@@ -129,4 +129,34 @@ describe('useStableText', () => {
 
 		expect(last()).toBe(ENGLISH);
 	});
+
+	it("lets the same text's newer Next through once finished: a work's next passage, found after the text came (12.5c)", () => {
+		const passage = ready('The cat wakes first.');
+		const random = { ...passage, next: { type: 'prose', id: null } } as const;
+		const inOrder = {
+			...passage,
+			next: { type: 'prose', id: 'b8c9d0e1-f2a3-4b4c-9d5e-6f7a8b9c0d1e' },
+		} as const;
+		const { last, again } = renderProbe({
+			content: random,
+			identity: 'passage',
+			finished: false,
+		});
+		// the work's list comes mid-run, then the run finishes
+		again({ content: inOrder, identity: 'passage', finished: false });
+		again({ content: inOrder, identity: 'passage', finished: true });
+
+		expect(last()).toBe(inOrder);
+
+		// or only after the finish
+		const late = renderProbe({
+			content: random,
+			identity: 'passage',
+			finished: false,
+		});
+		late.again({ content: random, identity: 'passage', finished: true });
+		late.again({ content: inOrder, identity: 'passage', finished: true });
+
+		expect(late.last()).toBe(inOrder);
+	});
 });

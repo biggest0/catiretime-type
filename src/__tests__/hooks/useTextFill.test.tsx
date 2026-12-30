@@ -7,8 +7,10 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
-import { useQuoteFill } from '@/hooks/useQuoteFill';
+import { useTextFill } from '@/hooks/useTextFill';
+import { useGetPassageQuery } from '@/store/api/passageEndpoints';
 import { useGetQuoteQuery } from '@/store/api/quoteEndpoints';
+import type { PassageDetailDTO } from '@/types/passageDto';
 import type { QuoteDTO } from '@/types/quoteDto';
 import { isInPageNavigation } from '@/utils/a11y/inPageNavigation';
 import { readSeen, writeSeen } from '@/utils/storage/seenTexts';
@@ -20,6 +22,9 @@ const SEEN = [
 	'd4e5f6a7-b8c9-4d0e-8f1a-3b4c5d6e7f80',
 	'e5f6a7b8-c9d0-4e1f-8a2b-4c5d6e7f8091',
 ];
+
+/** Nothing seen, of any kind. */
+const NONE_SEEN = { practice: [], article: [], quote: [], prose: [], poem: [] };
 
 /**
  * A quote as the backend sends it: an original line by a made-up author
@@ -39,27 +44,50 @@ const quoteDto = (id: string): QuoteDTO => ({
 	length: 'short',
 });
 
-/** An answer of the random route: its status and body. */
-type Answer = { status: number; body: unknown } | 'hold';
-
-/** The random route's answer with this quote. */
-const one = (id: string): Answer => ({
-	status: 200,
-	body: { quotes: [quoteDto(id)] },
+/**
+ * A passage as the backend sends it: original lines by a made-up author
+ * (plan §5.4), of the form asked for.
+ *
+ * @param id - Its id.
+ * @param form - Its work's form.
+ * @returns The passage.
+ */
+const passageDto = (id: string, form: 'prose' | 'poem'): PassageDetailDTO => ({
+	_id: id,
+	work_id: 'f1e2d3c4-b5a6-4978-8a6b-5c4d3e2f1a0b',
+	work_title: 'Small Hours',
+	author: 'Jules Arden',
+	form,
+	lang: 'en',
+	title: 'The Kettle',
+	position: 1,
+	length: 'short',
+	paragraphs: [
+		`The kettle sings at six (${id.slice(0, 4)}).\nThe cat replies.`,
+	],
+	year: 1908,
 });
 
+/**
+ * An answer of a random route: a text by its id, "none left", any other
+ * failure, or no answer yet.
+ */
+type Answer =
+	{ id: string } | { status: number; code: string } | 'none' | 'hold';
+
+/** The random route's answer with this text. */
+const one = (id: string): Answer => ({ id });
+
 /** The random route's "none left". */
-const NONE_LEFT: Answer = {
-	status: 404,
-	body: { error: 'No matching text', code: 'NO_MATCH' },
-};
+const NONE_LEFT: Answer = 'none';
 
 /**
- * Replaces fetch: the random route gives each answer in turn (the last
- * again after that); any quote by its id is that quote.
+ * Replaces fetch: a random route (the quotes' or the passages') gives each
+ * answer in turn (the last again after that); any text by its id is that
+ * text.
  *
- * @param answers - The random route's answers.
- * @returns The random route's requests, and every request's path.
+ * @param answers - The random routes' answers.
+ * @returns The random routes' requests, and every request's path.
  */
 function fakeServer(...answers: Answer[]) {
 	const random: URL[] = [];
@@ -68,15 +96,28 @@ function fakeServer(...answers: Answer[]) {
 		const request = input instanceof Request ? input : new Request(input);
 		const url = new URL(request.url);
 		paths.push(url.pathname);
+		const quotes = url.pathname.startsWith('/api/typing/quotes/');
+		const form = url.searchParams.get('form') === 'poem' ? 'poem' : 'prose';
+		const text = (id: string) => (quotes ? quoteDto(id) : passageDto(id, form));
 		let status = 200;
 		let body: unknown;
-		if (url.pathname === '/api/typing/quotes/random') {
+		if (url.pathname.endsWith('/random')) {
 			random.push(url);
 			const answer = answers[Math.min(random.length, answers.length) - 1];
 			if (answer === 'hold') return new Promise<Response>(() => {});
-			({ status, body } = answer);
+			if (answer === 'none') {
+				status = 404;
+				body = { error: 'No matching text', code: 'NO_MATCH' };
+			} else if ('code' in answer) {
+				({ status } = answer);
+				body = { error: 'Boom', code: answer.code };
+			} else {
+				body = quotes
+					? { quotes: [text(answer.id)] }
+					: { passages: [text(answer.id)] };
+			}
 		} else {
-			body = quoteDto(url.pathname.split('/').pop()!);
+			body = text(url.pathname.split('/').pop()!);
 		}
 		return new Response(JSON.stringify(body), {
 			status,
@@ -93,16 +134,28 @@ function fakeServer(...answers: Answer[]) {
  * @param props.id - The quote's id.
  * @returns Its author, once there.
  */
-function Reader({ id }: { id: string }) {
+function QuoteReader({ id }: { id: string }) {
 	const { currentData } = useGetQuoteQuery(id);
 	return <span data-testid="author">{currentData?.author ?? ''}</span>;
 }
 
 /**
- * Calls the hook as the content does, for the address's quote: from the
- * address alone (a probe given a fixed request would never see what it
- * wrote, CLAUDE.md). Shows the fill's state, the address and how it last
- * changed, and reads the quote by id.
+ * Reads the address's passage by its id, as the page does, and shows its
+ * author once there.
+ *
+ * @param props.id - The passage's id.
+ * @returns Its author, once there.
+ */
+function PassageReader({ id }: { id: string }) {
+	const { currentData } = useGetPassageQuery(id);
+	return <span data-testid="author">{currentData?.author ?? ''}</span>;
+}
+
+/**
+ * Calls the hook as the content does, for the address's quote or passage:
+ * from the address alone (a probe given a fixed request would never see
+ * what it wrote, CLAUDE.md). Shows the fill's state, the address and how
+ * it last changed, and reads the text by id.
  *
  * @returns The three, and the reader.
  */
@@ -111,9 +164,11 @@ function Probe() {
 	const location = useLocation();
 	const navigationType = useNavigationType();
 	const request = readTextRequest(params);
-	const fill = useQuoteFill(
-		request.type === 'quote'
-			? { id: request.id, search: readSearch(params) }
+	const fill = useTextFill(
+		request.type === 'quote' ||
+			request.type === 'prose' ||
+			request.type === 'poem'
+			? { kind: request.type, id: request.id, search: readSearch(params) }
 			: null
 	);
 	return (
@@ -129,7 +184,12 @@ function Probe() {
 					Retry
 				</button>
 			)}
-			{request.type === 'quote' && request.id && <Reader id={request.id} />}
+			{request.type === 'quote' && request.id && (
+				<QuoteReader id={request.id} />
+			)}
+			{(request.type === 'prose' || request.type === 'poem') && request.id && (
+				<PassageReader id={request.id} />
+			)}
 		</>
 	);
 }
@@ -161,7 +221,7 @@ afterEach(() => {
 	sessionStorage.clear();
 });
 
-describe('useQuoteFill (plan 12.5b)', () => {
+describe('useTextFill: a quote (plan 12.5b)', () => {
 	it("asks for one random quote for an address with none, in the page's language", async () => {
 		const { random } = fakeServer(one(A));
 		renderAt('/?kind=quote');
@@ -169,6 +229,7 @@ describe('useQuoteFill (plan 12.5b)', () => {
 
 		await waitFor(() => expect(random).toHaveLength(1));
 
+		expect(random[0].pathname).toBe('/api/typing/quotes/random');
 		expect(random[0].searchParams.get('count')).toBe('1');
 		expect(random[0].searchParams.get('lang')).toBe('en');
 		expect(random[0].searchParams.has('exclude')).toBe(false);
@@ -197,7 +258,7 @@ describe('useQuoteFill (plan 12.5b)', () => {
 	});
 
 	it('leaves out the quotes this tab has shown, the latest first', async () => {
-		writeSeen({ practice: [], article: [], quote: SEEN });
+		writeSeen({ ...NONE_SEEN, quote: SEEN });
 		const { random } = fakeServer(one(A));
 		renderAt('/?kind=quote');
 
@@ -207,7 +268,7 @@ describe('useQuoteFill (plan 12.5b)', () => {
 	});
 
 	it('remembers a quote once shown, the latest last, and asks nothing for it', async () => {
-		writeSeen({ practice: [3], article: [], quote: [A, SEEN[0]] });
+		writeSeen({ ...NONE_SEEN, practice: [3], quote: [A, SEEN[0]] });
 		const { random } = fakeServer(one(B));
 		renderAt(`/?kind=quote&id=${A}`);
 
@@ -218,7 +279,7 @@ describe('useQuoteFill (plan 12.5b)', () => {
 	});
 
 	it('starts a new round once every quote has been shown, never the last one again', async () => {
-		writeSeen({ practice: [], article: [], quote: SEEN });
+		writeSeen({ ...NONE_SEEN, quote: SEEN });
 		const { random } = fakeServer(NONE_LEFT, one(A));
 		renderAt('/?kind=quote');
 
@@ -232,7 +293,7 @@ describe('useQuoteFill (plan 12.5b)', () => {
 	});
 
 	it('says there is none when no quote exists at all', async () => {
-		writeSeen({ practice: [], article: [], quote: SEEN });
+		writeSeen({ ...NONE_SEEN, quote: SEEN });
 		const { random } = fakeServer(NONE_LEFT);
 		renderAt('/?kind=quote');
 
@@ -248,7 +309,7 @@ describe('useQuoteFill (plan 12.5b)', () => {
 
 	it('fails with a retry for any other failure, which asks again', async () => {
 		const { random } = fakeServer(
-			{ status: 500, body: { error: 'Boom', code: 'INTERNAL_ERROR' } },
+			{ status: 500, code: 'INTERNAL_ERROR' },
 			one(A)
 		);
 		renderAt('/?kind=quote');
@@ -281,11 +342,72 @@ describe('useQuoteFill (plan 12.5b)', () => {
 	});
 
 	it('starts no new round for a search with none left: the memory stays', async () => {
-		writeSeen({ practice: [], article: [], quote: SEEN });
+		writeSeen({ ...NONE_SEEN, quote: SEEN });
 		fakeServer(NONE_LEFT);
 		renderAt('/?kind=quote&q=kettle');
 
 		await waitFor(() => expect(fillState()).toBe('none'));
 		expect(readSeen().quote).toEqual(SEEN);
+	});
+});
+
+describe('useTextFill: a passage, Prose or Poems (plan 12.5c)', () => {
+	it("asks for one random passage of the kind's form, in the page's language", async () => {
+		const { random } = fakeServer(one(A));
+		renderAt('/?kind=poem');
+
+		await waitFor(() => expect(random).toHaveLength(1));
+
+		expect(random[0].pathname).toBe('/api/typing/passages/random');
+		expect(random[0].searchParams.get('form')).toBe('poem');
+		expect(random[0].searchParams.get('count')).toBe('1');
+		expect(random[0].searchParams.get('lang')).toBe('en');
+		expect(random[0].searchParams.has('exclude')).toBe(false);
+	});
+
+	it('writes its id in under its kind, and puts it where the page reads it: no second request', async () => {
+		const { paths } = fakeServer(one(A));
+		renderAt('/?kind=prose&q=kettle');
+
+		await waitFor(() => expect(address()).toBe(`?kind=prose&id=${A}&q=kettle`));
+		expect(screen.getByTestId('how')).toHaveTextContent('REPLACE, in the page');
+		await waitFor(() =>
+			expect(screen.getByTestId('author')).toHaveTextContent('Jules Arden')
+		);
+		expect(paths).not.toContain(`/api/typing/passages/${A}`);
+	});
+
+	it("leaves out the passages of its kind this tab has shown, not another kind's", async () => {
+		writeSeen({ ...NONE_SEEN, quote: [B], prose: [SEEN[0]], poem: SEEN });
+		const { random } = fakeServer(one(A));
+		renderAt('/?kind=poem');
+
+		await waitFor(() => expect(random).toHaveLength(1));
+
+		expect(random[0].searchParams.get('exclude')).toBe(`${SEEN[1]},${SEEN[0]}`);
+	});
+
+	it('remembers a passage once shown, under its kind', async () => {
+		writeSeen({ ...NONE_SEEN, prose: [B] });
+		fakeServer();
+		renderAt(`/?kind=poem&id=${A}`);
+
+		await waitFor(() => expect(readSeen().poem).toEqual([A]));
+		expect(readSeen().prose).toEqual([B]);
+	});
+
+	it("starts a new round of its kind only: the other kinds' memory stays", async () => {
+		writeSeen({ ...NONE_SEEN, quote: [B], prose: [SEEN[0]], poem: SEEN });
+		fakeServer(NONE_LEFT, one(A));
+		renderAt('/?kind=poem');
+
+		await waitFor(() => expect(address()).toBe(`?kind=poem&id=${A}`));
+
+		expect(readSeen()).toEqual({
+			...NONE_SEEN,
+			quote: [B],
+			prose: [SEEN[0]],
+			poem: [SEEN[1], A],
+		});
 	});
 });

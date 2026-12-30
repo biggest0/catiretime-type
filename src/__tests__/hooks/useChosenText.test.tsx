@@ -120,6 +120,8 @@ describe('useChosenText', () => {
 			practice: PRACTICE_TEXTS.slice(1).map(({ id }) => id),
 			article: [],
 			quote: [],
+			prose: [],
+			poem: [],
 		});
 		vi.spyOn(Math, 'random').mockReturnValue(0.99);
 		renderWithProviders(<Probe />, { route: '/?kind=practice' });
@@ -181,7 +183,13 @@ describe('useChosenText', () => {
 	it('picks one of them not seen yet', () => {
 		const found = matching('the');
 		expect(found.length).toBeGreaterThan(1);
-		writeSeen({ practice: [found[0]], article: [], quote: [] });
+		writeSeen({
+			practice: [found[0]],
+			article: [],
+			quote: [],
+			prose: [],
+			poem: [],
+		});
 		pickFirstUnseen();
 		renderWithProviders(<Probe />, { route: '/?kind=practice&q=the' });
 

@@ -19,7 +19,10 @@ interface Kept {
  * typed on is given back, the same arrays. Anything else goes through at
  * once: mid-run, a new language starts the run again in it (owner, 11h:
  * 1b, "they deliberately selected the language change"), and Next, a new
- * count or Restart give the new text.
+ * count or Restart give the new text. The same text given again (the same
+ * segments array: a quote or a passage, in one language) goes through
+ * too, finished or not: what comes with it may be newer, a work's next
+ * passage for Next, its list come after the text (plan 12.5c).
  *
  * @param content - What the address asks for now (`useTypingContent`).
  * @param identity - What text is asked for, without its language.
@@ -47,5 +50,8 @@ export function useStableText(
 		setKept({ content, identity });
 	}
 
-	return holding ? kept.content : content;
+	// the same text, ready: given as it is now, with what came since
+	const sameText =
+		content.status === 'ready' && content.segments === kept?.content.segments;
+	return holding && !sameText ? kept.content : content;
 }

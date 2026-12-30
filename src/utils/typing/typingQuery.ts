@@ -1,4 +1,5 @@
 import { TYPING_QUERY } from '@/constants/routes';
+import type { WorkForm } from '@/types/passageTypes';
 import { readQueryNumber } from '@/utils/queryNumber';
 import { randomIndex, type Random } from '@/utils/typing/random';
 
@@ -37,6 +38,22 @@ export function isArticleId(id: string): boolean {
 	return ARTICLE_ID.test(id);
 }
 
+/**
+ * The library's two kinds on the typing page, Prose and Poems (plan 12.5c;
+ * owner: 1b): each the form of its works, by the same name, so the
+ * address names the form (`/?kind=poem`).
+ */
+export type PassageKind = WorkForm;
+
+/**
+ * Whether an address's kind is one of the library's (plan 12.5c).
+ *
+ * @param kind - The address's `kind`, or `null`.
+ * @returns `true` for `'prose'` and `'poem'`.
+ */
+const isPassageKind = (kind: string | null): kind is PassageKind =>
+	kind === 'prose' || kind === 'poem';
+
 /** What the typing page's address asks to type (plan D21, 11d, 11g). */
 export type TextRequest =
 	/** A Practice text by its number, or `null`: one to pick (a bare address). */
@@ -48,8 +65,16 @@ export type TextRequest =
 	| { type: 'article'; ids: readonly string[]; from: number }
 	/** A quote by its id, or `null`: a random one to write in (12.5b). */
 	| { type: 'quote'; id: string | null }
+	/**
+	 * A prose passage or a poem by its id, or `null`: a random one of the
+	 * kind to write in (12.5c).
+	 */
+	| { type: PassageKind; id: string | null }
 	/** An id that can't be one of its kind's: "not found", asking nothing. */
-	| { type: 'notFound'; kind: 'practice' | 'article' | 'quote' };
+	| {
+			type: 'notFound';
+			kind: 'practice' | 'article' | 'quote' | PassageKind;
+	  };
 
 /**
  * A request with its text chosen (`useChosenText`): a Practice text always
@@ -69,15 +94,16 @@ export type ChosenRequest =
  * An article's `id` lists the run's articles (`id=A,B`, at most
  * `MAX_RUN_ARTICLES`, each once; plan 11g-2), and with none, random ones
  * are asked for. A quote's names one quote, by its id; with none, a random
- * one is asked for (12.5b). An id of the wrong shape gives "not found" (owner, 11d:
- * 2a), so no request is built from it. An article's `from` is the
+ * one is asked for (12.5b); a prose passage's or a poem's the same (12.5c).
+ * An id of the wrong shape gives "not found" (owner, 11d: 2a), so no
+ * request is built from it. An article's `from` is the
  * paragraph the run starts from in the first (owner, 11e: 4a), the first
  * when it names none.
  *
  * @param params - The address's query (`useSearchParams()`).
  * @returns What to type, e.g. `{ type: 'practice', id: 7 }`,
- *   `{ type: 'article', ids: ['0ca44d28-…'], from: 2 }` or `{ type: 'quote',
- *   id: null }`.
+ *   `{ type: 'article', ids: ['0ca44d28-…'], from: 2 }`, `{ type: 'quote',
+ *   id: null }` or `{ type: 'poem', id: '0ca44d28-…' }`.
  */
 export function readTextRequest(params: URLSearchParams): TextRequest {
 	const kind = params.get(TYPING_QUERY.KIND);
@@ -104,13 +130,13 @@ export function readTextRequest(params: URLSearchParams): TextRequest {
 			from: readQueryNumber(params.get(TYPING_QUERY.FROM)),
 		};
 	}
-	if (kind === 'quote') {
-		// none named: a random one, written in once it comes (12.5b); an id
-		// of another shape asks nothing (K92: every backend id is a UUID)
-		if (!id) return { type: 'quote', id: null };
+	if (kind === 'quote' || isPassageKind(kind)) {
+		// none named: a random one, written in once it comes (12.5b, 12.5c);
+		// an id of another shape asks nothing (K92: every backend id is a UUID)
+		if (!id) return { type: kind, id: null };
 		return ARTICLE_ID.test(id)
-			? { type: 'quote', id }
-			: { type: 'notFound', kind: 'quote' };
+			? { type: kind, id }
+			: { type: 'notFound', kind };
 	}
 	return { type: 'practice', id: null };
 }
@@ -173,6 +199,28 @@ export function practiceQuery(
  */
 export function quoteQuery(id?: string, search: string | null = null): string {
 	const params = new URLSearchParams({ [TYPING_QUERY.KIND]: 'quote' });
+	if (id !== undefined) params.set(TYPING_QUERY.ID, id);
+	if (search !== null) params.set(TYPING_QUERY.SEARCH, search);
+	return `?${params}`;
+}
+
+/**
+ * The typing page's query for a prose passage or a poem (plan 12.5c): by
+ * its id, or, with none, a random one of the kind to write in (New Text,
+ * the kind chosen, Next after a work's last passage or with a search), as
+ * `readTextRequest` reads it back.
+ *
+ * @param kind - Prose or Poems.
+ * @param id - The passage's id; none for a random one.
+ * @param search - The search, kept last (11g-3b); none by default.
+ * @returns The query, e.g. `'?kind=poem&id=a1b2…'` or `'?kind=prose&q=cat'`.
+ */
+export function passageQuery(
+	kind: PassageKind,
+	id?: string,
+	search: string | null = null
+): string {
+	const params = new URLSearchParams({ [TYPING_QUERY.KIND]: kind });
 	if (id !== undefined) params.set(TYPING_QUERY.ID, id);
 	if (search !== null) params.set(TYPING_QUERY.SEARCH, search);
 	return `?${params}`;

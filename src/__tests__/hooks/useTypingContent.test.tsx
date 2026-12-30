@@ -8,6 +8,7 @@ import { type TypingContent, useTypingContent } from '@/hooks/useTypingContent';
 import i18n from '@/i18n/config';
 import type { ParagraphCount } from '@/types/localStorageTypes';
 import type { ArticleDetailDTO } from '@/types/articleDto';
+import type { PassageDetailDTO } from '@/types/passageDto';
 import type { QuoteDTO } from '@/types/quoteDto';
 import {
 	type ChosenRequest,
@@ -91,6 +92,8 @@ interface ProbeProps {
 	request: ChosenRequest;
 	/** Paragraphs a run takes; 2 (the whole article) unless a test says. */
 	paragraphs?: ParagraphCount;
+	/** The address's search; none unless a test says. */
+	search?: string | null;
 }
 
 /**
@@ -99,8 +102,8 @@ interface ProbeProps {
  * @param props - What the address asks for, and the hook's options.
  * @returns Nothing on screen.
  */
-function Probe({ request, paragraphs = 2 }: ProbeProps) {
-	seen.push(useTypingContent(request, { paragraphs, search: null }));
+function Probe({ request, paragraphs = 2, search = null }: ProbeProps) {
+	seen.push(useTypingContent(request, { paragraphs, search }));
 	return null;
 }
 
@@ -149,7 +152,7 @@ function renderAddressProbe(route: string, paragraphs: ParagraphCount) {
  * Renders the probe.
  *
  * @param request - What the address asks for.
- * @param options - The paragraphs a run takes.
+ * @param options - The paragraphs a run takes, and the search.
  * @returns What it got last, and Testing Library's result.
  */
 function renderProbe(
@@ -653,5 +656,285 @@ describe('useTypingContent, a quote (plan 12.5b)', () => {
 
 		expect(last()).toEqual({ status: 'notFound' });
 		expect(received).toHaveLength(0);
+	});
+});
+
+// Prose and Poems (plan 12.5c): original lines by made-up authors (plan
+// §5.4). A prose work of two passages, and a poem of two stanzas.
+
+const PROSE_WORK = 'f1e2d3c4-b5a6-4978-8a6b-5c4d3e2f1a0b';
+const PROSE_FIRST = 'a7b8c9d0-e1f2-4a3b-8c4d-5e6f7a8b9c0d';
+const PROSE_SECOND = 'b8c9d0e1-f2a3-4b4c-9d5e-6f7a8b9c0d1e';
+const POEM = 'c9d0e1f2-a3b4-4c5d-8e6f-7a8b9c0d1e2f';
+
+/**
+ * A passage as the backend sends it.
+ *
+ * @param id - Its id.
+ * @param fields - What sets it apart: its work, place and text.
+ * @returns The passage.
+ */
+const passageDto = (
+	id: string,
+	fields: Pick<
+		PassageDetailDTO,
+		'work_id' | 'work_title' | 'author' | 'form' | 'position' | 'paragraphs'
+	> &
+		Partial<PassageDetailDTO>
+): PassageDetailDTO => ({
+	_id: id,
+	lang: 'en',
+	length: 'short',
+	...fields,
+});
+
+/** The library the fake backend serves. */
+const LIBRARY = [
+	passageDto(PROSE_FIRST, {
+		work_id: PROSE_WORK,
+		work_title: 'Notes from the Third Floor',
+		author: 'Mara Quill',
+		form: 'prose',
+		position: 1,
+		paragraphs: [
+			'The cat on the third floor wakes before the kettle.',
+			'Nobody has ever seen it sleep.',
+		],
+		year: 1911,
+	}),
+	passageDto(PROSE_SECOND, {
+		work_id: PROSE_WORK,
+		work_title: 'Notes from the Third Floor',
+		author: 'Mara Quill',
+		form: 'prose',
+		position: 2,
+		paragraphs: ['By noon the cat has claimed the sunny stair.'],
+		year: 1911,
+	}),
+	passageDto(POEM, {
+		work_id: 'd0e1f2a3-b4c5-4d6e-9f7a-8b9c0d1e2f3a',
+		work_title: 'Small Hours',
+		author: 'Jules Arden',
+		form: 'poem',
+		title: 'The Kettle',
+		position: 1,
+		paragraphs: [
+			'The kettle sings at six,\nThe cat replies.',
+			'And no one asks\nWhich one began.',
+		],
+		year: 1908,
+	}),
+];
+
+/**
+ * Replaces fetch for the library's routes, as the backend answers: a
+ * passage by its id (after each of `failures` first), 404
+ * `PASSAGE_NOT_FOUND` for another; a work's list, by position, the page
+ * asked; the random route the poem or the first prose passage, by the form
+ * asked.
+ *
+ * @param failures - The answers by id before the real ones.
+ * @returns Every request.
+ */
+function fakeLibraryServer(
+	...failures: { status: number; body: unknown }[]
+): Request[] {
+	const received: Request[] = [];
+	vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+		const request = input instanceof Request ? input : new Request(input);
+		received.push(request);
+		const url = new URL(request.url);
+		const json = (status: number, body: unknown) =>
+			new Response(JSON.stringify(body), {
+				status,
+				headers: { 'Content-Type': 'application/json' },
+			});
+		if (url.pathname === '/api/typing/passages/random') {
+			const form = url.searchParams.get('form');
+			return json(200, {
+				passages: [LIBRARY.find((passage) => passage.form === form)],
+			});
+		}
+		if (url.pathname === '/api/typing/passages') {
+			const page = Number(url.searchParams.get('page'));
+			const limit = Number(url.searchParams.get('limit'));
+			const work = LIBRARY.filter(
+				({ work_id }) => work_id === url.searchParams.get('workId')
+			).sort((a, b) => a.position - b.position);
+			return json(200, {
+				passages: work
+					.slice((page - 1) * limit, page * limit)
+					.map(({ paragraphs, ...info }) => ({
+						...info,
+						excerpt: paragraphs[0],
+					})),
+				count: work.length,
+			});
+		}
+		const failure = failures.shift();
+		if (failure) return json(failure.status, failure.body);
+		const passage = LIBRARY.find(
+			({ _id }) => _id === url.pathname.split('/').pop()
+		);
+		return passage
+			? json(200, passage)
+			: json(404, { error: 'Passage not found', code: 'PASSAGE_NOT_FOUND' });
+	});
+	return received;
+}
+
+/** The requests for a work's list. */
+const listRequests = (received: Request[]) =>
+	received
+		.map(({ url }) => new URL(url))
+		.filter(({ pathname }) => pathname === '/api/typing/passages');
+
+/** The requests for a passage by its id. */
+const byIdRequests = (received: Request[]) =>
+	received.filter(({ url }) =>
+		/\/api\/typing\/passages\/[0-9a-f-]{36}$/.test(new URL(url).pathname)
+	);
+
+/** A ready result's Next, or `null`. */
+const nextOf = (content: TypingContent) =>
+	content.status === 'ready' ? content.next : null;
+
+describe('useTypingContent, Prose and Poems (plan 12.5c)', () => {
+	it('loads a poem by its id, line by line, credited, under its kind', async () => {
+		fakeLibraryServer();
+		const { last } = renderProbe({ type: 'poem', id: POEM });
+		expect(last()).toEqual({ status: 'loading' });
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+		const ready = last();
+		// each line its own segment, a stanza's last line a paragraph's end
+		expect(
+			ready.status === 'ready' &&
+				ready.segments.map(({ breakAfter }) => breakAfter)
+		).toEqual(['line', 'paragraph', 'line', 'end']);
+		expect(ready.status === 'ready' && ready.texts[0]).toMatchObject({
+			id: POEM,
+			kind: 'poem',
+			attribution: {
+				type: 'work',
+				author: 'Jules Arden',
+				passageTitle: 'The Kettle',
+				workTitle: 'Small Hours',
+				year: 1908,
+			},
+		});
+	});
+
+	it('gives "not found" for a passage of the other kind, or none such', async () => {
+		fakeLibraryServer();
+		const poemAsProse = renderProbe({ type: 'prose', id: POEM });
+		await waitFor(() =>
+			expect(poemAsProse.last()).toEqual({ status: 'notFound' })
+		);
+		poemAsProse.unmount();
+
+		const unknown = renderProbe({ type: 'poem', id: QUOTE });
+		await waitFor(() => expect(unknown.last()).toEqual({ status: 'notFound' }));
+	});
+
+	it('gives "failed" for any other failure, and its retry asks again', async () => {
+		const received = fakeLibraryServer({
+			status: 500,
+			body: { error: 'Boom', code: 'INTERNAL_ERROR' },
+		});
+		const { last } = renderProbe({ type: 'poem', id: POEM });
+		await waitFor(() => expect(last().status).toBe('failed'));
+
+		const failed = last();
+		await act(async () => {
+			if (failed.status === 'failed') failed.retry();
+		});
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+		expect(byIdRequests(received)).toHaveLength(2);
+	});
+
+	it("goes Next to the work's next passage, asked in the work's language (owner, 12.5c: 2a)", async () => {
+		await i18n.changeLanguage('fr');
+		const received = fakeLibraryServer();
+		const { last } = renderProbe({ type: 'prose', id: PROSE_FIRST });
+
+		await waitFor(() =>
+			expect(nextOf(last())).toEqual({ type: 'prose', id: PROSE_SECOND })
+		);
+		// the page holding the next position, of this work, in its language
+		const [list] = listRequests(received);
+		expect(Object.fromEntries(list.searchParams)).toEqual({
+			page: '1',
+			limit: '50',
+			lang: 'en',
+			workId: PROSE_WORK,
+		});
+	});
+
+	it("goes Next to a random passage of its kind after the work's last", async () => {
+		const received = fakeLibraryServer();
+		const { last } = renderProbe({ type: 'prose', id: PROSE_SECOND });
+
+		await waitFor(() => expect(listRequests(received)).toHaveLength(1));
+		await waitFor(() => expect(last().status).toBe('ready'));
+		await act(async () => {});
+		expect(nextOf(last())).toEqual({ type: 'prose', id: null });
+	});
+
+	it("goes Next to another match with a search, asking for no work's list", async () => {
+		const received = fakeLibraryServer();
+		const { last } = renderProbe(
+			{ type: 'prose', id: PROSE_FIRST },
+			{ search: 'cat' }
+		);
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+		await act(async () => {});
+		expect(nextOf(last())).toEqual({ type: 'prose', id: null });
+		expect(listRequests(received)).toHaveLength(0);
+	});
+
+	it('keeps the passage through a language switch, Next with it (as a quote: 12.5b, 1a)', async () => {
+		const received = fakeLibraryServer();
+		const { last } = renderProbe({ type: 'prose', id: PROSE_FIRST });
+		await waitFor(() =>
+			expect(nextOf(last())).toEqual({ type: 'prose', id: PROSE_SECOND })
+		);
+		const segments = segmentsOf(last());
+
+		await act(() => i18n.changeLanguage('fr'));
+
+		// the same text, the same array: the run isn't started again
+		expect(segmentsOf(last())).toBe(segments);
+		expect(nextOf(last())).toEqual({ type: 'prose', id: PROSE_SECOND });
+		expect(byIdRequests(received)).toHaveLength(1);
+		expect(listRequests(received)).toHaveLength(1);
+	});
+
+	it('loads a random poem for an address with none, then types it from the address', async () => {
+		fakeLibraryServer();
+		const { last, address } = renderAddressProbe('/?kind=poem', 1);
+		expect(last()).toEqual({ status: 'loading' });
+
+		await waitFor(() => expect(address()).toBe(`?kind=poem&id=${POEM}`));
+		await waitFor(() => expect(last().status).toBe('ready'));
+		expect(creditedIds(last())).toEqual([POEM]);
+	});
+
+	it('says no passage matches a search with none, and not found with no search', async () => {
+		vi.spyOn(globalThis, 'fetch').mockImplementation(
+			async () =>
+				new Response(
+					JSON.stringify({ error: 'No matching text', code: 'NO_MATCH' }),
+					{ status: 404, headers: { 'Content-Type': 'application/json' } }
+				)
+		);
+		const searched = renderAddressProbe('/?kind=prose&q=zzzz', 1);
+		await waitFor(() => expect(searched.last()).toEqual({ status: 'noMatch' }));
+		searched.unmount();
+
+		const none = renderAddressProbe('/?kind=poem', 1);
+		await waitFor(() => expect(none.last()).toEqual({ status: 'notFound' }));
 	});
 });

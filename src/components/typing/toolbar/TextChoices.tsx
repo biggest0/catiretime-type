@@ -23,8 +23,11 @@ import { typesCharacter } from '@/hooks/useTypeToFocus';
 import { cn } from '@/lib/utils';
 import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
 
-/** The kinds of text the typing page offers so far (Phase 12 adds more). */
-export type ShownKind = 'practice' | 'article' | 'quote';
+/**
+ * The kinds of text the typing page offers so far (Phase 12 adds more):
+ * Prose and Poems are two (owner, 12.5c: 1b).
+ */
+export type ShownKind = 'practice' | 'article' | 'quote' | 'prose' | 'poem';
 
 /** Each kind, in the order listed, with its name and description. */
 const KINDS = [
@@ -42,6 +45,16 @@ const KINDS = [
 		value: 'quote',
 		label: 'TYPING.KIND_QUOTE',
 		description: 'TYPING.KIND_QUOTE_HINT',
+	},
+	{
+		value: 'prose',
+		label: 'TYPING.KIND_PROSE',
+		description: 'TYPING.KIND_PROSE_HINT',
+	},
+	{
+		value: 'poem',
+		label: 'TYPING.KIND_POEM',
+		description: 'TYPING.KIND_POEM_HINT',
 	},
 ] as const;
 

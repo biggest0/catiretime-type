@@ -21,6 +21,7 @@ import { localePath } from '@/i18n/languageAddress';
 import { focusPageStart } from '@/utils/a11y/pageFocus';
 import {
 	articleQuery,
+	passageQuery,
 	practiceQuery,
 	quoteQuery,
 	readSearch,
@@ -29,7 +30,7 @@ import {
 
 /**
  * What the text's place says for each kind, in its own words (plan 11d,
- * 11g-3b; a quote's, 12.5b): on its way (a Practice text never is), not
+ * 11g-3b; a quote's, 12.5b; a passage's and a poem's, 12.5c): on its way (a Practice text never is), not
  * found, no match for the search, failed.
  */
 const STATUS_TEXT = {
@@ -50,6 +51,18 @@ const STATUS_TEXT = {
 		notFound: 'TYPING.QUOTE_NOT_FOUND',
 		noMatch: 'TYPING.NO_MATCH_QUOTE',
 		failed: 'TYPING.QUOTE_LOAD_ERROR',
+	},
+	prose: {
+		loading: 'TYPING.PROSE_LOADING',
+		notFound: 'TYPING.PROSE_NOT_FOUND',
+		noMatch: 'TYPING.NO_MATCH_PROSE',
+		failed: 'TYPING.PROSE_LOAD_ERROR',
+	},
+	poem: {
+		loading: 'TYPING.POEM_LOADING',
+		notFound: 'TYPING.POEM_NOT_FOUND',
+		noMatch: 'TYPING.NO_MATCH_POEM',
+		failed: 'TYPING.POEM_LOAD_ERROR',
 	},
 } as const satisfies Record<ShownKind, Record<string, string>>;
 
@@ -87,7 +100,7 @@ const STATUS_TEXT = {
  * line. On a phone it stays near the top, where the keyboard leaves room.
  * The row of choices (`TextChoices`, 11g-3a) is in the header's bar, under
  * the brand row (owner, 0.7.1): the kind of text on the left (a dropdown:
- * Practice, News), the search, and the settings' gear on the right (owner,
+ * Practice, News, Quotes, Prose, Poems), the search, and the settings' gear on the right (owner,
  * 10a); what the kind is, or the article's credit, in a line at the top of
  * the page, right under the header. Under the text, Restart, then New Text
  * (another text of the kind, the search kept) until the finish and Next after
@@ -157,21 +170,31 @@ export default function HomePage() {
 
 	/**
 	 * What Next does for what comes next: a link to its address (the run's
-	 * articles from where it stopped, none listed for random ones, or
-	 * Practice with no number, where the page picks one not seen yet), so
-	 * Back returns.
+	 * articles from where it stopped, none listed for random ones; Practice
+	 * with no number, where the page picks one not seen yet; a random
+	 * quote; the work's next passage, or a random one of the kind: 12.5c),
+	 * so Back returns.
 	 *
 	 * @param next - What comes next.
 	 * @returns Next's action.
 	 */
 	const nextAction = (next: NextText): NextAction => {
 		// the search kept: another match
-		const query =
-			next.type === 'article'
-				? articleQuery(next.ids, next.from, search)
-				: next.type === 'quote'
-					? quoteQuery(undefined, search)
-					: practiceQuery(undefined, search);
+		let query: string;
+		switch (next.type) {
+			case 'article':
+				query = articleQuery(next.ids, next.from, search);
+				break;
+			case 'quote':
+				query = quoteQuery(undefined, search);
+				break;
+			case 'prose':
+			case 'poem':
+				query = passageQuery(next.type, next.id ?? undefined, search);
+				break;
+			default:
+				query = practiceQuery(undefined, search);
+		}
 		return {
 			to: { pathname: localePath(PAGE_ROUTES.HOME, language), search: query },
 		};
@@ -185,8 +208,8 @@ export default function HomePage() {
 
 	/**
 	 * A kind's address: one of its texts, picked (Practice: one not seen
-	 * yet) or random (News, Quotes), in the page's language, matching a
-	 * search.
+	 * yet) or random (News, Quotes, Prose, Poems), in the page's language,
+	 * matching a search.
 	 *
 	 * @param shown - The kind.
 	 * @param withSearch - The search to keep, or `null` for none.
@@ -200,7 +223,9 @@ export default function HomePage() {
 				? practiceQuery(undefined, withSearch)
 				: shown === 'quote'
 					? quoteQuery(undefined, withSearch)
-					: articleQuery([], 1, withSearch),
+					: shown === 'prose' || shown === 'poem'
+						? passageQuery(shown, undefined, withSearch)
+						: articleQuery([], 1, withSearch),
 	});
 
 	/**

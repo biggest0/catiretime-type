@@ -9,6 +9,7 @@ import {
 	drillQuery,
 	isArticleId,
 	MAX_SEED,
+	passageQuery,
 	pickSeed,
 	practiceQuery,
 	quoteQuery,
@@ -106,7 +107,7 @@ describe('readTextRequest', () => {
 		['Practice with an empty number', '?kind=practice&id='],
 		['an id with no kind', `?id=${ID}`],
 		['a kind not built yet (Phase 12)', '?kind=drill&id=7'],
-		['a kind that is none', `?kind=poem&id=${ID}`],
+		['a kind that is none', `?kind=novel&id=${ID}`],
 		['a kind in capitals', `?kind=Article&id=${ID}`],
 	])(
 		'asks for a Practice text to pick for %s (owner, 11d: 4a; 11g)',
@@ -492,6 +493,50 @@ describe('a quote in the address (plan 12.5b)', () => {
 
 		const params = new URLSearchParams(quoteQuery(ID, 'cat'));
 		expect(readTextRequest(params)).toEqual({ type: 'quote', id: ID });
+		expect(readSearch(params)).toBe('cat');
+	});
+});
+
+describe('a passage in the address: Prose and Poems (plan 12.5c)', () => {
+	it('reads a passage by its id, under its kind', () => {
+		for (const kind of ['prose', 'poem'] as const) {
+			expect(requestFor(`?kind=${kind}&id=${ID}`)).toEqual({
+				type: kind,
+				id: ID,
+			});
+		}
+	});
+
+	it('reads none named as a random one to write in', () => {
+		for (const query of ['?kind=prose', '?kind=poem&id=']) {
+			expect(requestFor(query)).toEqual({
+				type: query.includes('poem') ? 'poem' : 'prose',
+				id: null,
+			});
+		}
+	});
+
+	it('says not found for an id no passage can have, in its kind (K92)', () => {
+		for (const id of ['7', ID.toUpperCase(), '../x', `${ID},${SECOND}`]) {
+			expect({ id, request: requestFor(`?kind=poem&id=${id}`) }).toEqual({
+				id,
+				request: { type: 'notFound', kind: 'poem' },
+			});
+		}
+		expect(requestFor('?kind=prose&id=7')).toEqual({
+			type: 'notFound',
+			kind: 'prose',
+		});
+	});
+
+	it("writes a passage's query, and one to pick, the search last, as read back", () => {
+		expect(passageQuery('poem', ID)).toBe(`?kind=poem&id=${ID}`);
+		expect(passageQuery('prose')).toBe('?kind=prose');
+		expect(passageQuery('prose', ID, 'cat')).toBe(`?kind=prose&id=${ID}&q=cat`);
+		expect(passageQuery('poem', undefined, 'cat')).toBe('?kind=poem&q=cat');
+
+		const params = new URLSearchParams(passageQuery('poem', ID, 'cat'));
+		expect(readTextRequest(params)).toEqual({ type: 'poem', id: ID });
 		expect(readSearch(params)).toBe('cat');
 	});
 });

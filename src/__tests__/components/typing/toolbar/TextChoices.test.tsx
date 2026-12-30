@@ -109,16 +109,20 @@ describe('TextChoices (plan 11g-3a)', () => {
 		expect(dropdown().tagName).toBe('BUTTON');
 	});
 
-	it('lists Practice, News then Quotes in its own list, each with what it is (owner, 11g: 1b; 0.7.1; 12.5b)', async () => {
+	it('lists Practice, News, Quotes, Prose then Poems in its own list, each with what it is (owner, 11g: 1b; 0.7.1; 12.5b; 12.5c: 1b)', async () => {
 		const user = userEvent.setup();
 		renderRow();
 
 		await user.click(dropdown());
 
 		const options = await screen.findAllByRole('option');
-		expect(options).toHaveLength(3);
+		expect(options).toHaveLength(5);
 		expect(options[2]).toHaveAccessibleName(en.TYPING.KIND_QUOTE);
 		expect(options[2]).toHaveAccessibleDescription(en.TYPING.KIND_QUOTE_HINT);
+		expect(options[3]).toHaveAccessibleName(en.TYPING.KIND_PROSE);
+		expect(options[3]).toHaveAccessibleDescription(en.TYPING.KIND_PROSE_HINT);
+		expect(options[4]).toHaveAccessibleName(en.TYPING.KIND_POEM);
+		expect(options[4]).toHaveAccessibleDescription(en.TYPING.KIND_POEM_HINT);
 		expect(options[0]).toHaveAccessibleName(en.TYPING.KIND_PRACTICE);
 		expect(options[0]).toHaveAccessibleDescription(
 			en.TYPING.KIND_PRACTICE_HINT
@@ -562,5 +566,57 @@ describe('TextChoices, quotes (plan 12.5b)', () => {
 			screen.getByText('Notes from the Third Floor').closest('p')
 		).toHaveTextContent('Mara Quill, Notes from the Third Floor (1911)');
 		expect(screen.getByText(en.TYPING.KIND_QUOTE_HINT)).not.toBeVisible();
+	});
+});
+
+describe('TextChoices, Prose and Poems (plan 12.5c)', () => {
+	it("goes to Prose or Poems when chosen, the search kept, as the page's own change", async () => {
+		const user = userEvent.setup();
+		renderRow('quote', 'cat');
+
+		await chooseKind(user, en.TYPING.KIND_POEM);
+
+		await waitFor(() =>
+			expect(screen.getByTestId('address')).toHaveTextContent(
+				'?kind=poem&q=cat'
+			)
+		);
+		expect(screen.getByTestId('how')).toHaveTextContent('PUSH, in the page');
+
+		await chooseKind(user, en.TYPING.KIND_PROSE);
+
+		await waitFor(() =>
+			expect(screen.getByTestId('address')).toHaveTextContent(
+				'?kind=prose&q=cat'
+			)
+		);
+	});
+
+	it('shows each one in the dropdown, says what it is, and names the search for it', () => {
+		for (const [kind, name, hint, search] of [
+			[
+				'prose',
+				en.TYPING.KIND_PROSE,
+				en.TYPING.KIND_PROSE_HINT,
+				en.TYPING.SEARCH_PROSE,
+			],
+			[
+				'poem',
+				en.TYPING.KIND_POEM,
+				en.TYPING.KIND_POEM_HINT,
+				en.TYPING.SEARCH_POEM,
+			],
+		] as const) {
+			const { unmount } = renderRow(kind);
+
+			expect(dropdown()).toHaveTextContent(name);
+			expect(dropdown()).toHaveAccessibleDescription(hint);
+			expect(screen.getByText(hint)).toBeVisible();
+			expect(screen.getByRole('searchbox', { name: search })).toHaveAttribute(
+				'placeholder',
+				search
+			);
+			unmount();
+		}
 	});
 });

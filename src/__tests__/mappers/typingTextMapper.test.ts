@@ -289,12 +289,15 @@ describe('mapPassageToTypingText (plan 12.3d)', () => {
 		}
 	});
 
-	it("is a passage, its own title its name (a poem's, a chapter's)", () => {
-		expect(mapPassageToTypingText(passage())).toMatchObject({
+	it("is of its work's kind, Prose or Poems (12.5c), its own title its name (a poem's, a chapter's)", () => {
+		expect(mapPassageToTypingText(passage({ form: 'poem' }))).toMatchObject({
 			id: 'p1',
-			kind: 'passage',
+			kind: 'poem',
 			title: 'The Kettle',
 		});
+		expect(mapPassageToTypingText(passage({ form: 'prose' })).kind).toBe(
+			'prose'
+		);
 	});
 
 	it('is named for its work when it has no title of its own', () => {

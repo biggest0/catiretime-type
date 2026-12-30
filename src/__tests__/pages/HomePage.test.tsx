@@ -20,6 +20,7 @@ import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
 import HomePage from '@/pages/HomePage';
 import type { ArticleDetailDTO } from '@/types/articleDto';
+import type { PassageDetailDTO } from '@/types/passageDto';
 import type { QuoteDTO } from '@/types/quoteDto';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
 import { matchesSearch } from '@/utils/typing/textSearch';
@@ -1294,5 +1295,218 @@ describe('HomePage, quotes (plan 12.5b)', () => {
 		expect(
 			screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
 		).toHaveAttribute('href', '/?kind=quote&q=cat');
+	});
+});
+
+// Prose and Poems (plan 12.5c): original lines by made-up authors (plan
+// §5.4). A prose work of two passages, and a poem of two stanzas.
+
+const PROSE_WORK = 'f1e2d3c4-b5a6-4978-8a6b-5c4d3e2f1a0b';
+const PROSE_FIRST = 'a7b8c9d0-e1f2-4a3b-8c4d-5e6f7a8b9c0d';
+const PROSE_SECOND = 'b8c9d0e1-f2a3-4b4c-9d5e-6f7a8b9c0d1e';
+const POEM_ID = 'c9d0e1f2-a3b4-4c5d-8e6f-7a8b9c0d1e2f';
+const POEM_ADDRESS = `/?kind=poem&id=${POEM_ID}`;
+
+/** The prose work's passages, then the poem, as the backend sends them. */
+const LIBRARY: PassageDetailDTO[] = [
+	{
+		_id: PROSE_FIRST,
+		work_id: PROSE_WORK,
+		work_title: 'Notes from the Third Floor',
+		author: 'Mara Quill',
+		form: 'prose',
+		lang: 'en',
+		position: 1,
+		length: 'short',
+		paragraphs: ['The cat wakes first.'],
+		year: 1911,
+	},
+	{
+		_id: PROSE_SECOND,
+		work_id: PROSE_WORK,
+		work_title: 'Notes from the Third Floor',
+		author: 'Mara Quill',
+		form: 'prose',
+		lang: 'en',
+		position: 2,
+		length: 'short',
+		paragraphs: ['The cat naps at noon.'],
+		year: 1911,
+	},
+	{
+		_id: POEM_ID,
+		work_id: 'd0e1f2a3-b4c5-4d6e-9f7a-8b9c0d1e2f3a',
+		work_title: 'Small Hours',
+		author: 'Jules Arden',
+		form: 'poem',
+		lang: 'en',
+		title: 'The Kettle',
+		position: 1,
+		length: 'short',
+		paragraphs: ['The kettle sings,\nThe cat replies.', 'Nobody asks.'],
+		year: 1908,
+	},
+];
+
+/**
+ * Replaces fetch for the library's routes: the random route gives the
+ * kind's first passage, or none left for a search; a work's list its
+ * passages by position; a passage by its id each answer in turn, then the
+ * passage itself (404 for one the library hasn't).
+ *
+ * @param answers - The answers by id before the library's own, or
+ *   `'hold'` for one still on its way.
+ * @returns The requests, in order.
+ */
+function servePassages(
+	...answers: ({ status: number; body?: unknown } | 'hold')[]
+): Request[] {
+	const received: Request[] = [];
+	vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+		const request = input instanceof Request ? input : new Request(input);
+		received.push(request);
+		const json = (status: number, body: unknown) =>
+			new Response(JSON.stringify(body), {
+				status,
+				headers: { 'Content-Type': 'application/json' },
+			});
+		const url = new URL(request.url);
+		if (url.pathname === '/api/typing/passages/random') {
+			const form = url.searchParams.get('form');
+			return url.searchParams.has('q')
+				? json(404, { error: 'No matching text', code: 'NO_MATCH' })
+				: json(200, {
+						passages: [LIBRARY.find((passage) => passage.form === form)],
+					});
+		}
+		if (url.pathname === '/api/typing/passages') {
+			const work = LIBRARY.filter(
+				({ work_id }) => work_id === url.searchParams.get('workId')
+			);
+			return json(200, {
+				passages: work.map(({ paragraphs, ...info }) => ({
+					...info,
+					excerpt: paragraphs[0],
+				})),
+				count: work.length,
+			});
+		}
+		const answer = answers.shift();
+		if (answer === 'hold') return new Promise<Response>(() => {});
+		if (answer) return json(answer.status, answer.body);
+		const passage = LIBRARY.find(
+			({ _id }) => _id === url.pathname.split('/').pop()
+		);
+		return passage
+			? json(200, passage)
+			: json(404, { error: 'Passage not found', code: 'PASSAGE_NOT_FOUND' });
+	});
+	return received;
+}
+
+describe('HomePage, Prose and Poems (plan 12.5c)', () => {
+	it("types the poem the address names, line by line, its credit in the text's line", async () => {
+		servePassages();
+		const { drawnText } = renderAt(POEM_ADDRESS);
+
+		await screen.findByRole('textbox');
+
+		// each line's end typed with Enter (the default), shown as ↵
+		expect(drawnText()).toBe('The kettle sings,↵The cat replies.↵Nobody asks.');
+		expect(screen.getByText('Small Hours').closest('p')).toHaveTextContent(
+			'Jules Arden, “The Kettle”, Small Hours (1908)'
+		);
+		expect(
+			screen.getByRole('combobox', { name: en.TYPING.KIND })
+		).toHaveTextContent(en.TYPING.KIND_POEM);
+	});
+
+	it('picks a random prose passage for an address with none, and writes it in', async () => {
+		servePassages();
+		const { drawnText, address } = renderAt('/?kind=prose');
+
+		await screen.findByRole('textbox');
+
+		expect(drawnText()).toBe('The cat wakes first.');
+		expect(address()).toBe(`?kind=prose&id=${PROSE_FIRST}`);
+	});
+
+	it("goes Next to the work's next passage, then to a random one after its last (owner, 12.5c: 2a)", async () => {
+		servePassages();
+		const first = renderAt(`/?kind=prose&id=${PROSE_FIRST}`);
+		await screen.findByRole('textbox');
+		typeToTheEnd(first.container);
+
+		await waitFor(() =>
+			expect(
+				screen.getByRole('link', { name: en.TYPING.NEXT })
+			).toHaveAttribute('href', `/?kind=prose&id=${PROSE_SECOND}`)
+		);
+		first.unmount();
+
+		const second = renderAt(`/?kind=prose&id=${PROSE_SECOND}`);
+		await screen.findByRole('textbox');
+		typeToTheEnd(second.container);
+
+		expect(
+			await screen.findByRole('link', { name: en.TYPING.NEXT })
+		).toHaveAttribute('href', '/?kind=prose');
+	});
+
+	it("says it is loading the passage, in the text's place, in its kind's words", async () => {
+		servePassages('hold');
+		const { status } = renderAt(`/?kind=prose&id=${PROSE_FIRST}`);
+
+		await act(async () => {});
+
+		expect(status()).toHaveTextContent(en.TYPING.PROSE_LOADING);
+	});
+
+	it("says a poem the backend doesn't have wasn't found, with a way out", async () => {
+		servePassages();
+		const { status } = renderAt(`/?kind=poem&id=${QUOTE_ID}`);
+
+		await waitFor(() =>
+			expect(status()).toHaveTextContent(en.TYPING.POEM_NOT_FOUND)
+		);
+		expect(
+			screen.getByRole('link', { name: en.TYPING.TYPE_SOMETHING_ELSE })
+		).toHaveAttribute('href', '/');
+	});
+
+	it('says no passage matches a search with none, and clears it', async () => {
+		servePassages();
+		const { status } = renderAt('/?kind=prose&q=zzzz');
+
+		await waitFor(() =>
+			expect(status()).toHaveTextContent(
+				en.TYPING.NO_MATCH_PROSE.replace('{{search}}', 'zzzz')
+			)
+		);
+		expect(
+			screen.getByRole('link', { name: en.TYPING.SEARCH_CLEAR })
+		).toHaveAttribute('href', '/?kind=prose');
+	});
+
+	it('says a poem failed to load, with Try Again and a Practice text', async () => {
+		servePassages({ status: 500, body: { error: 'Internal server error' } });
+		const { status } = renderAt(POEM_ADDRESS);
+
+		await screen.findByRole('link', { name: en.TYPING.TYPE_PRACTICE });
+
+		expect(status()).toHaveTextContent(
+			`${en.TYPING.POEM_LOAD_ERROR} ${en.TYPING.TYPE_PRACTICE}`
+		);
+	});
+
+	it('offers another random poem as New Text, the search kept', async () => {
+		servePassages();
+		renderAt(`${POEM_ADDRESS}&q=cat`);
+
+		await screen.findByRole('textbox');
+
+		expect(
+			screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
+		).toHaveAttribute('href', '/?kind=poem&q=cat');
 	});
 });
