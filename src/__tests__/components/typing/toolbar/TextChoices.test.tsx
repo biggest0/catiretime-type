@@ -402,6 +402,7 @@ describe('TextChoices, the search (plan 11g-3b)', () => {
 const creditFor = (title: string, id: string): Credit => ({
 	title,
 	attribution: {
+		type: 'publisher',
 		publisher: PARENT_SITE.name,
 		sourceUrl: `${PARENT_SITE.url}/article/${id}`,
 	},

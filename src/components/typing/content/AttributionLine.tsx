@@ -4,10 +4,14 @@ import { LuExternalLink } from 'react-icons/lu';
 
 import { TEXT_LINK } from '@/components/ui/textLink';
 import { cn } from '@/lib/utils';
-import type { TypingText } from '@/types/typingTypes';
+import type { ArticleText } from '@/types/typingTypes';
 
-/** What a text is credited with: its title and who published it, where. */
-export type Credit = Pick<TypingText, 'title' | 'attribution'>;
+/**
+ * What a text is credited with: its title and who published it, where. An
+ * article's only (a publisher's credit): a work's has no look yet (12.5),
+ * so the page can't pass one.
+ */
+export type Credit = Pick<ArticleText, 'title' | 'attribution'>;
 
 interface AttributionLineProps {
 	/** The run's texts, in order: one, or several (a run over articles). */

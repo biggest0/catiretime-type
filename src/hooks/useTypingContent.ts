@@ -8,7 +8,7 @@ import type { Language } from '@/i18n/types';
 import { mapArticleDetailToTypingText } from '@/mappers/typingTextMapper';
 import { useGetArticleDetailQuery } from '@/store/api/articleEndpoints';
 import type { ParagraphCount } from '@/types/localStorageTypes';
-import type { TextSegment, TypingText } from '@/types/typingTypes';
+import type { ArticleText, TextSegment } from '@/types/typingTypes';
 import { paragraphRun } from '@/utils/typing/paragraphRun';
 import type { ChosenRequest } from '@/utils/typing/typingQuery';
 
@@ -27,7 +27,7 @@ export type TypingContent =
 	| {
 			status: 'ready';
 			segments: readonly TextSegment[];
-			texts: readonly TypingText[];
+			texts: readonly ArticleText[];
 			next: NextText;
 	  }
 	/** An article on its way. */
@@ -49,7 +49,7 @@ export interface TypingContentOptions {
 
 /** The address's articles, read by id. */
 type ListedArticles =
-	| { status: 'ready'; texts: readonly TypingText[] }
+	| { status: 'ready'; texts: readonly ArticleText[] }
 	| { status: 'loading' }
 	| { status: 'notFound' }
 	| { status: 'failed'; retry: () => void };

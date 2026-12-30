@@ -21,6 +21,7 @@ import fr from '@/i18n/fr/common.json';
 const creditFor = (title: string, id: string): Credit => ({
 	title,
 	attribution: {
+		type: 'publisher',
 		publisher: PARENT_SITE.name,
 		sourceUrl: `${PARENT_SITE.url}/article/${id}`,
 	},
