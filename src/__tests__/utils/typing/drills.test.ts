@@ -119,12 +119,15 @@ const groupsOf = (id: number) =>
  */
 const bodyOf = (group: string) => group.replace(/[^A-Za-z0-9]/g, '');
 
-// Where writing puts each kind of key (owner, 12.4b: 3a): a capital first,
-// a number its digits alone, then one mark at most: , . ; : ? ! / after,
-// - ' between two letters, ( ) and " " around.
+// Where writing puts each kind of key (owner, 12.4b: 3a; 12.4d: 3a): a
+// capital first, a number its digits alone, then one mark at most:
+// , . ; : ? ! after, - ' / between two keys (a number never takes ', 4a),
+// ( ) and " " around.
 const WORD = '(?:[A-Z]?[a-z]+|[0-9]+)';
+const BETWEEN_LETTERS = "[A-Za-z][a-z]*['/-][a-z]+";
+const BETWEEN_DIGITS = '[0-9]+[/-][0-9]+';
 const SHAPE = new RegExp(
-	`^(?:${WORD}|${WORD}[,.;:?!/]|\\(${WORD}\\)|"${WORD}"|[A-Za-z][a-z]*['-][a-z]+)$`
+	`^(?:${WORD}|${WORD}[,.;:?!]|\\(${WORD}\\)|"${WORD}"|${BETWEEN_LETTERS}|${BETWEEN_DIGITS})$`
 );
 
 describe('drillText (plan 12.4b, D23)', () => {
@@ -222,6 +225,49 @@ describe('drillText (plan 12.4b, D23)', () => {
 
 		expect(text.split(' ').every((group) => group.endsWith(')'))).toBe(true);
 		expect(text).not.toContain('(');
+	});
+
+	it('puts [ ] and { } around a group, + = * / between two keys (owner, 12.4d: 1a, 2a, 3a)', () => {
+		const brackets: DrillKeys = { keys: 'asdfjkl[]{}', newKeys: '[]{}' };
+		const symbols: DrillKeys = { keys: 'asdfjkl+=*/', newKeys: '+=*/' };
+		const around = drillText(brackets, 7, 100).split(' ');
+		const between = drillText(symbols, 7, 100).split(' ');
+
+		expect(
+			around.filter((group) => !/^(?:\[[a-z]+\]|\{[a-z]+\})$/.test(group))
+		).toEqual([]);
+		expect(
+			between.filter((group) => !/^[a-z]+[+=*/][a-z]+$/.test(group))
+		).toEqual([]);
+	});
+
+	it('makes about one group in five a number where the new keys are marks (owner, 12.4d: 4a)', () => {
+		// lesson 19's new keys are ? ! : ( ); its digits, lesson 17's
+		const numbers = share(groupsOf(19), (group) => /[0-9]/.test(group));
+		// a new letter can't be in a number: none, digits or not
+		const letters: DrillKeys = { keys: 'asdfjkl123', newKeys: 'jk' };
+
+		expect(numbers).toBeGreaterThan(0.15);
+		expect(numbers).toBeLessThan(0.25);
+		expect(drillText(letters, 7, 200)).not.toMatch(/[0-9]/);
+		expect(share(groupsOf(13), (group) => /[0-9]/.test(group))).toBe(0);
+	});
+
+	it("never puts an apostrophe in a number (4a: 754'63 reads wrong)", () => {
+		const withApostrophe = groups.filter(
+			({ group }) => /[0-9]/.test(group) && group.includes("'")
+		);
+
+		// a lesson of new digits with an earlier ' (none of the twenty)
+		const digits: DrillKeys = {
+			keys: "asdfjkl'0123456789",
+			newKeys: '0123456789',
+		};
+
+		expect(withApostrophe).toEqual([]);
+		expect(drillText(digits, 7, 300)).not.toMatch(/[0-9]'|'[0-9]/);
+		// lesson 18 still makes numbers, with its " and - only
+		expect(groupsOf(18).some((group) => /[0-9]/.test(group))).toBe(true);
 	});
 
 	it('still ends on a lesson too small to avoid a double', () => {

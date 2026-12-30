@@ -13,7 +13,8 @@ import {
 // 4a, 5a, 6a, write it"): groups of a lesson's keys on one line, made from
 // a seed, so the same seed always gives the same test. Every group holds
 // one of the lesson's new keys; capitals and marks go where writing puts
-// them; no key comes twice in a row. A test is so many groups, or timed,
+// them (12.4d: the backend's brackets and symbols too); no key comes twice
+// in a row. A test is so many groups, or timed,
 // growing as it's typed. The test is one stream of groups, drawn in order:
 // change how a group is drawn and every seed's test changes, a shared
 // address's too (`drills.test.ts` keeps one, so that's never by accident).
@@ -31,18 +32,36 @@ const GROUP_LENGTHS = [2, 3, 3, 3, 4, 4, 4, 5] as const;
  */
 const EARLIER_CHANCE = 1 / 5;
 
-/** Marks that go between two of a group's keys, as in a word. */
-const BETWEEN = new Set(["'", '-']);
+/**
+ * How often a group is a number in a lesson whose new keys are marks and
+ * which has digits (owner, 12.4d: 4a, "about one chunk in five"), so the
+ * digits keep getting practice after their lesson: `754+63`, `(6803)`.
+ */
+const NUMBER_CHANCE = 1 / 5;
+
+/**
+ * Marks that go between two of a group's keys, as in a word (`ki-e`,
+ * `and/or`) or a sum (`a+b`, `8/2`; owner, 12.4d: 2a, 3a).
+ */
+const BETWEEN = new Set(["'", '-', '+', '=', '*', '/']);
 
 /**
  * Marks that go around a group, either of a pair bringing both, when the
- * lesson has both (a lesson with only one puts it after the group).
+ * lesson has both (a lesson with only one puts it after the group); the
+ * square and curly brackets since 12.4d (owner: 1a).
  */
 const AROUND: Readonly<Record<string, readonly [string, string]>> = {
 	'(': ['(', ')'],
 	')': ['(', ')'],
+	'[': ['[', ']'],
+	']': ['[', ']'],
+	'{': ['{', '}'],
+	'}': ['{', '}'],
 	'"': ['"', '"'],
 };
+
+/** Marks a number never takes (owner, 12.4d: 4a: `754'63` reads wrong). */
+const NOT_WITH_NUMBERS = new Set(["'"]);
 
 /**
  * A timed test's text reaches at least this many characters past the
@@ -99,6 +118,15 @@ const isCapital = (key: string) => /^\p{Lu}/u.test(key);
 const isDigit = (key: string) => /^\p{Nd}/u.test(key);
 
 /**
+ * Whether a key is a mark: neither a letter, a capital nor a digit.
+ *
+ * @param key - One key, e.g. `'('`.
+ * @returns `true` for punctuation or a symbol.
+ */
+const isMark = (key: string) =>
+	!isLetter(key) && !isCapital(key) && !isDigit(key);
+
+/**
  * Whether two keys are the same key, a capital and its letter included.
  *
  * @param a - One key.
@@ -126,9 +154,7 @@ function sortKeys({ keys, newKeys }: DrillKeys): LessonKeys {
 		digits: all.filter(isDigit),
 		newKeys: all.filter((key) => fresh.has(key)),
 		earlierCapitals: earlier.filter(isCapital),
-		earlierMarks: earlier.filter(
-			(key) => !isLetter(key) && !isCapital(key) && !isDigit(key)
-		),
+		earlierMarks: earlier.filter(isMark),
 	};
 }
 
@@ -169,15 +195,16 @@ function fill(
 }
 
 /**
- * Puts a mark where writing puts it (owner, 12.4b: 3a): `- '` between two
- * keys, `( )` and `" "` around, and `, . ; : ? ! /`, or any other mark,
- * after.
+ * Puts a mark where writing puts it (owner, 12.4b: 3a; 12.4d: 1a, 2a, 3a):
+ * `- ' + = * /` between two keys, `( ) [ ] { }` and `" "` around, and
+ * `, . ; : ? ! %`, or any other mark, after.
  *
  * @param random - Where the numbers come from.
  * @param group - The group's keys.
  * @param mark - The mark.
  * @param keys - The lesson's keys, to tell whether it has a pair's both.
- * @returns The group with its mark, e.g. `'ki-e'`, `'"dei"'`, `'sec,'`.
+ * @returns The group with its mark, e.g. `'ki-e'`, `'"dei"'`, `'sec,'`,
+ *   `'754+63'`.
  */
 function placeMark(
 	random: Random,
@@ -199,11 +226,12 @@ function placeMark(
 
 /**
  * Draws a test's next group (owner, 12.4b): one of the lesson's new keys
- * in it (2a), lowercase letters around it, or digits for a new digit or a
- * lesson with no letters (a number is its digits alone, 12.4a: 5c); 2 to
- * 5 keys (1a); a capital first, the new one or now and then an earlier
- * one (4a); then one mark at most, the new one or now and then an earlier
- * one, where writing puts it (3a); never the same key twice in a row (5a).
+ * in it (2a), lowercase letters around it, or digits for a new digit, a
+ * lesson with no letters, or now and then a new mark (12.4d: 4a; a number
+ * is its digits alone, 12.4a: 5c); 2 to 5 keys (1a); a capital first, the
+ * new one or now and then an earlier one (4a); then one mark at most, the
+ * new one or now and then an earlier one, where writing puts it (3a), an
+ * apostrophe never with a number; never the same key twice in a row (5a).
  *
  * @param random - Where the numbers come from: the test's, drawn in order.
  * @param keys - The lesson's keys, sorted; letters or digits among them.
@@ -212,8 +240,16 @@ function placeMark(
 function drawGroup(random: Random, keys: LessonKeys): string {
 	const newKey =
 		keys.newKeys.length > 0 ? randomItem(random, keys.newKeys) : null;
+	const newMark = newKey !== null && isMark(newKey);
+	// a number: for a new digit, a lesson with no letters, or now and then
+	// a new mark a number can take (12.4d: 4a)
 	const number =
-		keys.letters.length === 0 || (newKey !== null && isDigit(newKey));
+		keys.letters.length === 0 ||
+		(newKey !== null && isDigit(newKey)) ||
+		(newMark &&
+			!NOT_WITH_NUMBERS.has(newKey) &&
+			keys.digits.length > 0 &&
+			random() < NUMBER_CHANCE);
 	const body = number ? keys.digits : keys.letters;
 	const places: (string | null)[] = Array.from(
 		{ length: randomItem(random, GROUP_LENGTHS) },
@@ -241,16 +277,14 @@ function drawGroup(random: Random, keys: LessonKeys): string {
 	}
 	const group = fill(random, places, body);
 
-	// one mark at most: the new one, or now and then one taught before
-	const newMark =
-		newKey !== null && !body.includes(newKey) && !isCapital(newKey);
+	// one mark at most: the new one, or now and then one taught before (one
+	// a number can take, for a number)
 	let mark = newMark ? newKey : null;
-	if (
-		mark === null &&
-		keys.earlierMarks.length > 0 &&
-		random() < EARLIER_CHANCE
-	) {
-		mark = randomItem(random, keys.earlierMarks);
+	const earlierMarks = number
+		? keys.earlierMarks.filter((key) => !NOT_WITH_NUMBERS.has(key))
+		: keys.earlierMarks;
+	if (mark === null && earlierMarks.length > 0 && random() < EARLIER_CHANCE) {
+		mark = randomItem(random, earlierMarks);
 	}
 	return mark === null ? group.join('') : placeMark(random, group, mark, keys);
 }
