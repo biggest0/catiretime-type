@@ -6,7 +6,7 @@ import type {
 	TextSegment,
 	TypedKeystroke,
 } from '@/types/typingTypes';
-import { applyEvent, createRun } from '@/utils/typing/engine';
+import { applyEvent, createRun, extendRun } from '@/utils/typing/engine';
 import { prepareText } from '@/utils/typing/prepareText';
 
 const LENIENT: RunOptions = {
@@ -698,6 +698,93 @@ describe('applyEvent: a time limit (plan 12.2a)', () => {
 	});
 });
 
+describe('extendRun: a text that grows (plan 12.2b)', () => {
+	it('adds the text after a space, nothing before it moved', () => {
+		const typed = type(run('as df', TIMED), ['a', 1000], ['x', 1200]);
+		const longer = extendRun(typed, 'fd sa');
+
+		expect(longer.prepared.graphemes.join('')).toBe('as df fd sa');
+		expect(longer.states).toEqual([
+			...typed.states,
+			...Array(6).fill('pending'),
+		]);
+		expect(longer).toMatchObject({
+			status: 'running',
+			index: 2,
+			startedAt: 1000,
+			keystrokes: typed.keystrokes,
+			progress: typed.progress,
+		});
+		// the run given unchanged
+		expect(typed.prepared.graphemes.join('')).toBe('as df');
+	});
+
+	it("gives the new text's words their places", () => {
+		const longer = extendRun(run('as df'), 'fd sa');
+
+		expect(longer.prepared.words).toEqual([
+			{ start: 0, end: 2 },
+			{ start: 3, end: 5 },
+			{ start: 6, end: 8 },
+			{ start: 9, end: 11 },
+		]);
+		expect(longer.prepared.breaks).toEqual([]);
+	});
+
+	it('keeps the breaks already there', () => {
+		const lines = run([
+			{ text: 'as', breakAfter: 'line' },
+			{ text: 'df', breakAfter: 'end' },
+		]);
+
+		expect(extendRun(lines, 'fd').prepared.breaks).toEqual(
+			lines.prepared.breaks
+		);
+	});
+
+	it("prepares the text with the run's typography", () => {
+		const relaxed = extendRun(run('as'), 'œuf');
+		const exact = extendRun(
+			run('as', { ...LENIENT, typography: 'exact' }),
+			'œuf'
+		);
+
+		expect(relaxed.prepared.graphemes.join('')).toBe('as oeuf');
+		expect(exact.prepared.graphemes.join('')).toBe('as œuf');
+	});
+
+	it('types on past where the text ended', () => {
+		const typed = type(run('as', TIMED), ['a', 1000]);
+		const onward = type(
+			extendRun(typed, 'df'),
+			['s', 1200],
+			[' ', 1400],
+			['d', 1600]
+		);
+
+		expect(onward).toMatchObject({ status: 'running', index: 4 });
+		expect(onward.states.slice(0, 4)).toEqual([
+			'correct',
+			'correct',
+			'correct',
+			'correct',
+		]);
+	});
+
+	it('adds nothing to a finished run, or for a text with nothing to type', () => {
+		const done = type(run('as'), ['a', 0], ['s', 100]);
+		const typed = type(run('as df'), ['a', 0]);
+
+		expect(extendRun(done, 'df')).toBe(done);
+		expect(extendRun(typed, '')).toBe(typed);
+		expect(extendRun(typed, ' \n ')).toBe(typed);
+	});
+
+	it('starts an empty text with no space before', () => {
+		expect(extendRun(run(''), 'as').prepared.graphemes).toEqual(['a', 's']);
+	});
+});
+
 /**
  * Plays a run's log into a new run of the same text, as the server will
  * (Phase 13): each entry back into the event it came from.
@@ -771,6 +858,19 @@ describe('the log replays to the same run (owner, 8.7a: what the server will rec
 		const ended = timeUp(deleteBack(typed, 'deleteBackward', 3100), 4030);
 
 		expect(ended.status).toBe('finished');
+		expect(replay(ended)).toEqual(ended);
+	});
+
+	it('a timed run whose text grew while it was typed (plan 12.2b)', () => {
+		const typed = type(run('as df', TIMED), ['a', 1000], ['x', 1300]);
+		const grown = type(
+			extendRun(deleteBack(typed, 'deleteBackward', 1500), 'sa'),
+			['s', 1700],
+			[' d', 2000]
+		);
+		const ended = timeUp(extendRun(grown, 'fd'), 4000);
+
+		expect(ended.prepared.graphemes.join('')).toBe('as df sa fd');
 		expect(replay(ended)).toEqual(ended);
 	});
 

@@ -3,9 +3,10 @@
  * functions: no DOM, no React, no clock (each event carries its time). Two
  * modes: lenient moves on after a wrong key (8.4a), strict waits for the
  * right one (8.4c); deleting works the same in both (8.4b, owner 8.4c). A
- * run can have a time limit (12.2a): the page's clock says when it's up.
- * Every event that changes the run is logged, so the log replays to the same
- * run (owner, 8.7a).
+ * run can have a time limit (12.2a): the page's clock says when it's up;
+ * its text can grow as it's typed (12.2b). Every event that changes the run
+ * is logged, so the log replays to the same run (owner, 8.7a): a run whose
+ * text grew replays from its whole text.
  */
 
 import type {
@@ -18,7 +19,11 @@ import type {
 	RunState,
 } from '@/types/typingTypes';
 import { matches } from '@/utils/typing/match';
-import { isSeparator, splitGraphemes } from '@/utils/typing/prepareText';
+import {
+	isSeparator,
+	prepareText,
+	splitGraphemes,
+} from '@/utils/typing/prepareText';
 
 /**
  * Starts a run of a prepared text: idle, every character pending, the
@@ -42,6 +47,52 @@ export function createRun(
 		progress: [],
 		startedAt: null,
 		endedAt: null,
+	};
+}
+
+/**
+ * Adds text at the end of a run (plan 12.2b): a timed drill's random test is
+ * made a little at a time, so it never runs out. The text is prepared with
+ * the run's own typography, as the rest was, and follows it after a space;
+ * it's one line (a line break in it is a space). Nothing already there
+ * moves: every character keeps its index and its state, the log and the
+ * cursor stay. A finished run takes no more, and a text with nothing to type
+ * adds nothing: the same run comes back.
+ *
+ * @param state - The run.
+ * @param text - What to add, e.g. `'fd sa'`.
+ * @returns The run, its text longer: a new object, the one given unchanged.
+ */
+export function extendRun(state: RunState, text: string): RunState {
+	if (state.status === 'finished') return state;
+	const more = prepareText(
+		[{ text, breakAfter: 'end' }],
+		state.options.typography
+	);
+	if (more.graphemes.length === 0) return state;
+
+	const { graphemes, breaks, words } = state.prepared;
+	// a space keeps the last word and the new first one apart (none before
+	// an empty text)
+	const joint = graphemes.length > 0 ? [' '] : [];
+	const offset = graphemes.length + joint.length;
+	const added = [...joint, ...more.graphemes];
+	const prepared: PreparedText = {
+		graphemes: [...graphemes, ...added],
+		// one line has no breaks: the run's own stay where they are
+		breaks,
+		words: [
+			...words,
+			...more.words.map(({ start, end }) => ({
+				start: start + offset,
+				end: end + offset,
+			})),
+		],
+	};
+	return {
+		...state,
+		prepared,
+		states: [...state.states, ...added.map((): CharState => 'pending')],
 	};
 }
 
