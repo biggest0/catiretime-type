@@ -1,5 +1,6 @@
 import { TYPING_QUERY } from '@/constants/routes';
 import { readQueryNumber } from '@/utils/queryNumber';
+import { randomIndex, type Random } from '@/utils/typing/random';
 
 /**
  * An article's id: a lowercase UUID, as every article's is (53 of 53,
@@ -185,4 +186,169 @@ export function cleanSearch(text: string): string | null {
 export function readSearch(params: URLSearchParams): string | null {
 	const search = params.get(TYPING_QUERY.SEARCH);
 	return search === null ? null : cleanSearch(search);
+}
+
+/**
+ * A random test's lengths, timed (owner, 12.4c: 2a): only these, so
+ * results stay comparable (Stats, Phase 13). An address's other value is
+ * read as `DEFAULT_DRILL_SECONDS`.
+ */
+export const DRILL_SECONDS = [15, 30, 60, 120] as const;
+
+/** A timed random test's length in seconds: one of `DRILL_SECONDS`. */
+export type DrillSeconds = (typeof DRILL_SECONDS)[number];
+
+/**
+ * A random test's lengths in chunks (owner, 12.4c: 2a, and "chunks" for
+ * what `drills.ts` calls a group: one of its spaced-apart pieces, `ekh`).
+ * An address's other value is read as `DEFAULT_DRILL_CHUNKS`.
+ */
+export const DRILL_CHUNKS = [10, 25, 50, 100] as const;
+
+/** A random test's length in chunks: one of `DRILL_CHUNKS`. */
+export type DrillChunks = (typeof DRILL_CHUNKS)[number];
+
+/** A timed test's length when the address's isn't offered (owner, 3a). */
+const DEFAULT_DRILL_SECONDS: DrillSeconds = 30;
+
+/** A test's chunks when the address's count isn't offered (plan §3.5). */
+const DEFAULT_DRILL_CHUNKS: DrillChunks = 25;
+
+/**
+ * The highest seed an address holds (owner, 12.4c: 4a): six digits, so it
+ * stays short; a million tests for each lesson and length.
+ */
+export const MAX_SEED = 999_999;
+
+/** A seed in the address: 1 to `MAX_SEED`, digits only, no leading zero. */
+const SEED = /^[1-9]\d{0,5}$/;
+
+/** How long a random test is: so many seconds, or so many chunks. */
+export type DrillLength =
+	| { type: 'time'; seconds: DrillSeconds }
+	| { type: 'chunks'; count: DrillChunks };
+
+/** A drill's random test (plan 12.4c): its length and its seed. */
+export interface DrillTest {
+	length: DrillLength;
+	/** The same seed, the same test; `null`: one to pick and write in. */
+	seed: number | null;
+}
+
+/** What a drill's address asks to type (plan 12.4c, D23). */
+export type DrillRequest =
+	/**
+	 * A lesson: a built-in one's number (`'7'`) or a backend one's UUID,
+	 * `null` for one to choose (12.5); typed as written (`test: null`) or
+	 * as a random test.
+	 */
+	| { type: 'drill'; id: string | null; test: DrillTest | null }
+	/** An id no lesson can have: "not found", asking nothing. */
+	| { type: 'notFound'; kind: 'drill' };
+
+/**
+ * The value a list offers that an address names, written as the page
+ * writes it (`'30'`, never `'030'` or `'30.0'`).
+ *
+ * @param values - What's offered.
+ * @param text - The address's value.
+ * @returns That value, or `undefined` for one not offered.
+ */
+function offered<T extends number>(
+	values: readonly T[],
+	text: string
+): T | undefined {
+	return values.find((value) => String(value) === text);
+}
+
+/**
+ * Reads a drill's random test from its address (owner, 12.4c: 1a): a
+ * length makes one, `time` before `chunks` (the page never writes both),
+ * and a length not offered is its kind's default.
+ *
+ * @param params - The address's query.
+ * @returns The test, or `null` with no length: the lesson as written.
+ */
+function readDrillTest(params: URLSearchParams): DrillTest | null {
+	const time = params.get(TYPING_QUERY.TIME);
+	const chunks = params.get(TYPING_QUERY.CHUNKS);
+	let length: DrillLength;
+	if (time !== null) {
+		const seconds = offered(DRILL_SECONDS, time) ?? DEFAULT_DRILL_SECONDS;
+		length = { type: 'time', seconds };
+	} else if (chunks !== null) {
+		const count = offered(DRILL_CHUNKS, chunks) ?? DEFAULT_DRILL_CHUNKS;
+		length = { type: 'chunks', count };
+	} else {
+		return null;
+	}
+	// a seed the page never writes is none: a new one is picked (12.5)
+	const seed = params.get(TYPING_QUERY.SEED);
+	return {
+		length,
+		seed: seed !== null && SEED.test(seed) ? Number(seed) : null,
+	};
+}
+
+/**
+ * Reads what a drill's address asks to type (plan 12.4c, D23):
+ * `/?kind=drill&id=7` lesson 7 as written, `…&time=30&seed=482193` a
+ * 30-second random test of it, `…&chunks=25&seed=482193` one of 25
+ * chunks. The lesson is a built-in one's number (1 to 999, digits only,
+ * no leading zero, as a Practice text's) or a backend one's lowercase
+ * UUID (every backend id's shape, handoff §22); another id is "not found",
+ * so no request is built from it (K92). The caller has read the kind:
+ * `readTextRequest` will call this for `kind=drill` once the page types
+ * drills (12.5).
+ *
+ * @param params - The address's query (`useSearchParams()`).
+ * @returns What to type, e.g. `{ type: 'drill', id: '7', test: { length:
+ *   { type: 'time', seconds: 30 }, seed: 482193 } }`.
+ */
+export function readDrillRequest(params: URLSearchParams): DrillRequest {
+	const id = params.get(TYPING_QUERY.ID);
+	// none named (or empty): one for the page to choose
+	if (!id) return { type: 'drill', id: null, test: readDrillTest(params) };
+	if (!PRACTICE_ID.test(id) && !ARTICLE_ID.test(id)) {
+		return { type: 'notFound', kind: 'drill' };
+	}
+	return { type: 'drill', id, test: readDrillTest(params) };
+}
+
+/**
+ * The typing page's query for a drill (plan 12.4c), as `readDrillRequest`
+ * reads it back: the lesson, then its random test's length and seed.
+ *
+ * @param id - The lesson's id (`'7'`, a UUID); none for one to choose.
+ * @param test - Its random test; none for the lesson as written.
+ * @returns The query, e.g. `'?kind=drill&id=7&time=30&seed=482193'`; no
+ *   seed when the test has none yet, for the page to pick.
+ */
+export function drillQuery(
+	id: string | null,
+	test: DrillTest | null = null
+): string {
+	const params = new URLSearchParams({ [TYPING_QUERY.KIND]: 'drill' });
+	if (id !== null) params.set(TYPING_QUERY.ID, id);
+	if (test !== null) {
+		const { length, seed } = test;
+		if (length.type === 'time') {
+			params.set(TYPING_QUERY.TIME, String(length.seconds));
+		} else {
+			params.set(TYPING_QUERY.CHUNKS, String(length.count));
+		}
+		if (seed !== null) params.set(TYPING_QUERY.SEED, String(seed));
+	}
+	return `?${params}`;
+}
+
+/**
+ * A new random test's seed (owner, 12.4c: 4a), for an address with none.
+ *
+ * @param random - A number from 0 up to 1 (`Math.random`; tests give their
+ *   own).
+ * @returns A whole number from 1 to `MAX_SEED`, e.g. `482193`.
+ */
+export function pickSeed(random: Random = Math.random): number {
+	return 1 + randomIndex(random, MAX_SEED);
 }

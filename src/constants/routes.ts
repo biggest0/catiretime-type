@@ -68,7 +68,8 @@ export type TextKind = (typeof TEXT_KINDS)[number];
 
 /**
  * The typing page's query parameters, by name (plan D21, 11d, 11g):
- * `/?kind=article&id=0ca44d28-…,7d1e…&from=2&q=cat`, `/?kind=practice&id=7`.
+ * `/?kind=article&id=0ca44d28-…,7d1e…&from=2&q=cat`, `/?kind=practice&id=7`,
+ * `/?kind=drill&id=7&time=30&seed=482193` (12.4c).
  * `src/utils/typing/typingQuery.ts` reads and writes them.
  */
 export const TYPING_QUERY = {
@@ -83,6 +84,15 @@ export const TYPING_QUERY = {
 	FROM: 'from',
 	/** The search, on whatever kind is shown (plan 11g-3b; D21). */
 	SEARCH: 'q',
+	/**
+	 * A drill's random test, timed: its seconds (plan 12.4c). It or `chunks`
+	 * makes a random test; with neither, the lesson is typed as written.
+	 */
+	TIME: 'time',
+	/** A drill's random test of so many chunks (owner, 12.4c: "chunks"). */
+	CHUNKS: 'chunks',
+	/** The random test's seed: the same seed, the same test (plan 12.4c). */
+	SEED: 'seed',
 } as const;
 
 /**
