@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
 	addSeen,
-	addSeenArticles,
+	addSeenIds,
 	MAX_EXCLUDED,
 	nextExcludeLevel,
 	pickUnseen,
@@ -137,9 +137,9 @@ describe('nextExcludeLevel (plan 11g-2)', () => {
 	});
 });
 
-describe('addSeenArticles (plan 11g-2)', () => {
+describe('addSeenIds (plan 11g-2)', () => {
 	it('adds a run’s articles after the others, oldest first', () => {
-		expect(addSeenArticles(['s1', 's2'], ['a', 'b'])).toEqual([
+		expect(addSeenIds(['s1', 's2'], ['a', 'b'])).toEqual([
 			's1',
 			's2',
 			'a',
@@ -148,11 +148,7 @@ describe('addSeenArticles (plan 11g-2)', () => {
 	});
 
 	it('moves one seen before to the end: the latest', () => {
-		expect(addSeenArticles(['s1', 'a', 's2'], ['a'])).toEqual([
-			's1',
-			's2',
-			'a',
-		]);
+		expect(addSeenIds(['s1', 'a', 's2'], ['a'])).toEqual(['s1', 's2', 'a']);
 	});
 
 	it(`keeps the latest ${MAX_EXCLUDED}, as many as a request can leave out`, () => {
@@ -161,7 +157,7 @@ describe('addSeenArticles (plan 11g-2)', () => {
 			(_, index) => `s${index}`
 		);
 
-		const next = addSeenArticles(seen, ['a']);
+		const next = addSeenIds(seen, ['a']);
 
 		expect(next).toHaveLength(MAX_EXCLUDED);
 		expect(next[0]).toBe('s1');
@@ -170,7 +166,7 @@ describe('addSeenArticles (plan 11g-2)', () => {
 
 	it('changes nothing it was given', () => {
 		const seen = ['s1'];
-		addSeenArticles(seen, ['a']);
+		addSeenIds(seen, ['a']);
 
 		expect(seen).toEqual(['s1']);
 	});
