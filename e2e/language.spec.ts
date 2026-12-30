@@ -607,7 +607,7 @@ for (const visualStyle of ['classic', 'modern'] as const) {
 	});
 }
 
-for (const kind of ['practice', 'article', 'quote'] as const) {
+for (const kind of ['practice', 'article', 'quote', 'prose', 'poem'] as const) {
 	test(`the row above the text keeps to one line at ${NARROWEST} px in French Classic: ${kind} (plan 11g-3a; owner, 11g-3: 2b)`, async ({
 		page,
 	}) => {
@@ -633,9 +633,9 @@ for (const kind of ['practice', 'article', 'quote'] as const) {
 		await page.goto(
 			kind === 'practice'
 				? '/fr/?kind=practice&id=1'
-				: kind === 'quote'
-					? '/fr/?kind=quote'
-					: `/fr/?kind=article&id=${TEST_ARTICLE.id}`
+				: kind === 'article'
+					? `/fr/?kind=article&id=${TEST_ARTICLE.id}`
+					: `/fr/?kind=${kind}`
 		);
 		await expect(
 			page.getByRole('combobox', { name: fr.TYPING.KIND })
@@ -667,6 +667,8 @@ for (const kind of ['practice', 'article', 'quote'] as const) {
 				practice: fr.TYPING.KIND_PRACTICE_HINT,
 				article: fr.TYPING.KIND_ARTICLE_HINT,
 				quote: fr.TYPING.KIND_QUOTE_HINT,
+				prose: fr.TYPING.KIND_PROSE_HINT,
+				poem: fr.TYPING.KIND_POEM_HINT,
 			}[kind].replace('{{parentSite}}', PARENT_SITE.name)
 		);
 		const height = (await description.boundingBox())!.height;
@@ -674,8 +676,8 @@ for (const kind of ['practice', 'article', 'quote'] as const) {
 			parseFloat(getComputedStyle(p).lineHeight)
 		);
 		expect(height).toBeLessThanOrEqual(lineHeight + 1);
-		// whole for Practice and News; the quotes' (the owner's longer
-		// wording, 12.5b) cut with "…", the whole in the dropdown's list
+		// whole for Practice, News, Prose and Poems; the quotes' (the owner's
+		// longer wording, 12.5b) cut with "…", the whole in the dropdown's list
 		const cut = await description.evaluate(
 			(p) => p.scrollWidth > p.clientWidth
 		);

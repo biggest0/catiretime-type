@@ -640,3 +640,191 @@ export async function stubRandomQuotes(page: Page): Promise<() => URL[]> {
 	);
 	return () => asked;
 }
+
+/**
+ * The library's passages the fake backend serves (plan 12.5c), as it sends
+ * them: original lines by made-up authors (plan §5.4). A prose work of two
+ * passages, in order, with another work's passage between them, so a
+ * random one after the first isn't the work's next; and a poem of two
+ * stanzas.
+ */
+export const TEST_PASSAGES = [
+	{
+		_id: 'd1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a',
+		work_id: 'f1e2d3c4-b5a6-4978-8a6b-5c4d3e2f1a0b',
+		work_title: 'Notes from the Third Floor',
+		author: 'Mara Quill',
+		form: 'prose',
+		lang: 'en',
+		title: 'The First Morning',
+		position: 1,
+		length: 'short',
+		paragraphs: [
+			'The cat on the third floor wakes before the kettle.',
+			'Nobody in the building has ever seen it sleep.',
+		],
+		year: 1911,
+	},
+	{
+		_id: 'f3a4b5c6-d7e8-4f9a-8b0c-2d3e4f5a6b7c',
+		work_id: 'a4b5c6d7-e8f9-4a0b-9c1d-3e4f5a6b7c8d',
+		work_title: 'Letters to the Fourth Floor',
+		author: 'Ida Fenwick',
+		form: 'prose',
+		lang: 'en',
+		position: 1,
+		length: 'short',
+		paragraphs: ['The fourth floor has opinions about the cat.'],
+		year: 1923,
+	},
+	{
+		_id: 'e2f3a4b5-c6d7-4e8f-9a0b-1c2d3e4f5a6b',
+		work_id: 'f1e2d3c4-b5a6-4978-8a6b-5c4d3e2f1a0b',
+		work_title: 'Notes from the Third Floor',
+		author: 'Mara Quill',
+		form: 'prose',
+		lang: 'en',
+		position: 2,
+		length: 'short',
+		paragraphs: ['By noon the cat has claimed the sunny stair.'],
+		year: 1911,
+	},
+	{
+		_id: 'c9d0e1f2-a3b4-4c5d-8e6f-7a8b9c0d1e2f',
+		work_id: 'd0e1f2a3-b4c5-4d6e-9f7a-8b9c0d1e2f3a',
+		work_title: 'Small Hours',
+		author: 'Jules Arden',
+		form: 'poem',
+		lang: 'en',
+		title: 'The Kettle',
+		position: 1,
+		length: 'short',
+		paragraphs: [
+			'The kettle sings at six,\nThe cat replies.',
+			'And no one asks\nWhich one began.',
+		],
+		year: 1908,
+	},
+] as const;
+
+/** Where the library's passages are (handoff §22): the list, and random. */
+const PASSAGES_PATH = '/api/typing/passages';
+const RANDOM_PASSAGES_PATH = '/api/typing/passages/random';
+
+/**
+ * Answers a passage by its id (`/api/typing/passages/:id`, plan 12.5c): one
+ * of `TEST_PASSAGES`, whatever the page's language (a passage is in one),
+ * or 404 `PASSAGE_NOT_FOUND` for another id.
+ *
+ * @param page - The test's page.
+ * @returns The requests' addresses, in order.
+ */
+export async function stubPassage(page: Page): Promise<() => URL[]> {
+	const asked: URL[] = [];
+	await page.route(
+		(url) =>
+			url.pathname.startsWith(`${PASSAGES_PATH}/`) &&
+			url.pathname !== RANDOM_PASSAGES_PATH,
+		(route) => {
+			const url = new URL(route.request().url());
+			asked.push(url);
+			const passage = TEST_PASSAGES.find(
+				({ _id }) => _id === url.pathname.split('/').pop()
+			);
+			return passage
+				? route.fulfill({ status: 200, json: passage })
+				: route.fulfill({
+						status: 404,
+						json: { error: 'Passage not found', code: 'PASSAGE_NOT_FOUND' },
+					});
+		}
+	);
+	return () => asked;
+}
+
+/**
+ * Answers a page of a work's list (`/api/typing/passages?workId=…`, plan
+ * 12.5c) as the backend does: its passages of `TEST_PASSAGES` in the
+ * language asked, by position, without their paragraphs (an excerpt
+ * instead), the page asked; a page past the end is empty.
+ *
+ * @param page - The test's page.
+ * @returns The requests' addresses, in order.
+ */
+export async function stubWorkPassages(page: Page): Promise<() => URL[]> {
+	const asked: URL[] = [];
+	await page.route(
+		(url) => url.pathname === PASSAGES_PATH,
+		(route) => {
+			const url = new URL(route.request().url());
+			asked.push(url);
+			const number = Number(url.searchParams.get('page') ?? 1);
+			const limit = Number(url.searchParams.get('limit') ?? 10);
+			const work = TEST_PASSAGES.filter(
+				(passage) =>
+					passage.work_id === url.searchParams.get('workId') &&
+					passage.lang === url.searchParams.get('lang')
+			).sort((a, b) => a.position - b.position);
+			return route.fulfill({
+				status: 200,
+				json: {
+					passages: work
+						.slice((number - 1) * limit, number * limit)
+						.map(({ paragraphs, ...info }) => ({
+							...info,
+							excerpt: paragraphs[0],
+						})),
+					count: work.length,
+				},
+			});
+		}
+	);
+	return () => asked;
+}
+
+/**
+ * Answers the passages' random route as the backend does (handoff §22):
+ * the first `count` of `TEST_PASSAGES` of the form and language asked,
+ * none of those left out, matching the search `q` in the title, the work,
+ * the author or the text (letter case ignored); 404 `NO_MATCH` when none
+ * is left.
+ *
+ * @param page - The test's page.
+ * @returns The requests' addresses, in order.
+ */
+export async function stubRandomPassages(page: Page): Promise<() => URL[]> {
+	const asked: URL[] = [];
+	await page.route(
+		(url) => url.pathname === RANDOM_PASSAGES_PATH,
+		(route) => {
+			const url = new URL(route.request().url());
+			asked.push(url);
+			const exclude = (url.searchParams.get('exclude') ?? '').split(',');
+			const count = Number(url.searchParams.get('count') ?? 1);
+			const lang = url.searchParams.get('lang') ?? 'en';
+			const form = url.searchParams.get('form');
+			const q = url.searchParams.get('q')?.toLowerCase();
+			const left = TEST_PASSAGES.filter(
+				(passage) =>
+					passage.lang === lang &&
+					(!form || passage.form === form) &&
+					!exclude.includes(passage._id) &&
+					(!q ||
+						[
+							'title' in passage ? passage.title : '',
+							passage.work_title,
+							passage.author,
+							...passage.paragraphs,
+						].some((field) => field.toLowerCase().includes(q)))
+			).slice(0, count);
+			if (left.length === 0) {
+				return route.fulfill({
+					status: 404,
+					json: { error: 'No matching text', code: 'NO_MATCH' },
+				});
+			}
+			return route.fulfill({ status: 200, json: { passages: left } });
+		}
+	);
+	return () => asked;
+}
