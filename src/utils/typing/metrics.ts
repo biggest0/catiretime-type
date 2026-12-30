@@ -27,7 +27,7 @@ const SLOWEST_WORD_COUNT = 5;
 
 /**
  * Whether a log entry is a typed key: the metrics count those only, never
- * the deletions (owner, 8.7a).
+ * the deletions (owner, 8.7a) or a timed run's end (plan 12.2a).
  *
  * @param key - An entry of the run's log.
  * @returns `true` for a typed key.
@@ -162,14 +162,18 @@ function missedCharsOf(
  * before a word (usually the space) to its last key, so hesitating before it
  * and fixing it both count, divided by its length. The first word has no key
  * before it: from its own first key. Slowest first; a tie keeps text order.
+ * Only the words the cursor got to the end of: a timed run can stop in the
+ * middle of one (plan 12.2a), which would read as fast.
  *
  * @param prepared - The run's text.
  * @param typed - The run's typed keys.
+ * @param cursor - Where the run's cursor ended.
  * @returns Up to `SLOWEST_WORD_COUNT` words.
  */
 function slowestWordsOf(
 	prepared: PreparedText,
-	typed: readonly TypedKeystroke[]
+	typed: readonly TypedKeystroke[],
+	cursor: number
 ): SlowWord[] {
 	const { graphemes, words } = prepared;
 
@@ -189,7 +193,8 @@ function slowestWordsOf(
 
 	const timed: SlowWord[] = [];
 	words.forEach(({ start, end }, word) => {
-		if (first[word] === -1) return;
+		// not typed, or not to its end
+		if (first[word] === -1 || end > cursor) return;
 		const from = typed[Math.max(first[word] - 1, 0)].t;
 		const to = typed[last[word]].t;
 		timed.push({
@@ -259,6 +264,6 @@ export function runMetrics(state: RunState): RunMetrics | null {
 		},
 		wpmSeries: { net: netBySecond(state.progress, raw.length, netWpm), raw },
 		missedChars: missedCharsOf(typed),
-		slowestWords: slowestWordsOf(state.prepared, typed),
+		slowestWords: slowestWordsOf(state.prepared, typed, state.index),
 	};
 }

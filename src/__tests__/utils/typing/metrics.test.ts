@@ -317,6 +317,66 @@ describe('runMetrics: the slowest words (owner, 8.5)', () => {
 	});
 });
 
+/**
+ * Types a timed run and ends it at its limit, as the page's clock will.
+ *
+ * @param text - The text, one segment.
+ * @param keys - Each key and its time, the first at 0.
+ * @param limitMs - The time limit.
+ * @returns The run, finished at the limit.
+ */
+function timed(text: string, keys: Key[], limitMs: number): RunState {
+	const typed = play(text, keys, { ...LENIENT, timeLimitMs: limitMs });
+	return applyEvent(typed, { type: 'timeUp', t: limitMs });
+}
+
+describe('runMetrics: a timed run (plan 12.2a)', () => {
+	it('runs to the limit: its duration, its points and its net line', () => {
+		// 8 keys in 3 s, the text longer than what was typed
+		const metrics = metricsOf(
+			timed('abcdefghijklmnop', steady('abcdefgh', 400), 3000)
+		);
+
+		expect(metrics.durationMs).toBe(3000);
+		expect(metrics.netWpm).toBeCloseTo((8 * 60_000) / (5 * 3000));
+		expect(metrics.chars.keystrokes).toBe(8);
+		expect(metrics.wpmSeries.raw).toHaveLength(3);
+		expect(metrics.wpmSeries.net).toHaveLength(3);
+		expect(metrics.wpmSeries.net.at(-1)).toBe(metrics.netWpm);
+	});
+
+	it('leaves the word it ended in out of the slowest words', () => {
+		// "cat" half typed when the time is up
+		const metrics = metricsOf(
+			timed(
+				'the cat sat',
+				[
+					['t', 0],
+					['h', 200],
+					['e', 400],
+					[' ', 600],
+					['c', 800],
+					['a', 1000],
+				],
+				2000
+			)
+		);
+
+		expect(metrics.slowestWords.map(({ text }) => text)).toEqual(['the']);
+	});
+
+	it('keeps a word typed to its end, without the space after it', () => {
+		const metrics = metricsOf(
+			timed('the cat sat', steady('the cat', 200), 2000)
+		);
+
+		expect(metrics.slowestWords.map(({ text }) => text)).toEqual([
+			'cat',
+			'the',
+		]);
+	});
+});
+
 it('never gives Infinity or NaN', () => {
 	const runs = [
 		play('abcdefghijklm', steady('abcdefghijklm', 250)),

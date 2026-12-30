@@ -576,6 +576,128 @@ describe('applyEvent: progress, the characters standing right each second (plan 
 	});
 });
 
+/** Lenient, timed: 3 seconds from the first key. */
+const TIMED: RunOptions = { ...LENIENT, timeLimitMs: 3000 };
+
+/**
+ * Tells a run its time is up, as the page's clock will.
+ *
+ * @param state - The run.
+ * @param t - When the clock said so, in milliseconds.
+ * @returns The run afterwards.
+ */
+const timeUp = (state: RunState, t: number) =>
+	applyEvent(state, { type: 'timeUp', t });
+
+describe('applyEvent: a time limit (plan 12.2a)', () => {
+	it('changes nothing for a run with no limit', () => {
+		const typed = type(run('cat sat'), ['c', 0]);
+
+		expect(timeUp(typed, 60_000)).toBe(typed);
+	});
+
+	it('changes nothing before the first key: the clock starts there', () => {
+		const idle = run('cat sat', TIMED);
+
+		expect(timeUp(idle, 5000)).toBe(idle);
+	});
+
+	it('changes nothing before the limit', () => {
+		const typed = type(run('cat sat', TIMED), ['c', 1000]);
+
+		expect(timeUp(typed, 3999)).toBe(typed);
+	});
+
+	it('finishes the run at the limit, and logs it', () => {
+		const typed = type(run('cat sat', TIMED), ['c', 1000], ['a', 1500]);
+		const ended = timeUp(typed, 4000);
+
+		expect(ended).toMatchObject({
+			status: 'finished',
+			index: 2,
+			startedAt: 1000,
+			endedAt: 4000,
+		});
+		expect(ended.states.slice(0, 3)).toEqual(['correct', 'correct', 'pending']);
+		expect(ended.keystrokes.at(-1)).toEqual({ type: 'timeUp', t: 4000 });
+	});
+
+	it("ends at the limit when the page's clock says so late", () => {
+		const typed = type(run('cat sat', TIMED), ['c', 1000]);
+		const ended = timeUp(typed, 4016);
+
+		expect(ended.endedAt).toBe(4000);
+		expect(ended.keystrokes.at(-1)).toEqual({ type: 'timeUp', t: 4000 });
+	});
+
+	it('counts a key just before the limit', () => {
+		const typed = type(run('cat sat', TIMED), ['c', 1000], ['a', 3999]);
+
+		expect(typed).toMatchObject({ status: 'running', index: 2 });
+	});
+
+	it('drops a key at the limit or after it, the run finished at the limit', () => {
+		const typed = type(run('cat sat', TIMED), ['c', 1000]);
+
+		for (const t of [4000, 4010]) {
+			const late = type(typed, ['a', t]);
+
+			expect(late).toMatchObject({
+				status: 'finished',
+				index: 1,
+				endedAt: 4000,
+			});
+			expect(typedKeys(late)).toHaveLength(1);
+			expect(late.keystrokes.at(-1)).toEqual({ type: 'timeUp', t: 4000 });
+		}
+	});
+
+	it('drops a deletion after the limit too', () => {
+		const typed = type(run('cat sat', TIMED), ['c', 1000], ['a', 1500]);
+		const late = deleteBack(typed, 'deleteBackward', 4100);
+
+		expect(late).toMatchObject({ status: 'finished', index: 2, endedAt: 4000 });
+		expect(late.keystrokes.map(({ type }) => type)).toEqual([
+			'insert',
+			'insert',
+			'timeUp',
+		]);
+	});
+
+	it('notes the progress up to the limit, not to a late clock', () => {
+		// seconds from the first key: 1 noted at "t" (2 right), 2 at the limit
+		const typed = type(
+			run('cat sat', TIMED),
+			['c', 1000],
+			['a', 1500],
+			['t', 2500]
+		);
+
+		expect(timeUp(typed, 5100).progress).toEqual([2, 3]);
+	});
+
+	it("keeps strict mode's waiting mistake as it stands", () => {
+		const typed = type(run('cat sat', { ...TIMED, errorMode: 'strict' }), [
+			'c',
+			1000,
+		]);
+		const waiting = type(typed, ['x', 2000]);
+
+		expect(timeUp(waiting, 4000).states.slice(0, 2)).toEqual([
+			'correct',
+			'incorrect',
+		]);
+	});
+
+	it('finishes when the text runs out first, as a run with no limit', () => {
+		const done = type(run('cat', TIMED), ['c', 1000], ['a', 1200], ['t', 1400]);
+
+		expect(done).toMatchObject({ status: 'finished', endedAt: 1400 });
+		expect(typedKeys(done)).toHaveLength(done.keystrokes.length);
+		expect(timeUp(done, 4000)).toBe(done);
+	});
+});
+
 /**
  * Plays a run's log into a new run of the same text, as the server will
  * (Phase 13): each entry back into the event it came from.
@@ -639,38 +761,56 @@ describe('the log replays to the same run (owner, 8.7a: what the server will rec
 		expect(replay(finished)).toEqual(finished);
 	});
 
-	it.each([LENIENT, STRICT])(
-		'300 random finished runs, $errorMode',
-		(options) => {
-			const random = seeded(8);
-			const segments: TextSegment[] = [
-				{ text: 'the cat sat on', breakAfter: 'line' },
-				{ text: 'a warm mat', breakAfter: 'end' },
-			];
+	it('a timed run, ended by its time (plan 12.2a)', () => {
+		const typed = type(
+			run('cat sat on', TIMED),
+			['c', 1000],
+			['x', 1400],
+			['a', 2600]
+		);
+		const ended = timeUp(deleteBack(typed, 'deleteBackward', 3100), 4030);
 
-			for (let n = 0; n < 300; n += 1) {
-				let state = run(segments, options);
-				let t = 0;
-				while (state.status !== 'finished') {
-					t += 50 + Math.floor(random() * 400);
-					const roll = random();
-					const next = state.prepared.graphemes[state.index];
-					if (roll < 0.1) state = deleteBack(state, 'deleteBackward', t);
-					else if (roll < 0.14)
-						state = deleteBack(state, 'deleteWordBackward', t);
-					else if (roll < 0.26) state = type(state, ['x', t]);
-					else if (roll < 0.3)
-						state = type(state, [
-							state.prepared.graphemes
-								.slice(state.index, state.index + 2)
-								.join(''),
-							t,
-						]);
-					else state = type(state, [next, t]);
-				}
+		expect(ended.status).toBe('finished');
+		expect(replay(ended)).toEqual(ended);
+	});
 
-				expect(replay(state)).toEqual(state);
+	it.each([
+		LENIENT,
+		STRICT,
+		// ended by their time, most of them (plan 12.2a)
+		{ ...LENIENT, timeLimitMs: 2000 },
+		{ ...STRICT, timeLimitMs: 2000 },
+	])('300 random finished runs, $errorMode, limit $timeLimitMs', (options) => {
+		const random = seeded(8);
+		const segments: TextSegment[] = [
+			{ text: 'the cat sat on', breakAfter: 'line' },
+			{ text: 'a warm mat', breakAfter: 'end' },
+		];
+
+		for (let n = 0; n < 300; n += 1) {
+			let state = run(segments, options);
+			let t = 0;
+			while (state.status !== 'finished') {
+				t += 50 + Math.floor(random() * 400);
+				const roll = random();
+				const next = state.prepared.graphemes[state.index];
+				if (roll < 0.1) state = deleteBack(state, 'deleteBackward', t);
+				else if (roll < 0.14)
+					state = deleteBack(state, 'deleteWordBackward', t);
+				else if (roll < 0.26) state = type(state, ['x', t]);
+				else if (roll < 0.3)
+					state = type(state, [
+						state.prepared.graphemes
+							.slice(state.index, state.index + 2)
+							.join(''),
+						t,
+					]);
+				// the page's clock, early or late (a run with no limit ignores it)
+				else if (roll < 0.34) state = timeUp(state, t);
+				else state = type(state, [next, t]);
 			}
+
+			expect(replay(state)).toEqual(state);
 		}
-	);
+	});
 });

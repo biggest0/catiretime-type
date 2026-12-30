@@ -99,6 +99,11 @@ export type ErrorMode = 'lenient' | 'strict';
 /** The settings a run is made with; changing one restarts it (plan §3.3). */
 export interface RunOptions extends MatchOptions {
 	errorMode: ErrorMode;
+	/**
+	 * A timed run's length in milliseconds, from its first key (plan 12.2a: a
+	 * drill's random test); none for a run that ends with its text.
+	 */
+	timeLimitMs?: number;
 }
 
 /**
@@ -110,14 +115,16 @@ export type CharState = 'pending' | 'correct' | 'incorrect' | 'corrected';
 
 /**
  * What the input sends the engine: typed text, Backspace, or a word deleted
- * (Alt+Backspace on a Mac: the browser says which keys, Phase 9). `t` is when
+ * (Alt+Backspace on a Mac: the browser says which keys, Phase 9); and, from
+ * the page's clock, that a timed run's time is up (plan 12.2a). `t` is when
  * it happened, in milliseconds (`performance.now()` in the app): the engine
  * reads no clock.
  */
 export type EngineEvent =
 	| { type: 'insert'; text: string; t: number }
 	| { type: 'deleteBackward'; t: number }
-	| { type: 'deleteWordBackward'; t: number };
+	| { type: 'deleteWordBackward'; t: number }
+	| { type: 'timeUp'; t: number };
 
 /**
  * What `toEngineEvent` reads from a browser's `beforeinput` or
@@ -165,11 +172,20 @@ export interface DeletionKeystroke {
 }
 
 /**
+ * A timed run's end in the log (plan 12.2a): `t` is the time limit's mark,
+ * the first key's time plus the limit, whenever the page's clock said so.
+ */
+export interface TimeUpEntry {
+	type: 'timeUp';
+	t: number;
+}
+
+/**
  * One entry of a run's log: every event that changed the run, so the log
  * replays to the same run (owner, 8.7a: what the server will recompute a
  * result from, Phase 13). The `type` is the event's.
  */
-export type Keystroke = TypedKeystroke | DeletionKeystroke;
+export type Keystroke = TypedKeystroke | DeletionKeystroke | TimeUpEntry;
 
 /** Where a run stands: not started, being typed, or done. */
 export type RunStatus = 'idle' | 'running' | 'finished';
