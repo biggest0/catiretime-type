@@ -22,3 +22,9 @@ export interface DrillLesson {
 	/** The lesson as written: groups of its keys, a paragraph per stage. */
 	paragraphs: string[];
 }
+
+/**
+ * What a random test is made from (plan 12.4b): a lesson's keys and its
+ * new ones, a `DrillLesson`'s or a built-in lesson's.
+ */
+export type DrillKeys = Pick<DrillLesson, 'keys' | 'newKeys'>;
