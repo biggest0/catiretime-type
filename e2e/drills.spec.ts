@@ -215,3 +215,72 @@ test("a language switch keeps the lesson and its run, its title in French (a les
 		/text-typing-pending/
 	);
 });
+
+/**
+ * A count of chunks as the test's dropdown names it.
+ *
+ * @param count - The chunks.
+ * @returns E.g. `'25 chunks'`.
+ */
+const chunksName = (count: number) =>
+	en.TYPING.TEST_CHUNKS_other.replace('{{count}}', String(count));
+
+/**
+ * The seed in the page's address.
+ *
+ * @param page - The typing page.
+ * @returns The seed.
+ */
+const seedOf = (page: Page) => new URL(page.url()).searchParams.get('seed');
+
+test('a random test of 25 chunks: its seed written in, Restart the same test, New Text a new one, another lesson the same length, Next a new test (owner, 12.5f: 1a, 2a, 3a)', async ({
+	page,
+}) => {
+	await page.goto(lessonAddress('7'));
+	await expect.poll(() => drawnText(page)).not.toBe('');
+
+	// in the text's line, at the top of the page (1a)
+	const testChoice = page
+		.getByRole('main')
+		.getByRole('combobox', { name: en.TYPING.TEST });
+	await expect(testChoice).toHaveText(en.TYPING.TEST_WRITTEN);
+	await testChoice.click();
+	await page.getByRole('option', { name: chunksName(25) }).click();
+
+	await expect(page).toHaveURL(/\?kind=drill&id=7&chunks=25&seed=\d+$/);
+	await expect
+		.poll(async () => (await drawnText(page)).split(' '))
+		.toHaveLength(25);
+	const test = await drawnText(page);
+	// one line of chunks: no line's end to type
+	expect(test).not.toContain('↵');
+
+	// Restart: the same test from its start
+	await page.keyboard.type('xx');
+	await page.getByRole('button', { name: en.TYPING.RESTART }).click();
+	expect(await drawnText(page)).toBe(test);
+	await expect(page.locator('main [data-index="0"]')).toHaveClass(
+		/text-typing-pending/
+	);
+
+	// New Text: a new seed, a new test
+	const firstSeed = seedOf(page);
+	await page.getByRole('link', { name: en.TYPING.NEW_TEXT }).click();
+	await expect.poll(() => seedOf(page)).not.toBe(firstSeed);
+	await expect(page).toHaveURL(/\?kind=drill&id=7&chunks=25&seed=\d+$/);
+	await expect.poll(() => drawnText(page)).not.toBe(test);
+
+	// another lesson: its test, the same length (3a)
+	await lessonDropdown(page).click();
+	await page.getByRole('option', { name: /^8\. / }).click();
+	await expect(page).toHaveURL(/\?kind=drill&id=8&chunks=25&seed=\d+$/);
+	await expect(testChoice).toHaveText(chunksName(25));
+
+	// Next after the finish: a new test of the same lesson (2a)
+	const eighthSeed = seedOf(page);
+	const eighth = await drawnText(page);
+	await page.keyboard.type('x'.repeat(eighth.length));
+	await clickNext(page);
+	await expect(page).toHaveURL(/\?kind=drill&id=8&chunks=25&seed=\d+$/);
+	expect(seedOf(page)).not.toBe(eighthSeed);
+});

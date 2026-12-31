@@ -691,7 +691,7 @@ for (const kind of ['practice', 'article', 'quote', 'prose', 'poem'] as const) {
 // lesson's title cut with "…" where the phone hasn't the room, whole where
 // it has (measured as the credit is: the text against its box).
 for (const visualStyle of ['classic', 'modern'] as const) {
-	test(`Drills' row keeps to one line at ${NARROWEST} px in French, a long lesson title cut to fit (${visualStyle}; plan 12.5e)`, async ({
+	test(`Drills' row keeps to one line at ${NARROWEST} px in French, a long lesson title cut to fit, the test's choice whole in the text's line (${visualStyle}; plan 12.5e, 12.5f)`, async ({
 		page,
 	}) => {
 		await stubDrillLessons(page);
@@ -757,6 +757,45 @@ for (const visualStyle of ['classic', 'modern'] as const) {
 			parseFloat(getComputedStyle(p).lineHeight)
 		);
 		expect(height).toBeLessThanOrEqual(lineHeight + 1);
+		expect(
+			await description.evaluate((p) => p.scrollWidth > p.clientWidth)
+		).toBe(true);
+
+		// the test's dropdown before it, on the same line (12.5f; owner, 1a):
+		// its longest choice whole, inside the gutters
+		await page.goto('/fr/?kind=drill&id=15&chunks=100&seed=1');
+		const testChoice = page.getByRole('combobox', { name: fr.TYPING.TEST });
+		await expect(testChoice).toHaveText(
+			fr.TYPING.TEST_CHUNKS_other.replace('{{count}}', '100')
+		);
+		await page.evaluate(() => document.fonts.ready);
+		const [choiceBox, lineBox] = await Promise.all([
+			testChoice.boundingBox(),
+			description.boundingBox(),
+		]);
+		expect(choiceBox!.x).toBeGreaterThanOrEqual(16);
+		expect(choiceBox!.x + choiceBox!.width).toBeLessThanOrEqual(lineBox!.x);
+		expect(lineBox!.x + lineBox!.width).toBeLessThanOrEqual(
+			NARROWEST - 16 + 0.5
+		);
+		expect(
+			Math.abs(
+				choiceBox!.y +
+					choiceBox!.height / 2 -
+					(lineBox!.y + lineBox!.height / 2)
+			)
+		).toBeLessThan(1);
+		const choiceCut = await testChoice
+			.locator('[data-slot="select-value"]')
+			.evaluate((value) => {
+				const text = document.createRange();
+				text.selectNodeContents(value);
+				return (
+					text.getBoundingClientRect().width >
+					value.getBoundingClientRect().width + 0.01
+				);
+			});
+		expect(choiceCut).toBe(false);
 		expect(
 			await description.evaluate((p) => p.scrollWidth > p.clientWidth)
 		).toBe(true);
