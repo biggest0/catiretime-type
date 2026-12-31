@@ -269,6 +269,19 @@ test("Prose lists its works, each with its first passage; a work's passages from
 	await expect(letters).toContainText(TEST_PASSAGES[1].paragraphs[0]);
 	await expect(letters.getByRole('link')).toHaveCount(1);
 	await expect(notes).toContainText(NOTES.paragraphs[0]);
+	// its count, what says there's more (owner, after 12.5i-2b), right
+	// after its title, on its line ("put it right after the title")
+	const count = notes.locator('h3 + span');
+	await expect(count).toHaveText(
+		en.PAGES.BROWSE.PASSAGE_COUNT_other.replace('{{count, number}}', '2')
+	);
+	const countBox = (await count.boundingBox())!;
+	const titleBox = (await notes.locator('h3').boundingBox())!;
+	const after = countBox.x - (titleBox.x + titleBox.width);
+	expect(after).toBeGreaterThan(0);
+	expect(after).toBeLessThanOrEqual(16);
+	expect(countBox.y).toBeLessThan(titleBox.y + titleBox.height);
+	expect(countBox.y + countBox.height).toBeGreaterThan(titleBox.y);
 	await expect(
 		notes.getByRole('link', {
 			name: en.PAGES.BROWSE.TYPE_THIS_NAMED.replace(
@@ -326,7 +339,10 @@ test('Poems lists the books of poems, a book of one poem typed from its card', a
 	const card = page.locator('main article');
 	const poem = TEST_PASSAGES[3];
 	await expect(card).toContainText(poem.paragraphs[0].split('\n')[0]);
-	// one poem: Type This alone
+	// one poem: its count says so, and Type This is alone
+	await expect(card.locator('h3 + span')).toHaveText(
+		en.PAGES.BROWSE.POEM_COUNT_one.replace('{{count, number}}', '1')
+	);
 	await expect(card.getByRole('link')).toHaveCount(1);
 	await expect(
 		card.getByRole('link', { name: /^Type This: Small Hours/ })
