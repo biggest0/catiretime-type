@@ -232,6 +232,44 @@ test("a quote's tags: each in a subtle box, no line, 12 px under the quote (owne
 	).toBe(12);
 });
 
+test("a line under the navigator, the header line's own, between Browse's top and the section shown (owner, after 12.5i-2c)", async ({
+	page,
+}) => {
+	await stubArticleList(page);
+	await page.goto('/browse/');
+	const nav = page.getByRole('navigation', { name: en.PAGES.BROWSE.SECTIONS });
+	await expect(nav).toBeVisible();
+
+	// the header's line: the element in it with a 2 px bottom border
+	const headerLine = await page.getByRole('banner').evaluate((banner) => {
+		const lined = [banner, ...banner.querySelectorAll('*')].find(
+			(element) => getComputedStyle(element).borderBottomWidth === '2px'
+		);
+		return lined ? getComputedStyle(lined).borderBottomColor : null;
+	});
+	const line = await nav.evaluate((node) => {
+		const style = getComputedStyle(node.parentElement!);
+		return {
+			width: style.borderBottomWidth,
+			colour: style.borderBottomColor,
+		};
+	});
+	expect(line).toEqual({ width: '2px', colour: headerLine });
+
+	// under the navigator, above the section's heading
+	const top = nav.locator('xpath=..');
+	const news = page.getByRole('heading', {
+		level: 2,
+		name: en.PAGES.BROWSE.ARTICLE.TITLE,
+	});
+	expect(await spaceBetween(nav, news)).toBeGreaterThan(0);
+	const topBox = (await top.boundingBox())!;
+	const navBox = (await nav.boundingBox())!;
+	const newsBox = (await news.boundingBox())!;
+	expect(topBox.y + topBox.height).toBeGreaterThan(navBox.y + navBox.height);
+	expect(topBox.y + topBox.height).toBeLessThan(newsBox.y);
+});
+
 test('the French page writes the categories and dates in French', async ({
 	page,
 }) => {

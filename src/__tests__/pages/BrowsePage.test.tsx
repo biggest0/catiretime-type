@@ -96,6 +96,31 @@ afterEach(async () => {
 	localStorage.clear();
 });
 
+describe('BrowsePage, its top (after plan 12.5i-2c)', () => {
+	it('draws a line, as the header does, between its title, description and navigator and the section shown (owner: "a border like the one separating the header")', async () => {
+		serveQuotes();
+		renderBrowse('/browse/?section=quotes');
+
+		const nav = screen.getByRole('navigation', {
+			name: en.PAGES.BROWSE.SECTIONS,
+		});
+		const top = nav.parentElement!;
+		expect(top).toHaveClass('border-b-2', 'border-border-subtle');
+		// the title and its description above the line, with the navigator
+		expect(top).toContainElement(screen.getByRole('heading', { level: 1 }));
+		expect(top).toContainElement(screen.getByText(en.SEO.BROWSE.DESCRIPTION));
+		// the section shown under it
+		const quotes = await screen.findByRole('heading', {
+			level: 2,
+			name: en.TYPING.KIND_QUOTE,
+		});
+		expect(top).not.toContainElement(quotes);
+		expect(
+			top.compareDocumentPosition(quotes) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+	});
+});
+
 describe('BrowsePage, the News section (plan 11f)', () => {
 	it("lists the newest 10 articles of every category, in the page's language", async () => {
 		const asked = serveList();

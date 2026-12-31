@@ -156,7 +156,9 @@ const EXPECTED = {
 	},
 	modern: {
 		button: { case: 'none', size: '14px', spacing: 'normal' },
-		title: { case: 'none' },
+		// a page's title in capitals in every style (owner, Type 12.5i-2c,
+		// after it: "lets uppercase the various page labels")
+		title: { case: 'uppercase' },
 		current: { line: 'none', weight: '700' },
 		wordmark: { case: 'uppercase' },
 	},

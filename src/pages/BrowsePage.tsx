@@ -55,19 +55,24 @@ export default function BrowsePage() {
 				title={t('SEO.BROWSE.TITLE')}
 				description={t('SEO.BROWSE.DESCRIPTION')}
 			/>
-			<SectionHeader title={t('SEO.BROWSE.TITLE')} as="h1" />
-			<p className="max-w-2xl text-foreground-secondary">
-				{t('SEO.BROWSE.DESCRIPTION')}
-			</p>
-			<BrowseNav
-				sections={[
-					{ id: 'news', title: t('PAGES.BROWSE.ARTICLE.TITLE') },
-					{ id: 'quotes', title: t('TYPING.KIND_QUOTE') },
-					{ id: 'prose', title: t('TYPING.KIND_PROSE') },
-					{ id: 'poems', title: t('TYPING.KIND_POEM') },
-				]}
-				current={section}
-			/>
+			{/* the page's top: its title, description and navigator, set apart
+			    from the section shown by the header's own line (owner, after
+			    12.5i-2c: "a border like the one separating the header") */}
+			<div className="border-b-2 border-border-subtle pb-6">
+				<SectionHeader title={t('SEO.BROWSE.TITLE')} as="h1" />
+				<p className="max-w-2xl text-foreground-secondary">
+					{t('SEO.BROWSE.DESCRIPTION')}
+				</p>
+				<BrowseNav
+					sections={[
+						{ id: 'news', title: t('PAGES.BROWSE.ARTICLE.TITLE') },
+						{ id: 'quotes', title: t('TYPING.KIND_QUOTE') },
+						{ id: 'prose', title: t('TYPING.KIND_PROSE') },
+						{ id: 'poems', title: t('TYPING.KIND_POEM') },
+					]}
+					current={section}
+				/>
+			</div>
 			{section === 'quotes' && (
 				<QuotesSection author={author} tag={tag} page={page} />
 			)}

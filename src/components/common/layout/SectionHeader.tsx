@@ -4,8 +4,10 @@ interface SectionHeaderProps {
 }
 
 /**
- * A page or section title in the app's heading style: capitals, in the
- * section-label colour.
+ * A page or section title in the app's heading style: capitals in every
+ * style, in the section-label colour (owner, Type 12.5i-2c, after it: "lets
+ * uppercase the various page labels"; Modern showed it as written until
+ * then, CHANGELOG row 10).
  *
  * @param props.title - The translated title, in normal case; CSS shows it
  *   in capitals.
@@ -21,10 +23,10 @@ export function SectionHeader({
 	return (
 		// text-section-label, not text-brand: brand means "interactive" in this
 		// palette, so a title in that colour would look clickable.
-		// label-case: capitals are a look, so CSS applies them, in the styles
-		// that want them (Classic; Modern shows the title as written). The
-		// page keeps the real text (search engines read "Account", not
+		// uppercase: capitals are a look, so CSS applies them, in every style
+		// (not label-case, Classic's capitals only, which other labels keep).
+		// The page keeps the real text (search engines read "Account", not
 		// "ACCOUNT"), and the browser follows the page language's casing rules.
-		<Heading className="label-case pb-4 text-section-label">{title}</Heading>
+		<Heading className="pb-4 text-section-label uppercase">{title}</Heading>
 	);
 }
