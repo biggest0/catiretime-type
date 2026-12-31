@@ -304,8 +304,10 @@ describe('useTextFill: a quote (plan 12.5b)', () => {
 		expect(random).toHaveLength(2);
 		// the second leaves out only the last one shown
 		expect(random[1].searchParams.get('exclude')).toBe(SEEN[1]);
-		// and the tab forgot the others: a new round
-		expect(readSeen().quote).toEqual([SEEN[1], A]);
+		// and the tab forgot the others: a new round. Waited for: the quote
+		// is remembered in an effect after the address shows it, which under
+		// a full run's load can come a moment after (1 run in 8, 12.5f)
+		await waitFor(() => expect(readSeen().quote).toEqual([SEEN[1], A]));
 	});
 
 	it('says there is none when no quote exists at all', async () => {
@@ -419,12 +421,15 @@ describe('useTextFill: a passage, Prose or Poems (plan 12.5c)', () => {
 
 		await waitFor(() => expect(address()).toBe(`?kind=poem&id=${A}`));
 
-		expect(readSeen()).toEqual({
-			...NONE_SEEN,
-			quote: [B],
-			prose: [SEEN[0]],
-			poem: [SEEN[1], A],
-		});
+		// waited for, as the quotes' round above: remembered in an effect
+		await waitFor(() =>
+			expect(readSeen()).toEqual({
+				...NONE_SEEN,
+				quote: [B],
+				prose: [SEEN[0]],
+				poem: [SEEN[1], A],
+			})
+		);
 	});
 });
 
