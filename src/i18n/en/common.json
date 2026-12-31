@@ -212,6 +212,8 @@
       "WORK_BY": "{{title}}, by {{author}}",
       "SEE_PASSAGES": "See the Passages",
       "SEE_PASSAGES_NAMED": "See the Passages: {{title}}",
+      "SEE_MORE": "See More",
+      "SEE_MORE_NAMED": "See More: {{title}}",
       "PASSAGE_COUNT_one": "{{count, number}} passage",
       "PASSAGE_COUNT_other": "{{count, number}} passages",
       "POEM_COUNT_one": "{{count, number}} poem",

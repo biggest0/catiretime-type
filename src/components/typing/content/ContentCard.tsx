@@ -6,6 +6,18 @@ import { CARD_CLASSES } from '@/components/typing/content/cardClasses';
 import { buttonVariants } from '@/components/ui/buttonVariants';
 import { cn } from '@/lib/utils';
 
+/** A second link on a card, beside its first (plan 12.5i-2b). */
+export interface CardAction {
+	/** Where it goes. */
+	to: To;
+	/** Its words, e.g. "See More". */
+	label: string;
+	/** Its name for screen readers, naming the text, holding its words. */
+	name: string;
+	/** Its state, e.g. `IN_PAGE_NAVIGATION` for one that stays in the page. */
+	state?: unknown;
+}
+
 export interface ContentCardProps {
 	/** The text's title, the card's heading. */
 	title: string;
@@ -28,6 +40,11 @@ export interface ContentCardProps {
 	 * 12.5i-2: `IN_PAGE_NAVIGATION`); none for the typing page.
 	 */
 	actionState?: unknown;
+	/**
+	 * A second link, beside the first: a work's other passages (See More,
+	 * 12.5i-2b); none for a card of one link.
+	 */
+	secondAction?: CardAction;
 }
 
 /**
@@ -35,9 +52,12 @@ export interface ContentCardProps {
  * Type This link on each): an `<article>` headed by its title (an `h3`,
  * under the section's `h2`), a line of details, the summary, and a link to
  * the typing page, drawn as the outline button. Phase 12's kinds use it
- * too (a quote's author, a passage's work).
+ * too (a quote's author, a passage's work). A second link, when there is
+ * one, sits beside the first in the same row, drawn the same way, without
+ * the arrow (it doesn't go to the typing page): a work's See More
+ * (12.5i-2b: 3a). The row wraps where both don't fit.
  *
- * @param props - The card's title, details, summary and link.
+ * @param props - The card's title, details, summary and links.
  * @returns The card.
  */
 export function ContentCard({
@@ -48,7 +68,10 @@ export function ContentCard({
 	actionLabel,
 	actionName,
 	actionState,
+	secondAction,
 }: ContentCardProps) {
+	const button = buttonVariants({ variant: 'outline', size: 'sm' });
+
 	return (
 		<article className={CARD_CLASSES.card}>
 			<h3 className={CARD_CLASSES.title}>{title}</h3>
@@ -58,18 +81,28 @@ export function ContentCard({
 			{summary && (
 				<p className={cn(CARD_CLASSES.bodyGap, CARD_CLASSES.body)}>{summary}</p>
 			)}
-			<Link
-				to={to}
-				state={actionState}
-				aria-label={actionName}
-				className={cn(
-					buttonVariants({ variant: 'outline', size: 'sm' }),
-					CARD_CLASSES.action
+			{/* the card's links, in one row that wraps where both don't fit */}
+			<div className={cn(CARD_CLASSES.action, 'flex flex-wrap gap-3')}>
+				<Link
+					to={to}
+					state={actionState}
+					aria-label={actionName}
+					className={button}
+				>
+					{actionLabel}
+					<LuArrowRight aria-hidden="true" data-icon="inline-end" />
+				</Link>
+				{secondAction && (
+					<Link
+						to={secondAction.to}
+						state={secondAction.state}
+						aria-label={secondAction.name}
+						className={button}
+					>
+						{secondAction.label}
+					</Link>
 				)}
-			>
-				{actionLabel}
-				<LuArrowRight aria-hidden="true" data-icon="inline-end" />
-			</Link>
+			</div>
 		</article>
 	);
 }

@@ -469,7 +469,9 @@ describe('BrowsePage, the Quotes section (plan 12.5i)', () => {
 		// body (owner: "clear blocks of title and text")
 		expect(details).toHaveClass(CARD_CLASSES.small);
 		expect(summary).toHaveClass(CARD_CLASSES.body, CARD_CLASSES.bodyGap);
-		expect(article.querySelector('a')).toHaveClass(CARD_CLASSES.action);
+		expect(article.querySelector('a')!.parentElement).toHaveClass(
+			CARD_CLASSES.action
+		);
 		news.unmount();
 
 		renderBrowse('/browse/?section=quotes');
@@ -650,6 +652,7 @@ const EMPTY_WORK = 'e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b';
  * The works, in the backend's order (by author, then title): two English
  * prose works, one translated, an English book of poems, a French prose
  * work, and one with no passages yet; original titles by made-up authors.
+ * The backend adds each one's first passage (`serveLibrary`).
  */
 const WORKS: WorkDTO[] = [
 	{
@@ -695,7 +698,7 @@ const WORKS: WorkDTO[] = [
 		year: 1911,
 		form: 'prose',
 		lang: 'fr',
-		passage_count: 1,
+		passage_count: 2,
 	},
 ];
 
@@ -753,18 +756,32 @@ const PASSAGES: PassageInfoDTO[] = [
 		length: 'long',
 		excerpt: 'Nobody counted the stairs any more, except the cat.',
 	}),
+	passageOf(WORKS[4], 1, {
+		title: 'Le premier matin',
+		length: 'short',
+		excerpt: 'Le chat s’éveilla le premier, comme toujours, et attendit.',
+	}),
+	passageOf(WORKS[4], 2, {
+		length: 'medium',
+		excerpt: 'À midi, le troisième étage avait retrouvé son calme.',
+	}),
 ];
 
 /**
  * Replaces fetch: the works' and the passages' list routes as the backend
- * answers them (the form, the work, the language, the pages), and the
- * articles' (one page).
+ * answers them (the form, the work, the language, the pages; each work with
+ * its first passage, handoff §23), and the articles' (one page).
  *
  * @param answer - `'ok'`, `'fail'` (a 500 for the first works' request
  *   only) or `'hold'` (the works' requests never answer).
+ * @param options.firstPassages - `false`: the works without their first
+ *   passage, as the backend sent them before handoff §23.
  * @returns The requests' addresses, in order.
  */
-function serveLibrary(answer: 'ok' | 'fail' | 'hold' = 'ok'): URL[] {
+function serveLibrary(
+	answer: 'ok' | 'fail' | 'hold' = 'ok',
+	{ firstPassages = true }: { firstPassages?: boolean } = {}
+): URL[] {
 	const asked: URL[] = [];
 	vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
 		const request = input instanceof Request ? input : new Request(input);
@@ -794,7 +811,17 @@ function serveLibrary(answer: 'ok' | 'fail' | 'hold' = 'ok'): URL[] {
 				(work) => work.lang === lang && work.form === params.get('form')
 			);
 			return json(200, {
-				works: matching.slice((page - 1) * limit, page * limit),
+				works: matching.slice((page - 1) * limit, page * limit).map((work) =>
+					firstPassages
+						? {
+								...work,
+								first_passage: PASSAGES.find(
+									(passage) =>
+										passage.work_id === work._id && passage.position === 1
+								),
+							}
+						: work
+				),
 				count: matching.length,
 			});
 		}
@@ -831,7 +858,7 @@ const counted = (form: string, count: number) =>
 	form.replace('{{count, number}}', String(count));
 
 describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
-	it('switches to Prose: its works, each its title, author and year, its passages counted, and See the Passages (owner, 12.5i-2: 1a, 2a)', async () => {
+	it('switches to Prose: its works, each its title, credit and first passage, Type This, and See More for a work of several (owner, 12.5i-2: 1a; 12.5i-2b: 2a, 3a)', async () => {
 		const user = userEvent.setup();
 		const asked = serveLibrary();
 		renderBrowse();
@@ -863,17 +890,72 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		expect(sent.get('limit')).toBe('10');
 		expect(sent.get('lang')).toBe('en');
 
-		const [letters, notes] = screen.getAllByRole('article');
+		const [letters, notes, empty] = screen.getAllByRole('article');
+		// a work of one passage: its text, and Type This alone
 		expect(letters).toHaveTextContent(
 			'Ida Fenwick, translated by Theodora Ashworth-Lindqvist · 1923'
 		);
-		expect(letters).toHaveTextContent(
-			counted(en.PAGES.BROWSE.PASSAGE_COUNT_one, 1)
-		);
+		expect(letters).toHaveTextContent(PASSAGES[0].excerpt);
+		expect(within(letters).getAllByRole('link')).toHaveLength(1);
+		expect(
+			within(letters).getByRole('link', {
+				name: en.PAGES.BROWSE.TYPE_THIS_NAMED.replace(
+					'{{title}}',
+					'Letters to the Fourth Floor'
+				),
+			})
+		).toHaveAttribute('href', `/?kind=prose&id=${PASSAGES[0]._id}`);
+		// a work of several: its first passage's text, Type This for it, and
+		// See More, to its passages; its count no longer written
 		expect(notes).toHaveTextContent('Mara Quill · 1911');
+		expect(notes).toHaveTextContent(PASSAGES[3].excerpt);
+		expect(notes).not.toHaveTextContent(
+			counted(en.PAGES.BROWSE.PASSAGE_COUNT_other, 3)
+		);
+		const [typeThis, more] = within(notes).getAllByRole('link');
+		expect(typeThis).toHaveAccessibleName(
+			en.PAGES.BROWSE.TYPE_THIS_NAMED.replace(
+				'{{title}}',
+				'Notes from the Third Floor'
+			)
+		);
+		expect(typeThis).toHaveAttribute(
+			'href',
+			`/?kind=prose&id=${PASSAGES[3]._id}`
+		);
+		expect(more).toHaveAccessibleName(
+			en.PAGES.BROWSE.SEE_MORE_NAMED.replace(
+				'{{title}}',
+				'Notes from the Third Floor'
+			)
+		);
+		expect(more).toHaveTextContent(en.PAGES.BROWSE.SEE_MORE);
+		expect(more).toHaveAttribute(
+			'href',
+			`/browse/?section=prose&work=${NOTES}#prose`
+		);
+		// a work with no passage yet: its count, and See the Passages
+		expect(empty).toHaveTextContent(
+			counted(en.PAGES.BROWSE.PASSAGE_COUNT_other, 0)
+		);
+		expect(
+			within(empty).getByRole('link', { name: /^See the Passages/ })
+		).toHaveAttribute(
+			'href',
+			`/browse/?section=prose&work=${EMPTY_WORK}#prose`
+		);
+	});
+
+	it("keeps a work's count and See the Passages when the backend sends no first passage (before handoff §23 is live)", async () => {
+		serveLibrary('ok', { firstPassages: false });
+		renderBrowse('/browse/?section=prose');
+		await waitFor(() => expect(cardTitles()).toHaveLength(3));
+
+		const notes = screen.getAllByRole('article')[1];
 		expect(notes).toHaveTextContent(
 			counted(en.PAGES.BROWSE.PASSAGE_COUNT_other, 3)
 		);
+		expect(within(notes).getAllByRole('link')).toHaveLength(1);
 		expect(
 			within(notes).getByRole('link', {
 				name: en.PAGES.BROWSE.SEE_PASSAGES_NAMED.replace(
@@ -884,14 +966,16 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		).toHaveAttribute('href', `/browse/?section=prose&work=${NOTES}#prose`);
 	});
 
-	it("shows a work's passages in order from See the Passages, a line naming it, then all works again (owner, 12.5i-2: 1a)", async () => {
+	it("shows a work's passages in order from See More, a line naming it, then all works again (owner, 12.5i-2: 1a; 12.5i-2b: 3a)", async () => {
 		const user = userEvent.setup();
 		const asked = serveLibrary();
 		renderBrowse('/browse/?section=prose');
 		const notes = (await screen.findAllByRole('article'))[1];
 
 		await user.click(
-			within(notes).getByRole('link', { name: /^See the Passages/ })
+			within(notes).getByRole('link', {
+				name: new RegExp(`^${en.PAGES.BROWSE.SEE_MORE}`),
+			})
 		);
 
 		await waitFor(() =>
@@ -943,7 +1027,7 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		).toHaveAttribute('href', `/?kind=prose&id=${PASSAGES[4]._id}`);
 	});
 
-	it('lists the poems under Poems, counted as poems, each typed as a poem', async () => {
+	it('lists the books of poems under Poems, each with its first poem, typed as a poem', async () => {
 		const user = userEvent.setup();
 		const asked = serveLibrary();
 		renderBrowse('/browse/?section=poems');
@@ -958,11 +1042,16 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		expect(
 			requestsTo(asked, '/api/typing/works')[0].searchParams.get('form')
 		).toBe('poem');
-		expect(screen.getByRole('article')).toHaveTextContent(
-			counted(en.PAGES.BROWSE.POEM_COUNT_other, 2)
-		);
+		expect(screen.getByRole('article')).toHaveTextContent(PASSAGES[1].excerpt);
+		expect(
+			screen.getByRole('link', { name: /^Type This: Small Hours/ })
+		).toHaveAttribute('href', `/?kind=poem&id=${PASSAGES[1]._id}`);
 
-		await user.click(screen.getByRole('link', { name: /^See the Passages/ }));
+		await user.click(
+			screen.getByRole('link', {
+				name: new RegExp(`^${en.PAGES.BROWSE.SEE_MORE}`),
+			})
+		);
 
 		await waitFor(() =>
 			expect(cardTitles()).toEqual(['The Kettle', 'The Window'])
@@ -1002,7 +1091,7 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		await waitFor(() => expect(cardTitles()).toHaveLength(3));
 	});
 
-	it('writes the section and its counts in French on the French page', async () => {
+	it('writes the section and its buttons in French on the French page', async () => {
 		await i18n.changeLanguage('fr');
 		const asked = serveLibrary();
 		renderBrowse('/fr/browse/?section=prose');
@@ -1019,8 +1108,28 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		expect(
 			requestsTo(asked, '/api/typing/works')[0].searchParams.get('lang')
 		).toBe('fr');
-		expect(screen.getByRole('article')).toHaveTextContent(
-			counted(fr.PAGES.BROWSE.PASSAGE_COUNT_one, 1)
+		const card = screen.getByRole('article');
+		expect(card).toHaveTextContent(PASSAGES[6].excerpt);
+		const typeThis = within(card).getByText(fr.PAGES.BROWSE.TYPE_THIS);
+		expect(typeThis.closest('a')).toHaveAttribute(
+			'href',
+			`/fr/?kind=prose&id=${PASSAGES[6]._id}`
+		);
+		expect(typeThis.closest('a')).toHaveAttribute(
+			'aria-label',
+			fr.PAGES.BROWSE.TYPE_THIS_NAMED.replace(
+				'{{title}}',
+				'Notes du troisième étage'
+			)
+		);
+		expect(
+			within(card).getByText(fr.PAGES.BROWSE.SEE_MORE).closest('a')
+		).toHaveAttribute(
+			'aria-label',
+			fr.PAGES.BROWSE.SEE_MORE_NAMED.replace(
+				'{{title}}',
+				'Notes du troisième étage'
+			)
 		);
 	});
 

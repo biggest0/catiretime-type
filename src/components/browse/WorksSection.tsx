@@ -62,8 +62,14 @@ interface WorksSectionProps {
  * kind's name and description. **The works** of the form, in the page's
  * language, 10 a page, in the backend's order (by author, then title):
  * each card its title, its author (the translator after them) and year,
- * how many passages it has ("3 passages", a book of poems' "2 poems"), and
- * See the Passages (2a). **A work's passages** (1a: the work in the
+ * then **its first passage** (12.5i-2b; owner: "it doesn't show any actual
+ * readable text"; handoff §23: the backend sends it with the work): its
+ * excerpt as the body (2a, no title of its own), Type This for it, and,
+ * for a work of more than one, See More to its passages beside it (3a); a
+ * work the backend sends without one (none, or a backend before §23) keeps
+ * the card it had: how many passages it has ("3 passages", a book of
+ * poems' "2 poems") and See the Passages (12.5i-2: 2a). **A work's
+ * passages** (1a: the work in the
  * address, `&work=…`), in order, 50 a page (the backend's most): a line
  * naming the work and its author with "All works" back, then each passage
  * a card, its own title or "Passage 2" (3a), its length's word, its
@@ -115,6 +121,17 @@ export function WorksSection({ form, work, page }: WorksSectionProps) {
 		void read.refetch();
 		heading.current?.focus();
 	};
+
+	/**
+	 * A passage's address on the typing page, in the page's language.
+	 *
+	 * @param id - The passage's id.
+	 * @returns The address, e.g. `/?kind=prose&id=…`.
+	 */
+	const typingAddress = (id: string) => ({
+		pathname: localePath(PAGE_ROUTES.HOME, language),
+		search: passageQuery(form, id),
+	});
 
 	/**
 	 * The section's address for a work (or none: the works) and a page, its
@@ -245,21 +262,49 @@ export function WorksSection({ form, work, page }: WorksSectionProps) {
 			</div>
 			{work === null && workList.length > 0 && (
 				<ul className="mt-2">
-					{workList.map((shownWork) => (
-						<li key={shownWork.id}>
-							<ContentCard
-								title={shownWork.title}
-								details={credit(shownWork)}
-								summary={t(words.count, { count: shownWork.passageCount })}
-								to={addressOf({ work: shownWork.id })}
-								actionState={IN_PAGE_NAVIGATION}
-								actionLabel={t('PAGES.BROWSE.SEE_PASSAGES')}
-								actionName={t('PAGES.BROWSE.SEE_PASSAGES_NAMED', {
-									title: shownWork.title,
-								})}
-							/>
-						</li>
-					))}
+					{workList.map((shownWork) => {
+						const first = shownWork.firstPassage;
+						const named = { title: shownWork.title };
+						return (
+							<li key={shownWork.id}>
+								{first ? (
+									// its first passage, to read and type, and its others
+									// a click away when it has more (12.5i-2b)
+									<ContentCard
+										title={shownWork.title}
+										details={credit(shownWork)}
+										summary={first.excerpt}
+										to={typingAddress(first.id)}
+										actionLabel={t('PAGES.BROWSE.TYPE_THIS')}
+										actionName={t('PAGES.BROWSE.TYPE_THIS_NAMED', named)}
+										secondAction={
+											shownWork.passageCount > 1
+												? {
+														to: addressOf({ work: shownWork.id }),
+														state: IN_PAGE_NAVIGATION,
+														label: t('PAGES.BROWSE.SEE_MORE'),
+														name: t('PAGES.BROWSE.SEE_MORE_NAMED', named),
+													}
+												: undefined
+										}
+									/>
+								) : (
+									// no first passage sent: its count, and its passages
+									<ContentCard
+										title={shownWork.title}
+										details={credit(shownWork)}
+										summary={t(words.count, {
+											count: shownWork.passageCount,
+										})}
+										to={addressOf({ work: shownWork.id })}
+										actionState={IN_PAGE_NAVIGATION}
+										actionLabel={t('PAGES.BROWSE.SEE_PASSAGES')}
+										actionName={t('PAGES.BROWSE.SEE_PASSAGES_NAMED', named)}
+									/>
+								)}
+							</li>
+						);
+					})}
 				</ul>
 			)}
 			{work !== null && passageList.length > 0 && (
@@ -270,10 +315,7 @@ export function WorksSection({ form, work, page }: WorksSectionProps) {
 								title={passageName(passage)}
 								details={t(LENGTH_WORDS[passage.lengthBand])}
 								summary={passage.excerpt}
-								to={{
-									pathname: localePath(PAGE_ROUTES.HOME, language),
-									search: passageQuery(form, passage.id),
-								}}
+								to={typingAddress(passage.id)}
 								actionLabel={t('PAGES.BROWSE.TYPE_THIS')}
 								actionName={t('PAGES.BROWSE.TYPE_THIS_NAMED', {
 									title: passageName(passage),
