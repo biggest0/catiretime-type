@@ -3,6 +3,7 @@ import type {
 	AppSetting,
 	CaretStyle,
 	FontSize,
+	LengthChoice,
 	ParagraphCount,
 	ThemeMode,
 	TypingFont,
@@ -18,6 +19,7 @@ const DEFAULT_TYPING: TypingSetting = {
 	typography: 'relaxed',
 	lineBreaks: 'enter',
 	paragraphsPerRun: 1,
+	lengthBand: 'any',
 	caretStyle: 'line',
 	smoothCaret: true,
 	showLiveWpm: true,
@@ -130,6 +132,22 @@ function isParagraphCount(value: unknown): value is ParagraphCount {
 }
 
 /**
+ * Checks that a stored value is one of the lengths offered for quotes and
+ * passages (plan 12.5d), by its value.
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `'any'`, `'short'`, `'medium'` or `'long'`.
+ */
+function isLengthChoice(value: unknown): value is LengthChoice {
+	return (
+		value === 'any' ||
+		value === 'short' ||
+		value === 'medium' ||
+		value === 'long'
+	);
+}
+
+/**
  * Checks that a stored value is one of the text sizes (plan 10f).
  *
  * @param value - Whatever was found in storage.
@@ -178,6 +196,7 @@ function readTyping(stored: unknown): TypingSetting {
 		typography,
 		lineBreaks,
 		paragraphsPerRun,
+		lengthBand,
 		caretStyle,
 		smoothCaret,
 		showLiveWpm,
@@ -197,6 +216,9 @@ function readTyping(stored: unknown): TypingSetting {
 		paragraphsPerRun: isParagraphCount(paragraphsPerRun)
 			? paragraphsPerRun
 			: DEFAULT_TYPING.paragraphsPerRun,
+		lengthBand: isLengthChoice(lengthBand)
+			? lengthBand
+			: DEFAULT_TYPING.lengthBand,
 		caretStyle: isCaretStyle(caretStyle)
 			? caretStyle
 			: DEFAULT_TYPING.caretStyle,

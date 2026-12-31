@@ -2,6 +2,7 @@
 // visitor's browser, so it's read through the checks in
 // utils/storage/localStorageUtils.ts, never trusted as it is.
 
+import type { LengthBand } from '@/types/contentTypes';
 import type { ErrorMode, LineBreaks, Typography } from '@/types/typingTypes';
 
 /** The theme the visitor picked. `system` follows the OS setting. */
@@ -29,6 +30,13 @@ export type VisibleLines = 3 | 5;
  * or 4 go on into the next one once the backend can give one (11g).
  */
 export type ParagraphCount = 1 | 2 | 3 | 4;
+
+/**
+ * The length of the quotes and passages to type (plan 12.5d; owner: 1a, in
+ * the settings): one of the backend's lengths, each kind by its own limits
+ * (`LengthBand`), or any.
+ */
+export type LengthChoice = 'any' | LengthBand;
 
 /**
  * The typing text's size (plan 10f)
@@ -62,6 +70,11 @@ export interface TypingSetting {
 	 * the text, so a change starts a new run.
 	 */
 	paragraphsPerRun: ParagraphCount;
+	/**
+	 * The length of the random quotes and passages (plan 12.5d): it chooses
+	 * the next text, never the one on screen (owner: 2b).
+	 */
+	lengthBand: LengthChoice;
 	/** The caret's look (display). */
 	caretStyle: CaretStyle;
 	/**

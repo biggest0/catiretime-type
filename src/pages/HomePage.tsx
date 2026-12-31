@@ -10,12 +10,14 @@ import TextChoices, {
 	type ShownKind,
 } from '@/components/typing/toolbar/TextChoices';
 import type { NextAction } from '@/components/typing/toolbar/TypingToolbar';
+import { Button } from '@/components/ui/Button';
 import { TEXT_LINK } from '@/components/ui/textLink';
 import { PAGE_ROUTES } from '@/constants/routes';
 import { useAppSettings } from '@/hooks/useAppSettings';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useChosenText } from '@/hooks/useChosenText';
 import { useStableText } from '@/hooks/useStableText';
+import type { OneTextKind } from '@/hooks/useTextFill';
 import { type NextText, useTypingContent } from '@/hooks/useTypingContent';
 import { localePath } from '@/i18n/languageAddress';
 import { focusPageStart } from '@/utils/a11y/pageFocus';
@@ -30,8 +32,8 @@ import {
 
 /**
  * What the text's place says for each kind, in its own words (plan 11d,
- * 11g-3b; a quote's, 12.5b; a passage's and a poem's, 12.5c): on its way (a Practice text never is), not
- * found, no match for the search, failed.
+ * 11g-3b; a quote's, 12.5b; a passage's and a poem's, 12.5c): on its way
+ * (a Practice text never is), not found, no match for the search, failed.
  */
 const STATUS_TEXT = {
 	practice: {
@@ -67,6 +69,16 @@ const STATUS_TEXT = {
 } as const satisfies Record<ShownKind, Record<string, string>>;
 
 /**
+ * What the text's place says when no quote or passage of the kind has the
+ * length chosen in the settings (plan 12.5d; owner: 3a).
+ */
+const NO_LENGTH_TEXT = {
+	quote: 'TYPING.NO_LENGTH_QUOTE',
+	prose: 'TYPING.NO_LENGTH_PROSE',
+	poem: 'TYPING.NO_LENGTH_POEM',
+} as const satisfies Record<OneTextKind, string>;
+
+/**
  * The home page, the typing page (plan D21, 9.3d). Its address says what
  * to type (11d, 11g): a Practice text, one of the twenty built into the
  * app (`/?kind=practice&id=7`; a bare address, or anything the page can't
@@ -98,11 +110,11 @@ const STATUS_TEXT = {
  * 11g-3b: "increase it to the width of the entire body"; it was a 48rem
  * column, 9.3d), centred from tablet width in the room under the text's
  * line. On a phone it stays near the top, where the keyboard leaves room.
- * The row of choices (`TextChoices`, 11g-3a) is in the header's bar, under
- * the brand row (owner, 0.7.1): the kind of text on the left (a dropdown:
- * Practice, News, Quotes, Prose, Poems), the search, and the settings' gear on the right (owner,
- * 10a); what the kind is, or the article's credit, in a line at the top of
- * the page, right under the header. Under the text, Restart, then New Text
+ * The row of choices (`TextChoices`, 11g-3a) is in the header's bar, under the
+ * brand row (owner, 0.7.1): the kind of text on the left (a dropdown: Practice,
+ * News, Quotes, Prose, Poems), the search, and the settings' gear on the right
+ * (owner, 10a); what the kind is, or the article's credit, in a line at the top
+ * of the page, right under the header. Under the text, Restart, then New Text
  * (another text of the kind, the search kept) until the finish and Next after
  * it (owner, 0.7.1). **The search** (`?q=…`, 11g-3b) searches the kind shown: a
  * Practice text holding it, picked in the app (`useChosenText`), or a random
@@ -124,11 +136,13 @@ export default function HomePage() {
 	const [finished, setFinished] = useState(false);
 	// by name: the display settings must not reach the run, where any
 	// change of its settings starts it again; they go to the drawing
+	const { appSetting, updateTyping } = useAppSettings();
 	const {
 		errorMode,
 		typography,
 		lineBreaks,
 		paragraphsPerRun,
+		lengthBand,
 		caretStyle,
 		smoothCaret,
 		showLiveWpm,
@@ -136,11 +150,12 @@ export default function HomePage() {
 		visibleLines,
 		fontSize,
 		font,
-	} = useAppSettings().appSetting.typing;
+	} = appSetting.typing;
 	const request = useChosenText(readTextRequest(params), search);
 	const asked = useTypingContent(request, {
 		paragraphs: paragraphsPerRun,
 		search,
+		lengthBand,
 	});
 	// a finished run keeps its text through a language switch (owner, 11h:
 	// 2a): the same text asked for (the request, the count and the
@@ -228,6 +243,27 @@ export default function HomePage() {
 						: articleQuery([], 1, withSearch),
 	});
 
+	// a kind the length applies to (12.5d), its length not Any: the way back
+	// to Any is offered when nothing of that length comes
+	const lengthKind =
+		kind === 'quote' || kind === 'prose' || kind === 'poem' ? kind : null;
+	const anyLength =
+		lengthKind !== null && lengthBand !== 'any' ? (
+			<Button
+				type="button"
+				variant="outline"
+				size="sm"
+				className="mt-2"
+				onClick={() => {
+					// the setting the dialog holds: the next text of any length
+					updateTyping({ lengthBand: 'any' });
+					focusPageStart();
+				}}
+			>
+				{t('TYPING.LENGTH_ANY_ACTION')}
+			</Button>
+		) : null;
+
 	/**
 	 * Try Again's click: ask again, then focus the page's start (the button
 	 * goes).
@@ -298,12 +334,22 @@ export default function HomePage() {
 								</p>
 							)}
 							{content.status === 'noMatch' && (
-								<p>
-									{t(STATUS_TEXT[kind].noMatch, { search: search ?? '' })}{' '}
-									<Link to={kindAddress(kind, null)} className={TEXT_LINK}>
-										{t('TYPING.SEARCH_CLEAR')}
-									</Link>
-								</p>
+								<>
+									<p>
+										{t(STATUS_TEXT[kind].noMatch, { search: search ?? '' })}{' '}
+										<Link to={kindAddress(kind, null)} className={TEXT_LINK}>
+											{t('TYPING.SEARCH_CLEAR')}
+										</Link>
+									</p>
+									{/* the length may be why too (12.5d) */}
+									{anyLength}
+								</>
+							)}
+							{content.status === 'noLength' && lengthKind !== null && (
+								<>
+									<p>{t(NO_LENGTH_TEXT[lengthKind])}</p>
+									{anyLength}
+								</>
 							)}
 							{content.status === 'failed' && (
 								<SectionErrorMessage

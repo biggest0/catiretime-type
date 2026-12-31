@@ -17,7 +17,7 @@ import {
 	useGetPassagesPageQuery,
 } from '@/store/api/passageEndpoints';
 import { useGetQuoteQuery } from '@/store/api/quoteEndpoints';
-import type { ParagraphCount } from '@/types/localStorageTypes';
+import type { LengthChoice, ParagraphCount } from '@/types/localStorageTypes';
 import type { ArticleText, TextSegment, TypingText } from '@/types/typingTypes';
 import {
 	nextInWork,
@@ -61,6 +61,11 @@ export type TypingContent =
 	| { status: 'notFound' }
 	/** No text of the kind holds the search (plan 11g-3b). */
 	| { status: 'noMatch' }
+	/**
+	 * No quote or passage of the kind has the length chosen (plan 12.5d;
+	 * owner: 3a), with no search (with one, it's "no match").
+	 */
+	| { status: 'noLength' }
 	/** The request failed; `retry` asks again. */
 	| { status: 'failed'; retry: () => void };
 
@@ -70,6 +75,11 @@ export interface TypingContentOptions {
 	paragraphs: ParagraphCount;
 	/** The address's search (`readSearch`, 11g-3b): random articles match it. */
 	search: string | null;
+	/**
+	 * The length chosen for quotes and passages (the setting, 12.5d): a
+	 * random one has it; one the address names is typed as it is.
+	 */
+	lengthBand: LengthChoice;
 }
 
 /** The address's articles, read by id. */
@@ -192,7 +202,10 @@ function useListedArticles(
  * work's own language as soon as the passage is shown, so it's there by
  * the finish; a random one of the kind after the work's last, while the
  * list is on its way or if it fails, and with a search (another match:
- * the next passage may not hold it; the list isn't asked then).
+ * the next passage may not hold it; the list isn't asked then) or a
+ * length chosen (12.5d, the same way). A random one has that length
+ * (owner, 12.5d: 2b, from the next text: one the address names is typed
+ * as it is); none of it is `noLength` (with a search, `noMatch`).
  *
  * @param request - What the address asks for, its text chosen (`useChosenText`).
  * @param options - The paragraphs a run takes, and the search.
@@ -200,7 +213,7 @@ function useListedArticles(
  */
 export function useTypingContent(
 	request: ChosenRequest,
-	{ paragraphs, search }: TypingContentOptions
+	{ paragraphs, search, lengthBand }: TypingContentOptions
 ): TypingContent {
 	const language = useLanguage();
 	const ids = request.type === 'article' ? request.ids : NO_IDS;
@@ -234,13 +247,18 @@ export function useTypingContent(
 		if (quoteData) return [mapQuoteToTypingText(quoteData)];
 		return passage ? [mapPassageToTypingText(passage)] : null;
 	}, [quoteData, passage]);
+	// the length a random one must have (owner, 12.5d: 2b, from the next
+	// text): none for Any
+	const band = lengthBand === 'any' ? null : lengthBand;
 	const oneFill = useTextFill(
-		one ? { kind: one.type, id: one.id, search } : null
+		one ? { kind: one.type, id: one.id, search, lengthBand: band } : null
 	);
 	// the work's next passage (owner, 12.5c: 2a), from the page of its list
-	// that holds it, in the work's language; none asked with a search
+	// that holds it, in the work's language; none asked with a search or a
+	// length (12.5d): Next is then another of them, the next passage maybe
+	// not one
 	const workRead = useGetPassagesPageQuery(
-		passage && search === null
+		passage && search === null && band === null
 			? {
 					page: workPageAfter(passage.position),
 					limit: WORK_PAGE_SIZE,
@@ -284,7 +302,8 @@ export function useTypingContent(
 		if (one.id === null) {
 			if (oneFill.status === 'failed') return oneFill;
 			if (oneFill.status === 'none') {
-				return { status: search === null ? 'notFound' : 'noMatch' };
+				if (search !== null) return { status: 'noMatch' };
+				return { status: band === null ? 'notFound' : 'noLength' };
 			}
 			return { status: 'loading' };
 		}

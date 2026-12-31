@@ -14,6 +14,7 @@ import {
 	useGetRandomQuotesQuery,
 } from '@/store/api/quoteEndpoints';
 import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
+import type { LengthBand } from '@/types/contentTypes';
 import { readSeen, writeSeen } from '@/utils/storage/seenTexts';
 import {
 	addSeenIds,
@@ -38,6 +39,8 @@ export interface TextPick {
 	id: string | null;
 	/** The search a random one must match, or `null`. */
 	search: string | null;
+	/** The length a random one must have (plan 12.5d), or `null` for any. */
+	lengthBand: LengthBand | null;
 }
 
 /** Where the fill is (plan 12.5b). */
@@ -60,6 +63,8 @@ interface Ask {
 	key: string;
 	/** The kind asked for: its own memory, its own route. */
 	kind: OneTextKind;
+	/** The length asked for (12.5d): another is another request. */
+	lengthBand: LengthBand | null;
 	/** How many of the kind's seen texts it leaves out (`randomExclude`). */
 	level: ExcludeLevel;
 	/** The ids it leaves out, fixed when it's made: a new list asks again. */
@@ -81,7 +86,8 @@ const NONE_LISTED: readonly string[] = [];
  * as the articles' fill does (`useArticleFill`, 11g-2): asks the backend
  * for one this tab hasn't shown (`randomExclude` on the kind's own memory,
  * the latest first), in the page's language and matching the search (a
- * passage of the kind's form: `form`), then writes its id into the
+ * passage of the kind's form: `form`), of the length chosen if one is
+ * (12.5d), then writes its id into the
  * address, in place (a REPLACE, the page's own: `IN_PAGE_NAVIGATION`), so
  * a reload, Back or a shared link gives the same text. It goes where the
  * page reads the kind by id first (`upsertQueryEntries`: `getQuote`,
@@ -92,9 +98,10 @@ const NONE_LISTED: readonly string[] = [];
  * leaving out fewer: a new round of the kind (only the last one shown left
  * out, the tab forgetting the kind's others; the other kinds' memory
  * stays), then none left out; with none at all, it says so (`none`). With
- * a search, "none left" may be no match at all, so the tab forgets
- * nothing. Every text shown, by the address or picked, is remembered under
- * its kind (`addSeenIds`).
+ * a search or a length, "none left" may be no match, or none of that
+ * length, at all, so the tab forgets nothing; a new length on the same
+ * entry (Any Length) asks again from the start. Every text shown, by the
+ * address or picked, is remembered under its kind (`addSeenIds`).
  *
  * Both random routes are called every render, the one not asked skipped
  * (`skipToken`, which sends nothing): a hook is called the same way every
@@ -124,11 +131,14 @@ export function useTextFill(request: TextPick | null): TextFill {
 	let current: Ask | null = null;
 	if (wanted) {
 		current =
-			ask?.key === location.key && ask.kind === wanted.kind
+			ask?.key === location.key &&
+			ask.kind === wanted.kind &&
+			ask.lengthBand === wanted.lengthBand
 				? ask
 				: {
 						key: location.key,
 						kind: wanted.kind,
+						lengthBand: wanted.lengthBand,
 						level: 0,
 						exclude: randomExclude(NONE_LISTED, readSeen()[wanted.kind], 0),
 						exhausted: false,
@@ -143,6 +153,7 @@ export function useTextFill(request: TextPick | null): TextFill {
 					exclude: asking.exclude,
 					lang: language,
 					q: wanted.search ?? undefined,
+					lengthBand: wanted.lengthBand ?? undefined,
 					entry: asking.key,
 				}
 			: null;
@@ -214,9 +225,12 @@ export function useTextFill(request: TextPick | null): TextFill {
 	}, [filled, quote, passage, dispatch, navigate, location.hash]);
 
 	// a new round: the tab forgets all the kind's texts shown but the last
-	// (not for a search: its "none left" may be no match at all)
+	// (not for a search or a length: its "none left" may be no match, or
+	// none of that length, at all)
 	const renewed =
-		asking?.level === 1 && wanted?.search === null ? asking : null;
+		asking?.level === 1 && wanted?.search === null && wanted.lengthBand === null
+			? asking
+			: null;
 	const newRound = renewed?.key ?? null;
 	const roundKind = renewed?.kind ?? null;
 	useEffect(() => {

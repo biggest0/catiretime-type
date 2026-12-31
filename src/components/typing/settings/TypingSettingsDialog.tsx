@@ -18,10 +18,37 @@ import {
 	TYPING_FONT_NAME,
 } from '@/constants/typingFonts';
 import { useAppSettings } from '@/hooks/useAppSettings';
-import type { ParagraphCount } from '@/types/localStorageTypes';
+import type { LengthChoice, ParagraphCount } from '@/types/localStorageTypes';
 
 /** The paragraph counts offered (plan 11e), as the setting holds them. */
 const PARAGRAPH_COUNTS: readonly ParagraphCount[] = [1, 2, 3, 4];
+
+/**
+ * The lengths offered for quotes and passages (plan 12.5d), in order, with
+ * their names and limits (each kind's own: `LENGTH_SHORT_HINT`).
+ */
+const LENGTH_CHOICES = [
+	{ value: 'any', label: 'TYPING.LENGTH_ANY', hint: 'TYPING.LENGTH_ANY_HINT' },
+	{
+		value: 'short',
+		label: 'TYPING.LENGTH_SHORT',
+		hint: 'TYPING.LENGTH_SHORT_HINT',
+	},
+	{
+		value: 'medium',
+		label: 'TYPING.LENGTH_MEDIUM',
+		hint: 'TYPING.LENGTH_MEDIUM_HINT',
+	},
+	{
+		value: 'long',
+		label: 'TYPING.LENGTH_LONG',
+		hint: 'TYPING.LENGTH_LONG_HINT',
+	},
+] as const satisfies readonly {
+	value: LengthChoice;
+	label: string;
+	hint: string;
+}[];
 
 interface KeysProps {
 	/** The keys pressed together, by their names on the keyboard. */
@@ -54,13 +81,13 @@ function Keys({ keys }: KeysProps) {
  * 11g-3), opening a dialog: the accuracy settings first (10b), each a
  * `SegmentedChoice` saved at once (owner, 10b: 2a, no Save button, as the
  * theme; the font a `SelectChoice` dropdown, 10g), then the paragraphs an
- * article's run takes (11e, a new run on a change), the display settings
- * (10d: the caret's look and motion; 10e: the live speed and accuracy, on
- * or off; 10f: the lines and the text's size; 10g: the font; applied at
- * once, never a new run), then the keyboard shortcuts (10a). An accuracy
- * change starts a new run: the home page passes the saved settings to the
- * run, which restarts on new ones (9.3f), mid-run too, without asking
- * (owner, 10c: 1).
+ * article's run takes (11e, a new run on a change), the length of quotes and
+ * passages (12.5d: the next random one's, never a new run), the display
+ * settings (10d: the caret's look and motion; 10e: the live speed and accuracy,
+ * on or off; 10f: the lines and the text's size; 10g: the font; applied at
+ * once, never a new run), then the keyboard shortcuts (10a). An accuracy change
+ * starts a new run: the home page passes the saved settings to the run, which
+ * restarts on new ones (9.3f), mid-run too, without asking (owner, 10c: 1).
  *
  * The gear has no visible word: its name is for screen readers, and the
  * same words are its tooltip, as for the theme button. While the dialog is
@@ -77,6 +104,7 @@ export default function TypingSettingsDialog() {
 	const { typing } = appSetting;
 	const accuracyId = useId();
 	const articlesId = useId();
+	const lengthsId = useId();
 	const displayId = useId();
 	// read as the dialog draws: it's drawn afresh each time it opens
 	const reducedMotion = window.matchMedia(
@@ -210,6 +238,32 @@ export default function TypingSettingsDialog() {
 									description: t('TYPING.PARAGRAPHS_4_HINT'),
 								},
 							]}
+						/>
+					</div>
+				</section>
+				{/* the length of quotes and passages (12.5d; owner: 1a, here):
+				    it chooses the next random one, never the text on screen
+				    (2b), so it starts no new run */}
+				<section
+					aria-labelledby={lengthsId}
+					className="border-t border-border-subtle p-6"
+				>
+					<h3
+						id={lengthsId}
+						className="label-size label-case label-tracking font-semibold text-foreground"
+					>
+						{t('TYPING.SETTING_LENGTHS')}
+					</h3>
+					<div className="mt-4 space-y-5">
+						<SegmentedChoice
+							label={t('TYPING.SETTING_LENGTH')}
+							value={typing.lengthBand}
+							onChange={(lengthBand) => updateTyping({ lengthBand })}
+							options={LENGTH_CHOICES.map(({ value, label, hint }) => ({
+								value,
+								label: t(label),
+								description: t(hint),
+							}))}
 						/>
 					</div>
 				</section>

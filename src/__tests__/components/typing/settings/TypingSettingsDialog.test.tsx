@@ -161,6 +161,7 @@ describe('TypingSettingsDialog', () => {
 			typography: 'relaxed',
 			lineBreaks: 'space',
 			paragraphsPerRun: 1,
+			lengthBand: 'any',
 			caretStyle: 'line',
 			smoothCaret: true,
 			showLiveWpm: true,
@@ -200,6 +201,48 @@ describe('TypingSettingsDialog', () => {
 
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
 			{ paragraphsPerRun: 3 }
+		);
+	});
+
+	it('shows the length of quotes, prose and poems, Any by default, each with its limits, and saves a choice (plan 12.5d)', async () => {
+		await userEvent.click(renderSettings());
+		const dialog = screen.getByRole('dialog');
+		const section = within(dialog).getByRole('region', {
+			name: en.TYPING.SETTING_LENGTHS,
+		});
+		const group = within(section).getByRole('radiogroup', {
+			name: en.TYPING.SETTING_LENGTH,
+		});
+
+		// after the articles' paragraphs: both choose the text
+		const regions = within(dialog)
+			.getAllByRole('region')
+			.map((region) => region.getAttribute('aria-labelledby'));
+		const articles = within(dialog).getByRole('region', {
+			name: en.TYPING.SETTING_ARTICLES,
+		});
+		expect(regions.indexOf(section.getAttribute('aria-labelledby'))).toBe(
+			regions.indexOf(articles.getAttribute('aria-labelledby')) + 1
+		);
+		const radios = within(group).getAllByRole('radio');
+		expect(radios.map((radio) => radio.textContent)).toEqual([
+			en.TYPING.LENGTH_ANY,
+			en.TYPING.LENGTH_SHORT,
+			en.TYPING.LENGTH_MEDIUM,
+			en.TYPING.LENGTH_LONG,
+		]);
+		expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
+			'true',
+			'false',
+			'false',
+			'false',
+		]);
+		expect(radios[1]).toHaveAccessibleDescription(en.TYPING.LENGTH_SHORT_HINT);
+
+		await userEvent.click(radios[3]);
+
+		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
+			{ lengthBand: 'long' }
 		);
 	});
 

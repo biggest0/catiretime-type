@@ -1350,7 +1350,8 @@ const LIBRARY: PassageDetailDTO[] = [
 
 /**
  * Replaces fetch for the library's routes: the random route gives the
- * kind's first passage, or none left for a search; a work's list its
+ * kind's first passage (of the length asked, 12.5d), or none left for a
+ * search or a length none has; a work's list its
  * passages by position; a passage by its id each answer in turn, then the
  * passage itself (404 for one the library hasn't).
  *
@@ -1373,11 +1374,14 @@ function servePassages(
 		const url = new URL(request.url);
 		if (url.pathname === '/api/typing/passages/random') {
 			const form = url.searchParams.get('form');
-			return url.searchParams.has('q')
+			const length = url.searchParams.get('length');
+			const found = LIBRARY.find(
+				(passage) =>
+					passage.form === form && (!length || passage.length === length)
+			);
+			return url.searchParams.has('q') || !found
 				? json(404, { error: 'No matching text', code: 'NO_MATCH' })
-				: json(200, {
-						passages: [LIBRARY.find((passage) => passage.form === form)],
-					});
+				: json(200, { passages: [found] });
 		}
 		if (url.pathname === '/api/typing/passages') {
 			const work = LIBRARY.filter(
@@ -1508,5 +1512,84 @@ describe('HomePage, Prose and Poems (plan 12.5c)', () => {
 		expect(
 			screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
 		).toHaveAttribute('href', '/?kind=poem&q=cat');
+	});
+});
+
+/**
+ * Saves the length chosen for quotes and passages, as the settings do.
+ *
+ * @param lengthBand - Short, medium, long or any.
+ */
+const chooseLength = (lengthBand: string) =>
+	localStorage.setItem(APP_SETTING, JSON.stringify({ typing: { lengthBand } }));
+
+describe('HomePage, a length chosen in the settings (plan 12.5d)', () => {
+	it('asks for a random poem of that length; one the address names is typed as it is (owner, 12.5d: 2b)', async () => {
+		chooseLength('short');
+		const received = servePassages();
+		const random = renderAt('/?kind=poem');
+		await screen.findByRole('textbox');
+
+		const asked = received
+			.map(({ url }) => new URL(url))
+			.find(({ pathname }) => pathname.endsWith('/random'))!;
+		expect(asked.searchParams.get('length')).toBe('short');
+		random.unmount();
+
+		chooseLength('long');
+		const named = renderAt(POEM_ADDRESS);
+		await screen.findByRole('textbox');
+		expect(named.drawnText()).toContain('The kettle sings,');
+	});
+
+	it('says no poem is of that length; Any Length sets Any and brings one (owner, 12.5d: 3a)', async () => {
+		chooseLength('long');
+		servePassages();
+		const { status, drawnText } = renderAt('/?kind=poem');
+
+		await waitFor(() =>
+			expect(status()).toHaveTextContent(en.TYPING.NO_LENGTH_POEM)
+		);
+		await userEvent.click(
+			screen.getByRole('button', { name: en.TYPING.LENGTH_ANY_ACTION })
+		);
+
+		await screen.findByRole('textbox');
+		expect(drawnText()).toContain('The kettle sings,');
+		expect(
+			JSON.parse(localStorage.getItem(APP_SETTING)!).typing.lengthBand
+		).toBe('any');
+	});
+
+	it("says the search's no match with a length too, with both ways out", async () => {
+		chooseLength('long');
+		servePassages();
+		const { status } = renderAt('/?kind=poem&q=zzzz');
+
+		await waitFor(() =>
+			expect(status()).toHaveTextContent(
+				en.TYPING.NO_MATCH_POEM.replace('{{search}}', 'zzzz')
+			)
+		);
+		expect(
+			screen.getByRole('link', { name: en.TYPING.SEARCH_CLEAR })
+		).toHaveAttribute('href', '/?kind=poem');
+		expect(
+			screen.getByRole('button', { name: en.TYPING.LENGTH_ANY_ACTION })
+		).toBeInTheDocument();
+	});
+
+	it('offers no Any Length when the length is Any', async () => {
+		servePassages();
+		const { status } = renderAt('/?kind=poem&q=zzzz');
+
+		await waitFor(() =>
+			expect(status()).toHaveTextContent(
+				en.TYPING.NO_MATCH_POEM.replace('{{search}}', 'zzzz')
+			)
+		);
+		expect(
+			screen.queryByRole('button', { name: en.TYPING.LENGTH_ANY_ACTION })
+		).toBeNull();
 	});
 });

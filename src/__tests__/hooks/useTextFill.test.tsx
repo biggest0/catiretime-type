@@ -1,4 +1,5 @@
 import { act, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import {
 	useLocation,
 	useNavigationType,
@@ -10,6 +11,7 @@ import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { useTextFill } from '@/hooks/useTextFill';
 import { useGetPassageQuery } from '@/store/api/passageEndpoints';
 import { useGetQuoteQuery } from '@/store/api/quoteEndpoints';
+import type { LengthBand } from '@/types/contentTypes';
 import type { PassageDetailDTO } from '@/types/passageDto';
 import type { QuoteDTO } from '@/types/quoteDto';
 import { isInPageNavigation } from '@/utils/a11y/inPageNavigation';
@@ -151,24 +153,34 @@ function PassageReader({ id }: { id: string }) {
 	return <span data-testid="author">{currentData?.author ?? ''}</span>;
 }
 
+/** The length the probe starts with (plan 12.5d): none unless a test says. */
+let startLength: LengthBand | null = null;
+
 /**
  * Calls the hook as the content does, for the address's quote or passage:
  * from the address alone (a probe given a fixed request would never see
- * what it wrote, CLAUDE.md). Shows the fill's state, the address and how
- * it last changed, and reads the text by id.
+ * what it wrote, CLAUDE.md), with the length chosen (`startLength`, and
+ * "Any Length" to drop it, as the page's button does). Shows the fill's
+ * state, the address and how it last changed, and reads the text by id.
  *
- * @returns The three, and the reader.
+ * @returns The three, the reader and the button.
  */
 function Probe() {
 	const [params] = useSearchParams();
 	const location = useLocation();
 	const navigationType = useNavigationType();
+	const [lengthBand, setLengthBand] = useState(startLength);
 	const request = readTextRequest(params);
 	const fill = useTextFill(
 		request.type === 'quote' ||
 			request.type === 'prose' ||
 			request.type === 'poem'
-			? { kind: request.type, id: request.id, search: readSearch(params) }
+			? {
+					kind: request.type,
+					id: request.id,
+					search: readSearch(params),
+					lengthBand,
+				}
 			: null
 	);
 	return (
@@ -190,6 +202,9 @@ function Probe() {
 			{(request.type === 'prose' || request.type === 'poem') && request.id && (
 				<PassageReader id={request.id} />
 			)}
+			<button type="button" onClick={() => setLengthBand(null)}>
+				Any Length
+			</button>
 		</>
 	);
 }
@@ -219,6 +234,7 @@ beforeEach(() => {
 afterEach(() => {
 	vi.restoreAllMocks();
 	sessionStorage.clear();
+	startLength = null;
 });
 
 describe('useTextFill: a quote (plan 12.5b)', () => {
@@ -409,5 +425,56 @@ describe('useTextFill: a passage, Prose or Poems (plan 12.5c)', () => {
 			prose: [SEEN[0]],
 			poem: [SEEN[1], A],
 		});
+	});
+});
+
+describe('useTextFill: a length chosen (plan 12.5d)', () => {
+	it('sends it with the random request, as the backend names it, for quotes and passages', async () => {
+		startLength = 'short';
+		const { random } = fakeServer(one(A));
+		const quote = renderAt('/?kind=quote');
+		await waitFor(() => expect(random).toHaveLength(1));
+		quote.unmount();
+
+		startLength = 'long';
+		renderAt('/?kind=poem');
+		await waitFor(() => expect(random).toHaveLength(2));
+
+		expect(random.map((url) => url.searchParams.get('length'))).toEqual([
+			'short',
+			'long',
+		]);
+	});
+
+	it('sends none for Any', async () => {
+		const { random } = fakeServer(one(A));
+		renderAt('/?kind=prose');
+
+		await waitFor(() => expect(random).toHaveLength(1));
+		expect(random[0].searchParams.has('length')).toBe(false);
+	});
+
+	it('asks again from the start when the length changes on the same entry (Any Length)', async () => {
+		startLength = 'long';
+		const { random } = fakeServer(NONE_LEFT, one(A));
+		renderAt('/?kind=poem');
+		await waitFor(() => expect(fillState()).toBe('none'));
+
+		await act(async () => {
+			screen.getByRole('button', { name: 'Any Length' }).click();
+		});
+
+		await waitFor(() => expect(address()).toBe(`?kind=poem&id=${A}`));
+		expect(random[random.length - 1].searchParams.has('length')).toBe(false);
+	});
+
+	it('starts no new round with a length: its none left may be none of that length at all', async () => {
+		writeSeen({ ...NONE_SEEN, quote: SEEN });
+		startLength = 'medium';
+		fakeServer(NONE_LEFT);
+		renderAt('/?kind=quote');
+
+		await waitFor(() => expect(fillState()).toBe('none'));
+		expect(readSeen().quote).toEqual(SEEN);
 	});
 });

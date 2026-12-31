@@ -6,7 +6,7 @@ import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { PRACTICE_TEXTS } from '@/constants/practiceTexts';
 import { type TypingContent, useTypingContent } from '@/hooks/useTypingContent';
 import i18n from '@/i18n/config';
-import type { ParagraphCount } from '@/types/localStorageTypes';
+import type { LengthChoice, ParagraphCount } from '@/types/localStorageTypes';
 import type { ArticleDetailDTO } from '@/types/articleDto';
 import type { PassageDetailDTO } from '@/types/passageDto';
 import type { QuoteDTO } from '@/types/quoteDto';
@@ -94,6 +94,8 @@ interface ProbeProps {
 	paragraphs?: ParagraphCount;
 	/** The address's search; none unless a test says. */
 	search?: string | null;
+	/** The length chosen for quotes and passages; Any unless a test says. */
+	lengthBand?: LengthChoice;
 }
 
 /**
@@ -102,8 +104,13 @@ interface ProbeProps {
  * @param props - What the address asks for, and the hook's options.
  * @returns Nothing on screen.
  */
-function Probe({ request, paragraphs = 2, search = null }: ProbeProps) {
-	seen.push(useTypingContent(request, { paragraphs, search }));
+function Probe({
+	request,
+	paragraphs = 2,
+	search = null,
+	lengthBand = 'any',
+}: ProbeProps) {
+	seen.push(useTypingContent(request, { paragraphs, search, lengthBand }));
 	return null;
 }
 
@@ -113,9 +120,16 @@ function Probe({ request, paragraphs = 2, search = null }: ProbeProps) {
  * follows (a probe given a fixed request would ask again for ever).
  *
  * @param props.paragraphs - Paragraphs a run takes.
+ * @param props.lengthBand - The length chosen for quotes and passages.
  * @returns The address's query.
  */
-function AddressProbe({ paragraphs }: { paragraphs: ParagraphCount }) {
+function AddressProbe({
+	paragraphs,
+	lengthBand,
+}: {
+	paragraphs: ParagraphCount;
+	lengthBand: LengthChoice;
+}) {
 	const [params] = useSearchParams();
 	const request = readTextRequest(params);
 	// a Practice text to pick isn't this file's: the first, here
@@ -124,7 +138,11 @@ function AddressProbe({ paragraphs }: { paragraphs: ParagraphCount }) {
 			? { type: 'practice', id: request.id ?? 1 }
 			: request;
 	seen.push(
-		useTypingContent(chosen, { paragraphs, search: readSearch(params) })
+		useTypingContent(chosen, {
+			paragraphs,
+			search: readSearch(params),
+			lengthBand,
+		})
 	);
 	return <span data-testid="address">{useLocation().search}</span>;
 }
@@ -134,13 +152,19 @@ function AddressProbe({ paragraphs }: { paragraphs: ParagraphCount }) {
  *
  * @param route - The page's address.
  * @param paragraphs - Paragraphs a run takes.
+ * @param lengthBand - The length chosen for quotes and passages (Any).
  * @returns What it got last, the address, and Testing Library's result.
  */
-function renderAddressProbe(route: string, paragraphs: ParagraphCount) {
+function renderAddressProbe(
+	route: string,
+	paragraphs: ParagraphCount,
+	lengthBand: LengthChoice = 'any'
+) {
 	seen = [];
-	const result = renderWithProviders(<AddressProbe paragraphs={paragraphs} />, {
-		route,
-	});
+	const result = renderWithProviders(
+		<AddressProbe paragraphs={paragraphs} lengthBand={lengthBand} />,
+		{ route }
+	);
 	return {
 		last: () => seen[seen.length - 1],
 		address: () => screen.getByTestId('address').textContent,
@@ -152,7 +176,7 @@ function renderAddressProbe(route: string, paragraphs: ParagraphCount) {
  * Renders the probe.
  *
  * @param request - What the address asks for.
- * @param options - The paragraphs a run takes, and the search.
+ * @param options - The paragraphs a run takes, the search and the length.
  * @returns What it got last, and Testing Library's result.
  */
 function renderProbe(
@@ -936,5 +960,56 @@ describe('useTypingContent, Prose and Poems (plan 12.5c)', () => {
 
 		const none = renderAddressProbe('/?kind=poem', 1);
 		await waitFor(() => expect(none.last()).toEqual({ status: 'notFound' }));
+	});
+});
+
+describe('useTypingContent, a length chosen (plan 12.5d)', () => {
+	it('asks for a random quote or passage of that length, the one by id typed as it is (owner, 12.5d: 2b)', async () => {
+		const received = fakeQuoteServer(QUOTE_FOUND);
+		const random = renderAddressProbe('/?kind=quote', 1, 'short');
+		await waitFor(() =>
+			expect(random.address()).toBe(`?kind=quote&id=${QUOTE}`)
+		);
+		const asked = received
+			.map(({ url }) => new URL(url))
+			.find(({ pathname }) => pathname.endsWith('/random'))!;
+		expect(asked.searchParams.get('length')).toBe('short');
+		random.unmount();
+
+		// a quote the address names: typed whatever its length
+		const named = renderProbe(
+			{ type: 'quote', id: QUOTE },
+			{ lengthBand: 'long' }
+		);
+		await waitFor(() => expect(named.last().status).toBe('ready'));
+	});
+
+	it('says none is of that length with no search, and no match with one (owner, 12.5d: 3a)', async () => {
+		vi.spyOn(globalThis, 'fetch').mockImplementation(
+			async () =>
+				new Response(
+					JSON.stringify({ error: 'No matching text', code: 'NO_MATCH' }),
+					{ status: 404, headers: { 'Content-Type': 'application/json' } }
+				)
+		);
+		const none = renderAddressProbe('/?kind=poem', 1, 'long');
+		await waitFor(() => expect(none.last()).toEqual({ status: 'noLength' }));
+		none.unmount();
+
+		const searched = renderAddressProbe('/?kind=poem&q=zzzz', 1, 'long');
+		await waitFor(() => expect(searched.last()).toEqual({ status: 'noMatch' }));
+	});
+
+	it("goes Next to a random passage of that length, asking for no work's list", async () => {
+		const received = fakeLibraryServer();
+		const { last } = renderProbe(
+			{ type: 'prose', id: PROSE_FIRST },
+			{ lengthBand: 'short' }
+		);
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+		await act(async () => {});
+		expect(nextOf(last())).toEqual({ type: 'prose', id: null });
+		expect(listRequests(received)).toHaveLength(0);
 	});
 });

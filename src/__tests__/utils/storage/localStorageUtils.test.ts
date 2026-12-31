@@ -13,6 +13,8 @@ const TYPING_DEFAULTS = {
 	lineBreaks: 'enter',
 	// one paragraph of an article a run (plan 11e, D13)
 	paragraphsPerRun: 1,
+	// quotes and passages of any length (plan 12.5d)
+	lengthBand: 'any',
 	caretStyle: 'line',
 	smoothCaret: true,
 	showLiveWpm: true,
@@ -186,6 +188,9 @@ describe('getAppSetting: the typing settings (plan 9.3f)', () => {
 		['lineBreaks', 'space'],
 		['paragraphsPerRun', 2],
 		['paragraphsPerRun', 4],
+		['lengthBand', 'short'],
+		['lengthBand', 'medium'],
+		['lengthBand', 'long'],
 		['caretStyle', 'block'],
 		['caretStyle', 'underline'],
 		['smoothCaret', false],
@@ -213,6 +218,10 @@ describe('getAppSetting: the typing settings (plan 9.3f)', () => {
 		['paragraphsPerRun', 5],
 		['paragraphsPerRun', 1.5],
 		['paragraphsPerRun', '2'],
+		// only the four choices, by their values (plan 12.5d)
+		['lengthBand', 'tiny'],
+		['lengthBand', 'Short'],
+		['lengthBand', 1],
 		['caretStyle', 'bar'],
 		// only a real boolean: a string or a number isn't one
 		['smoothCaret', 'false'],
@@ -285,6 +294,7 @@ describe('setAppSetting', () => {
 				typography: 'exact',
 				lineBreaks: 'space',
 				paragraphsPerRun: 4,
+				lengthBand: 'long',
 				caretStyle: 'block',
 				smoothCaret: false,
 				showLiveWpm: false,
@@ -303,6 +313,7 @@ describe('setAppSetting', () => {
 				typography: 'exact',
 				lineBreaks: 'space',
 				paragraphsPerRun: 4,
+				lengthBand: 'long',
 				caretStyle: 'block',
 				smoothCaret: false,
 				showLiveWpm: false,
@@ -330,6 +341,7 @@ describe('setAppSetting', () => {
 					typography: 'relaxed',
 					lineBreaks: 'enter',
 					paragraphsPerRun: 1,
+					lengthBand: 'any',
 					caretStyle: 'line',
 					smoothCaret: true,
 					showLiveWpm: true,
