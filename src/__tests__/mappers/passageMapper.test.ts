@@ -119,6 +119,15 @@ describe('mapDTOtoWork (plan 12.3b)', () => {
 			expect(work).not.toHaveProperty(name);
 		}
 	});
+
+	it("reads its first passage as a list's passage, and leaves it out when the backend sent none (plan 12.5i-2b; handoff §23)", () => {
+		const first = infoDTO({ position: 1 });
+
+		expect(mapDTOtoWork(workDTO({ first_passage: first }))).toMatchObject({
+			firstPassage: mapDTOtoPassageInfo(first),
+		});
+		expect(mapDTOtoWork(workDTO())).not.toHaveProperty('firstPassage');
+	});
 });
 
 describe('mapDTOtoPassageInfo (plan 12.3b)', () => {

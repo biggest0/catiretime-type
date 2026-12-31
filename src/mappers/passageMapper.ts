@@ -12,8 +12,9 @@ import type { PassageDetail, PassageInfo, Work } from '@/types/passageTypes';
  *
  * @param dto - The work as the backend sent it.
  * @returns The app's work, e.g. `{ id, title, author, form, lang,
- *   passageCount }`. `year`, `translator` and `sourceUrl` are left out when
- *   the backend sent none.
+ *   passageCount }`. `year`, `translator`, `sourceUrl` and `firstPassage`
+ *   (its first passage, as a list's, handoff §23) are left out when the
+ *   backend sent none.
  */
 export function mapDTOtoWork(dto: WorkDTO): Work {
 	const work: Work = {
@@ -27,6 +28,9 @@ export function mapDTOtoWork(dto: WorkDTO): Work {
 	if (dto.year !== undefined) work.year = dto.year;
 	if (dto.translator !== undefined) work.translator = dto.translator;
 	if (dto.source_url !== undefined) work.sourceUrl = dto.source_url;
+	if (dto.first_passage !== undefined) {
+		work.firstPassage = mapDTOtoPassageInfo(dto.first_passage);
+	}
 	return work;
 }
 

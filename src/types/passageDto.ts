@@ -21,6 +21,11 @@ export interface WorkDTO {
 	passage_count: number;
 	/** Where the text was taken from, e.g. a digital library's page. */
 	source_url?: string;
+	/**
+	 * Its passage at position 1, as a list sends it (handoff §23); none for a
+	 * work with no passage, or from a backend before §23.
+	 */
+	first_passage?: PassageInfoDTO;
 }
 
 /** A page of the works, and how many match in all. */

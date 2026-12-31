@@ -23,6 +23,11 @@ export interface Work {
 	passageCount: number;
 	/** Where the text was taken from; left out when the backend sent none. */
 	sourceUrl?: string;
+	/**
+	 * Its first passage, as a list gives it (plan 12.5i-2b; handoff §23); left
+	 * out when the backend sent none.
+	 */
+	firstPassage?: PassageInfo;
 }
 
 /** A page of the works, and how many match in all (for the pages). */
