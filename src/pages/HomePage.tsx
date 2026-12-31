@@ -144,7 +144,10 @@ const NO_LENGTH_TEXT = {
  * random test** (12.5f; owner: 1a, 2a, 3a): 10, 25, 50 or 100 chunks of
  * the lesson's keys, chosen in the text's line (`DrillChunksChoice`), its
  * seed written in (`useChosenText`); Restart the same test, New Text and
- * Next a new one of the same lesson; another lesson keeps the length.
+ * Next a new one of the same lesson; another lesson keeps the length. **A
+ * timed test** (12.5g; owner: 1a, 2a): 15, 30, 60 or 120 seconds, its
+ * limit one of the run's settings and its text growing (the content's
+ * `timeLimitMs` and `grow`), the time left under the text.
  *
  * @returns The home page.
  */
@@ -384,7 +387,18 @@ export default function HomePage() {
 					{content.status === 'ready' ? (
 						<TypingPractice
 							segments={content.segments}
-							options={{ errorMode, typography, lineBreaks }}
+							// a timed test's limit (12.5g) is one of the run's settings
+							options={
+								content.timeLimitMs === undefined
+									? { errorMode, typography, lineBreaks }
+									: {
+											errorMode,
+											typography,
+											lineBreaks,
+											timeLimitMs: content.timeLimitMs,
+										}
+							}
+							grow={content.grow}
 							display={{
 								caretStyle,
 								smoothCaret,

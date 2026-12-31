@@ -12,7 +12,13 @@ import type { ArticleDetailDTO } from '@/types/articleDto';
 import type { DrillDTO } from '@/types/drillDto';
 import type { PassageDetailDTO } from '@/types/passageDto';
 import type { QuoteDTO } from '@/types/quoteDto';
-import { drillText } from '@/utils/typing/drills';
+import {
+	drillText,
+	growTimedDrill,
+	timedDrillText,
+} from '@/utils/typing/drills';
+import { applyEvent, createRun } from '@/utils/typing/engine';
+import { prepareText } from '@/utils/typing/prepareText';
 import {
 	type ChosenRequest,
 	type DrillChunks,
@@ -1217,7 +1223,7 @@ describe('useTypingContent, a drill lesson (plan 12.5e)', () => {
 		expect(segmentsOf(backend.last())).toBe(backendSegments);
 	});
 
-	it('types the lesson as written for an address with a timed test (12.5g builds it)', async () => {
+	it('types a timed test: its opening text, its limit, a way to grow, Next a new one of the lesson (owner, 12.5g)', async () => {
 		fakeDrillServer();
 		const { last } = renderProbe({
 			type: 'drill',
@@ -1226,8 +1232,54 @@ describe('useTypingContent, a drill lesson (plan 12.5e)', () => {
 		});
 
 		await waitFor(() => expect(last().status).toBe('ready'));
-		expect(textOf(last())).toBe(DRILL_LESSONS[6].paragraphs.join(' | '));
-		expect(nextOf(last())).toEqual({ type: 'drill', id: '8', test: null });
+		const ready = last();
+		if (ready.status !== 'ready') throw new Error('not ready');
+		expect(ready.segments).toEqual([
+			{ text: timedDrillText(DRILL_LESSONS[6], 5), breakAfter: 'end' },
+		]);
+		expect(ready.timeLimitMs).toBe(30_000);
+		expect(nextOf(ready)).toEqual({
+			type: 'drill',
+			id: '7',
+			test: { length: { type: 'time', seconds: 30 }, seed: null },
+		});
+		// it grows as the seed's test does, once near its end
+		const prepared = prepareText(ready.segments, 'relaxed');
+		const near = applyEvent(
+			createRun(prepared, {
+				errorMode: 'lenient',
+				typography: 'relaxed',
+				lineBreaks: 'enter',
+				timeLimitMs: 30_000,
+			}),
+			{
+				type: 'insert',
+				text: 'x'.repeat(prepared.graphemes.length - 100),
+				t: 0,
+			}
+		);
+		const grown = ready.grow!(near);
+		expect(grown).toEqual(growTimedDrill(near, DRILL_LESSONS[6], 5));
+		expect(grown.prepared.graphemes.length).toBeGreaterThan(
+			prepared.graphemes.length
+		);
+	});
+
+	it('gives no limit and no growth for a test of chunks or the lesson as written', async () => {
+		fakeDrillServer();
+		const chunks = renderProbe({
+			type: 'drill',
+			id: '7',
+			test: { length: { type: 'chunks', count: 10 }, seed: 5 },
+		});
+		await waitFor(() => expect(chunks.last().status).toBe('ready'));
+		expect(chunks.last()).not.toHaveProperty('timeLimitMs');
+		expect(chunks.last()).not.toHaveProperty('grow');
+		chunks.unmount();
+
+		const written = renderProbe(lesson('7'));
+		await waitFor(() => expect(written.last().status).toBe('ready'));
+		expect(written.last()).not.toHaveProperty('timeLimitMs');
 	});
 });
 

@@ -6,6 +6,7 @@ import { useArticleFill } from '@/hooks/useArticleFill';
 import { useDrillLessons } from '@/hooks/useDrillLessons';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useTextFill } from '@/hooks/useTextFill';
+import type { GrowRun } from '@/hooks/useTypingSession';
 import type { Language } from '@/i18n/types';
 import {
 	mapArticleDetailToTypingText,
@@ -27,7 +28,11 @@ import {
 	WORK_PAGE_SIZE,
 	workPageAfter,
 } from '@/utils/typing/passageOrder';
-import { drillText } from '@/utils/typing/drills';
+import {
+	drillText,
+	growTimedDrill,
+	timedDrillText,
+} from '@/utils/typing/drills';
 import { paragraphRun } from '@/utils/typing/paragraphRun';
 import {
 	type ChosenRequest,
@@ -56,13 +61,17 @@ export type NextText =
 export type TypingContent =
 	/**
 	 * A text to type: its segments, the texts it's from (the run's articles,
-	 * or its quote or passage; none for Practice or a drill), what's next.
+	 * or its quote or passage; none for Practice or a drill), what's next;
+	 * for a drill's timed test (12.5g), its time limit and how its text
+	 * grows.
 	 */
 	| {
 			status: 'ready';
 			segments: readonly TextSegment[];
 			texts: readonly TypingText[];
 			next: NextText;
+			timeLimitMs?: number;
+			grow?: GrowRun;
 	  }
 	/** An article, a quote, a passage or a drill lesson on its way. */
 	| { status: 'loading' }
@@ -260,8 +269,11 @@ function useListedArticles(
  * between chunks (no line's end to type); the same seed, the same test, in
  * every language, so a language switch keeps its run too (its segments
  * made once per lesson's keys, seed and count). Next is a new test of the
- * same lesson, the same length, its seed to pick (2a). A timed test is
- * typed as written until 12.5g builds it.
+ * same lesson, the same length, its seed to pick (2a).
+ *
+ * A timed test (12.5g): the seed's test as long as it starts
+ * (`timedDrillText`), its time limit, and how it grows as it's typed
+ * (`growTimedDrill`), for the page to give the run; Next the same way.
  *
  * @param request - What the address asks for, its text chosen (`useChosenText`).
  * @param options - The paragraphs a run takes, and the search.
@@ -274,28 +286,40 @@ export function useTypingContent(
 	const language = useLanguage();
 	const drill = request.type === 'drill' ? request : null;
 	const drills = useDrillLessons(drill !== null);
-	// a random test of so many chunks (12.5f; a timed one is 12.5g's): its
-	// text from the lesson's keys and the seed, made once for them, the same
+	// a random test, of so many chunks (12.5f) or timed (12.5g): its text
+	// from the lesson's keys and the seed, made once for them, the same
 	// whatever language the lesson's list came in
-	const chunksTest = drill?.test?.length.type === 'chunks' ? drill.test : null;
-	const tested = chunksTest
+	const randomTest = drill?.test ?? null;
+	const tested = randomTest
 		? drills.lessons.find(({ id }) => id === drill?.id)
 		: undefined;
 	const testKeys = tested?.keys ?? null;
 	const testNewKeys = tested?.newKeys ?? null;
-	const testSeed = chunksTest?.seed ?? null;
+	const testSeed = randomTest?.seed ?? null;
 	const testCount =
-		chunksTest?.length.type === 'chunks' ? chunksTest.length.count : null;
+		randomTest?.length.type === 'chunks' ? randomTest.length.count : null;
+	const testSeconds =
+		randomTest?.length.type === 'time' ? randomTest.length.seconds : null;
 	const testSegments = useMemo((): readonly TextSegment[] | null => {
-		if (testKeys === null || testNewKeys === null) return null;
-		if (testSeed === null || testCount === null) return null;
-		const text = drillText(
-			{ keys: testKeys, newKeys: testNewKeys },
-			testSeed,
-			testCount
-		);
+		if (testKeys === null || testNewKeys === null || testSeed === null) {
+			return null;
+		}
+		const keys = { keys: testKeys, newKeys: testNewKeys };
+		let text: string;
+		if (testCount !== null) text = drillText(keys, testSeed, testCount);
+		else if (testSeconds !== null) text = timedDrillText(keys, testSeed);
+		else return null;
 		return text === '' ? [] : [{ text, breakAfter: 'end' }];
-	}, [testKeys, testNewKeys, testSeed, testCount]);
+	}, [testKeys, testNewKeys, testSeed, testCount, testSeconds]);
+	// a timed test's text grows as it's typed, the seed's stream drawn on
+	const testGrow = useMemo((): GrowRun | undefined => {
+		if (testKeys === null || testNewKeys === null || testSeed === null) {
+			return undefined;
+		}
+		if (testSeconds === null) return undefined;
+		const keys = { keys: testKeys, newKeys: testNewKeys };
+		return (run) => growTimedDrill(run, keys, testSeed);
+	}, [testKeys, testNewKeys, testSeed, testSeconds]);
 	const ids = request.type === 'article' ? request.ids : NO_IDS;
 	const from = request.type === 'article' ? request.from : 1;
 	const listed = useListedArticles(ids, language);
@@ -396,20 +420,26 @@ export function useTypingContent(
 			return { status: 'notFound' };
 		}
 		const lesson = lessons[index];
-		if (chunksTest && testSegments) {
+		if (randomTest && testSegments) {
 			// a lesson with no letter or digit has no random test
 			if (testSegments.length === 0) return { status: 'notFound' };
 			// a new test of the same lesson, its length kept (owner, 12.5f: 2a)
-			return {
-				status: 'ready',
-				segments: testSegments,
-				texts: [],
-				next: {
-					type: 'drill',
-					id: lesson.id,
-					test: { length: chunksTest.length, seed: null },
-				},
+			const next: NextText = {
+				type: 'drill',
+				id: lesson.id,
+				test: { length: randomTest.length, seed: null },
 			};
+			if (testSeconds !== null && testGrow) {
+				return {
+					status: 'ready',
+					segments: testSegments,
+					texts: [],
+					next,
+					timeLimitMs: testSeconds * 1000,
+					grow: testGrow,
+				};
+			}
+			return { status: 'ready', segments: testSegments, texts: [], next };
 		}
 		if (lesson.paragraphs.length === 0) return { status: 'notFound' };
 		// the next lesson; after the last, lesson 1 (owner, 12.5e: 4a); none

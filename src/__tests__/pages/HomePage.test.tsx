@@ -25,7 +25,7 @@ import type { DrillDTO } from '@/types/drillDto';
 import type { PassageDetailDTO } from '@/types/passageDto';
 import type { QuoteDTO } from '@/types/quoteDto';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
-import { drillText } from '@/utils/typing/drills';
+import { drillText, timedDrillText } from '@/utils/typing/drills';
 import { matchesSearch } from '@/utils/typing/textSearch';
 
 /**
@@ -1958,5 +1958,36 @@ describe('HomePage, a random test of chunks (plan 12.5f)', () => {
 
 		await waitFor(() => expect(address()).toBe('?kind=drill&id=7'));
 		expect(drawnText()).toBe(drawnLesson(DRILL_LESSONS[6].paragraphs));
+	});
+});
+
+describe('HomePage, a timed test (plan 12.5g)', () => {
+	it('types a timed test once chosen, its seed written in, the time left under the text (owner, 12.5g: 1a, 2a)', async () => {
+		const user = userEvent.setup();
+		serveDrills();
+		const { drawnText, address } = renderAt('/?kind=drill&id=7');
+		await screen.findByRole('textbox');
+
+		await user.click(chunksDropdown());
+		await user.click(
+			await screen.findByRole('option', {
+				name: en.TYPING.CHUNKS_SECONDS_other.replace('{{count}}', '30'),
+			})
+		);
+
+		await waitFor(() =>
+			expect(address()).toMatch(/^\?kind=drill&id=7&time=30&seed=\d+$/)
+		);
+		const seed = seedIn(address())!;
+		expect(drawnText()).toBe(timedDrillText(DRILL_LESSONS[6], seed));
+		// the whole time until the first key, where the length was
+		expect(
+			screen.getByText(en.TYPING.TIME_LEFT).parentElement
+		).toHaveTextContent(`${en.TYPING.TIME_LEFT} 0:30`);
+		expect(screen.queryByText(/ chunks · /)).not.toBeInTheDocument();
+		// Next and New Text: a new timed test of the same lesson
+		expect(
+			screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
+		).toHaveAttribute('href', '/?kind=drill&id=7&time=30');
 	});
 });

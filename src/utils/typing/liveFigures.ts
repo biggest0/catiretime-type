@@ -83,3 +83,41 @@ export function clockText(ms: number): string {
 	const seconds = Math.floor(ms / 1000);
 	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
+
+/**
+ * A timed run's time left (plan 12.5g): its limit less the time so far,
+ * never below 0.
+ *
+ * @param run - The run.
+ * @param elapsedMs - The time since its first key (`useRunClock`).
+ * @returns The ms left, or `null` for a run with no time limit.
+ */
+export function timeLeftMs(run: RunState, elapsedMs: number): number | null {
+	const limit = run.options.timeLimitMs;
+	return limit === undefined ? null : Math.max(0, limit - elapsedMs);
+}
+
+/**
+ * A countdown's text (plan 12.5g): the time left rounded up to the second,
+ * so it shows the whole time at the start (`0:30` for 29.8 s) and `0:00`
+ * only once the time is up.
+ *
+ * @param leftMs - The time left.
+ * @returns The text, e.g. `'0:20'` for 19,800 ms.
+ */
+export function countdownText(leftMs: number): string {
+	return clockText(Math.ceil(leftMs / 1000) * 1000);
+}
+
+/**
+ * How much of a timed run's time is used (plan 12.5g), for its bar: a
+ * timed test's text grows, so the share typed says nothing.
+ *
+ * @param run - The run.
+ * @param elapsedMs - The time since its first key (`useRunClock`).
+ * @returns 0 to 1, or `null` for a run with no time limit.
+ */
+export function timeFraction(run: RunState, elapsedMs: number): number | null {
+	const limit = run.options.timeLimitMs;
+	return limit === undefined ? null : Math.min(1, elapsedMs / limit);
+}

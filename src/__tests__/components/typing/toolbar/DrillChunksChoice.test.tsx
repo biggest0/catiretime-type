@@ -67,6 +67,15 @@ const chunks = (count: number) =>
 	en.TYPING.CHUNKS_RANDOM_other.replace('{{count}}', String(count));
 
 /**
+ * A timed test's length as the dropdown names it (12.5g).
+ *
+ * @param count - The seconds.
+ * @returns E.g. `'30 seconds'`.
+ */
+const seconds = (count: number) =>
+	en.TYPING.CHUNKS_SECONDS_other.replace('{{count}}', String(count));
+
+/**
  * Chooses a test as a pointer does: opens the list, then clicks it.
  *
  * @param user - The test's user.
@@ -93,20 +102,26 @@ describe('DrillChunksChoice (plan 12.5f)', () => {
 		expect(dropdown()).toHaveTextContent(chunks(25));
 	});
 
-	it('lists As written, then 10, 25, 50 and 100 chunks, each with what it is', async () => {
+	it('lists As written, then 10, 25, 50 and 100 chunks, then 15, 30, 60 and 120 seconds, each with what it is (12.5g)', async () => {
 		const user = userEvent.setup();
 		renderChoice();
 
 		await user.click(dropdown());
 
 		const options = await screen.findAllByRole('option');
-		expect(options).toHaveLength(5);
+		expect(options).toHaveLength(9);
+		expect(options.slice(5).map((option) => option.textContent)).toEqual(
+			[15, 30, 60, 120].map(
+				(count) => `${seconds(count)}${en.TYPING.CHUNKS_SECONDS_HINT}`
+			)
+		);
+		expect(options[6]).toHaveAccessibleName(seconds(30));
 		expect(options[0]).toHaveAccessibleName(en.TYPING.CHUNKS_AS_WRITTEN);
 		expect(options[0]).toHaveAccessibleDescription(
 			en.TYPING.CHUNKS_AS_WRITTEN_HINT
 		);
 		expect(options[0]).toHaveAttribute('aria-selected', 'true');
-		expect(options.slice(1).map((option) => option.textContent)).toEqual(
+		expect(options.slice(1, 5).map((option) => option.textContent)).toEqual(
 			[10, 25, 50, 100].map(
 				(count) => `${chunks(count)}${en.TYPING.CHUNKS_RANDOM_HINT}`
 			)
@@ -174,10 +189,18 @@ describe('DrillChunksChoice (plan 12.5f)', () => {
 		expect(dropdown()).toHaveTextContent(en.TYPING.CHUNKS_AS_WRITTEN);
 	});
 
-	it('shows As written for a timed test, typed as written until 12.5g', () => {
+	it('shows the seconds for a timed test, and goes to one chosen, its seed left to pick (owner, 12.5g)', async () => {
+		const user = userEvent.setup();
 		renderChoice({ length: { type: 'time', seconds: 30 }, seed: 5 });
+		expect(dropdown()).toHaveTextContent(seconds(30));
 
-		expect(dropdown()).toHaveTextContent(en.TYPING.CHUNKS_AS_WRITTEN);
+		await chooseChunks(user, seconds(120));
+
+		await waitFor(() =>
+			expect(screen.getByTestId('address')).toHaveTextContent(
+				/^\?kind=drill&id=7&time=120$/
+			)
+		);
 	});
 
 	it('is written in French on a French page', async () => {
