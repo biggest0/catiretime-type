@@ -200,7 +200,14 @@
       "NO_SUCH_PAGE": "There are no articles on this page.",
       "FIRST_PAGE": "Go to the first page",
       "TYPE_THIS": "Type This",
-      "TYPE_THIS_NAMED": "Type This: {{title}}"
+      "TYPE_THIS_NAMED": "Type This: {{title}}",
+      "QUOTES_ALL": "All quotes",
+      "QUOTES_BY": "Quotes by {{author}}",
+      "QUOTES_TAGGED": "Quotes tagged “{{tag}}”",
+      "QUOTE_TAGS": "Tags",
+      "QUOTES_LOADING": "Loading the quotes...",
+      "QUOTES_EMPTY": "No quotes yet.",
+      "QUOTES_NO_SUCH_PAGE": "There are no quotes on this page."
     },
     "STATS": {
       "BODY": "Your speed and accuracy over time, from the texts you type."

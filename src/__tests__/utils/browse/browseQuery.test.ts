@@ -16,13 +16,23 @@ import {
  */
 const read = (query: string) => readBrowseQuery(new URLSearchParams(query));
 
+/** What a bare address asks for: News, every category, its first page. */
+const NEWS = {
+	section: 'news',
+	category: null,
+	author: null,
+	tag: null,
+	page: 1,
+} as const;
+
 describe('readBrowseQuery', () => {
 	it('gives every category, from the first page, on a bare address', () => {
-		expect(read('')).toEqual({ category: null, page: 1 });
+		expect(read('')).toEqual(NEWS);
 	});
 
 	it('reads the category and the page (owner, 11f: 1a)', () => {
 		expect(read('?category=world&page=2')).toEqual({
+			...NEWS,
 			category: 'world',
 			page: 2,
 		});
@@ -34,7 +44,11 @@ describe('readBrowseQuery', () => {
 			[BROWSE_QUERY.PAGE]: '3',
 		});
 
-		expect(readBrowseQuery(params)).toEqual({ category: 'science', page: 3 });
+		expect(readBrowseQuery(params)).toEqual({
+			...NEWS,
+			category: 'science',
+			page: 3,
+		});
 	});
 
 	it.each(['cats', 'World', 'all', ''])(
@@ -46,6 +60,30 @@ describe('readBrowseQuery', () => {
 
 	it.each(['0', 'two', '1.5'])('gives the first page for %j', (page) => {
 		expect(read(`?page=${page}`).page).toBe(1);
+	});
+
+	it('reads the section by its name, News for none or one that is none (plan 12.5i: 1a)', () => {
+		expect(read('?section=quotes').section).toBe('quotes');
+		for (const section of ['', 'Quotes', 'quote', 'cats']) {
+			expect(read(`?section=${section}`).section).toBe('news');
+		}
+	});
+
+	it("reads the quotes' author and tag, tidied, and no category for them (owner, 12.5i: 2a)", () => {
+		expect(
+			read('?section=quotes&author=Mara%20%20Quill&tag=time&category=world')
+		).toEqual({
+			section: 'quotes',
+			category: null,
+			author: 'Mara Quill',
+			tag: 'time',
+			page: 1,
+		});
+		expect(read('?section=quotes&author=%20&tag=').author).toBeNull();
+	});
+
+	it('reads no author or tag for News', () => {
+		expect(read('?author=Mara%20Quill&tag=time')).toEqual(NEWS);
 	});
 });
 
@@ -63,8 +101,24 @@ describe('browseQuery', () => {
 	});
 
 	it('reads back as what it wrote', () => {
-		const query = { category: 'business', page: 4 } as const;
+		const query = { ...NEWS, category: 'business', page: 4 } as const;
 
+		expect(read(browseQuery(query))).toEqual(query);
+	});
+
+	it("writes a section's name first, never News's, then the quotes' author and tag (plan 12.5i)", () => {
+		expect(browseQuery({ section: 'news', page: 1 })).toBe('');
+		expect(browseQuery({ section: 'quotes', page: 1 })).toBe('?section=quotes');
+		const query = {
+			section: 'quotes',
+			category: null,
+			author: 'Mara Quill',
+			tag: 'time',
+			page: 2,
+		} as const;
+		expect(browseQuery(query)).toBe(
+			'?section=quotes&author=Mara+Quill&tag=time&page=2'
+		);
 		expect(read(browseQuery(query))).toEqual(query);
 	});
 });

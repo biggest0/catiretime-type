@@ -9,6 +9,7 @@ import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
 import BrowsePage from '@/pages/BrowsePage';
 import type { ArticleInfoDTO } from '@/types/articleDto';
+import type { QuoteDTO } from '@/types/quoteDto';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
 
 /** 23 briefs: 13 in World, 10 in Business, the newest first. */
@@ -108,7 +109,7 @@ describe('BrowsePage, the News section (plan 11f)', () => {
 		expect(params.has('category')).toBe(false);
 	});
 
-	it('is headed News, with its sentence, and the navigator links to it (owner, 11f)', async () => {
+	it('is headed News, with its sentence, and the navigator shows it, marked (owner, 11f; 12.5i: 1a)', async () => {
 		serveList();
 		renderBrowse();
 
@@ -124,9 +125,12 @@ describe('BrowsePage, the News section (plan 11f)', () => {
 		const nav = screen.getByRole('navigation', {
 			name: en.PAGES.BROWSE.SECTIONS,
 		});
-		expect(
-			within(nav).getByRole('link', { name: en.PAGES.BROWSE.ARTICLE.TITLE })
-		).toHaveAttribute('href', `/browse/#${heading.id}`);
+		const news = within(nav).getByRole('link', {
+			name: en.PAGES.BROWSE.ARTICLE.TITLE,
+		});
+		expect(news).toHaveAttribute('href', '/browse/');
+		expect(news).toHaveAttribute('aria-current', 'true');
+		expect(heading).toBeInTheDocument();
 	});
 
 	it("shows each article's category, date and summary, and its Type This link", async () => {
@@ -264,5 +268,249 @@ describe('BrowsePage, the News section (plan 11f)', () => {
 		expect(
 			within(card).getByRole('link', { name: /^Taper ce texte/ })
 		).toHaveAttribute('href', `/fr/?kind=article&id=${ALL[0]._id}`);
+	});
+});
+
+/**
+ * 15 quotes in the backend's order (by author): 8 by Jules Arden, then 7
+ * by Mara Quill, original lines; every third about tea and the morning,
+ * three others about the night, the rest about tea (12 about tea: two
+ * pages); every other from a work with its year.
+ */
+const QUOTES: QuoteDTO[] = Array.from({ length: 15 }, (_, i) => ({
+	_id: `10000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+	text: `The kettle sang its song number ${i + 1} at dawn, and nobody minded.`,
+	author: i < 8 ? 'Jules Arden' : 'Mara Quill',
+	...(i % 2 === 0 ? { work_title: 'Small Hours', year: 1908 } : {}),
+	lang: 'en',
+	tags: i % 3 === 0 ? ['tea', 'morning'] : i % 4 === 1 ? ['night'] : ['tea'],
+	length: 'short',
+}));
+
+/**
+ * Replaces fetch: the quotes' list route as the backend answers it (its
+ * author and tag filters, its pages), and the articles' (one page).
+ *
+ * @param answer - `'ok'`, `'fail'` (a 500 for the first quotes' request
+ *   only) or `'hold'` (the quotes' request never answers).
+ * @returns The requests' addresses, in order.
+ */
+function serveQuotes(answer: 'ok' | 'fail' | 'hold' = 'ok'): URL[] {
+	const asked: URL[] = [];
+	vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+		const request = input instanceof Request ? input : new Request(input);
+		const url = new URL(request.url);
+		asked.push(url);
+		const json = (status: number, body: unknown) =>
+			new Response(JSON.stringify(body), {
+				status,
+				headers: { 'Content-Type': 'application/json' },
+			});
+		if (url.pathname === '/api/articles') {
+			return json(200, { articles: ALL.slice(0, 10), count: ALL.length });
+		}
+		const quoteRequests = asked.filter(
+			({ pathname }) => pathname === '/api/typing/quotes'
+		).length;
+		if (answer === 'hold') return new Promise<Response>(() => {});
+		if (answer === 'fail' && quoteRequests === 1) {
+			return json(500, { error: 'Internal server error' });
+		}
+		const author = url.searchParams.get('author');
+		const tag = url.searchParams.get('tag');
+		const page = Number(url.searchParams.get('page'));
+		const limit = Number(url.searchParams.get('limit'));
+		const matching = QUOTES.filter(
+			(quote) =>
+				(!author || quote.author === author) &&
+				(!tag || quote.tags.includes(tag))
+		);
+		return json(200, {
+			quotes: matching.slice((page - 1) * limit, page * limit),
+			count: matching.length,
+		});
+	});
+	return asked;
+}
+
+/** The quotes' requests made, by their addresses. */
+const quoteRequests = (asked: URL[]) =>
+	asked.filter(({ pathname }) => pathname === '/api/typing/quotes');
+
+/** The quotes shown, each its text, in order. */
+const quotesShown = () =>
+	[...document.querySelectorAll('blockquote')].map(
+		(quote) => quote.textContent
+	);
+
+describe('BrowsePage, the Quotes section (plan 12.5i)', () => {
+	it('shows Quotes in place of News once the navigator chooses it, asking for the quotes only then (owner, 12.5i: 1a)', async () => {
+		const user = userEvent.setup();
+		const asked = serveQuotes();
+		renderBrowse();
+		await screen.findByText('Story 1');
+		expect(quoteRequests(asked)).toHaveLength(0);
+
+		const nav = screen.getByRole('navigation', {
+			name: en.PAGES.BROWSE.SECTIONS,
+		});
+		const quotes = within(nav).getByRole('link', {
+			name: en.TYPING.KIND_QUOTE,
+		});
+		expect(quotes).toHaveAttribute('href', '/browse/?section=quotes');
+		await user.click(quotes);
+
+		expect(
+			await screen.findByRole('heading', {
+				level: 2,
+				name: en.TYPING.KIND_QUOTE,
+			})
+		).toBeInTheDocument();
+		expect(screen.getByText(en.TYPING.KIND_QUOTE_HINT)).toBeInTheDocument();
+		expect(
+			screen.queryByRole('heading', {
+				level: 2,
+				name: en.PAGES.BROWSE.ARTICLE.TITLE,
+			})
+		).not.toBeInTheDocument();
+		expect(quotes).toHaveAttribute('aria-current', 'true');
+		// the switch's link keeps focus, as a category's does
+		expect(quotes).toHaveFocus();
+		const sent = quoteRequests(asked)[0].searchParams;
+		expect(sent.get('page')).toBe('1');
+		expect(sent.get('limit')).toBe('10');
+		expect(sent.get('lang')).toBe('en');
+	});
+
+	it('lists 10 quotes a page, each whole, its credit and tags under it, and Type This (owner, 12.5i: 3a)', async () => {
+		serveQuotes();
+		renderBrowse('/browse/?section=quotes');
+
+		await waitFor(() => expect(quotesShown()).toHaveLength(10));
+		expect(quotesShown()[0]).toBe(QUOTES[0].text);
+		const card = document.querySelectorAll('blockquote')[0].closest('article')!;
+		expect(card).toHaveTextContent('Jules Arden, Small Hours (1908)');
+		expect(within(card).getByText('Small Hours').tagName).toBe('CITE');
+		expect(
+			within(card).getByRole('list', { name: en.PAGES.BROWSE.QUOTE_TAGS })
+		).toHaveTextContent('teamorning');
+		const typeThis = within(card).getByRole('link', {
+			name: en.PAGES.BROWSE.TYPE_THIS_NAMED.replace(
+				'{{title}}',
+				'The kettle sang its song number 1 at…'
+			),
+		});
+		expect(typeThis).toHaveAttribute(
+			'href',
+			`/?kind=quote&id=${QUOTES[0]._id}`
+		);
+	});
+
+	it("shows an author's quotes from a quote's credit, then all of them again (owner, 12.5i: 2a)", async () => {
+		const user = userEvent.setup();
+		const asked = serveQuotes();
+		renderBrowse('/browse/?section=quotes');
+		await waitFor(() => expect(quotesShown()).toHaveLength(10));
+
+		const card = document.querySelectorAll('blockquote')[9].closest('article')!;
+		await user.click(within(card).getByRole('link', { name: 'Mara Quill' }));
+
+		await waitFor(() => expect(quotesShown()).toHaveLength(7));
+		expect(quoteRequests(asked).at(-1)!.searchParams.get('author')).toBe(
+			'Mara Quill'
+		);
+		expect(
+			screen.getByText(
+				en.PAGES.BROWSE.QUOTES_BY.replace('{{author}}', 'Mara Quill'),
+				{ exact: false }
+			)
+		).toBeInTheDocument();
+		// the list changed under the pointer: focus on the section's heading
+		await waitFor(() =>
+			expect(
+				screen.getByRole('heading', { level: 2, name: en.TYPING.KIND_QUOTE })
+			).toHaveFocus()
+		);
+
+		await user.click(
+			screen.getByRole('link', { name: en.PAGES.BROWSE.QUOTES_ALL })
+		);
+		await waitFor(() => expect(quotesShown()).toHaveLength(10));
+	});
+
+	it("shows a tag's quotes from a quote's tags, kept through the pages", async () => {
+		const user = userEvent.setup();
+		const asked = serveQuotes();
+		renderBrowse('/browse/?section=quotes');
+		await waitFor(() => expect(quotesShown()).toHaveLength(10));
+
+		const card = document.querySelectorAll('blockquote')[0].closest('article')!;
+		await user.click(within(card).getByRole('link', { name: 'morning' }));
+
+		await waitFor(() => expect(quotesShown()).toHaveLength(5));
+		expect(quoteRequests(asked).at(-1)!.searchParams.get('tag')).toBe(
+			'morning'
+		);
+		expect(
+			screen.getByText(
+				en.PAGES.BROWSE.QUOTES_TAGGED.replace('{{tag}}', 'morning'),
+				{ exact: false }
+			)
+		).toBeInTheDocument();
+	});
+
+	it('goes to the next page, the filter kept, focus on the section', async () => {
+		const user = userEvent.setup();
+		serveQuotes();
+		renderBrowse('/browse/?section=quotes&tag=tea');
+		await waitFor(() => expect(quotesShown()).toHaveLength(10));
+
+		await user.click(screen.getByRole('link', { name: en.COMMON.NEXT }));
+
+		// the tea's second page: 2 of them, where every quote's would hold 5
+		await waitFor(() => expect(quotesShown()).toHaveLength(2));
+		expect(quotesShown()[0]).toBe(QUOTES[12].text);
+		await waitFor(() =>
+			expect(
+				screen.getByRole('heading', { level: 2, name: en.TYPING.KIND_QUOTE })
+			).toHaveFocus()
+		);
+	});
+
+	it('says it is loading, then offers Try Again after a failed load', async () => {
+		const user = userEvent.setup();
+		serveQuotes('fail');
+		renderBrowse('/browse/?section=quotes');
+
+		await user.click(
+			await screen.findByRole('button', { name: en.COMMON.RETRY })
+		);
+
+		await waitFor(() => expect(quotesShown()).toHaveLength(10));
+	});
+
+	it('says the quotes are loading while they are on their way', async () => {
+		serveQuotes('hold');
+		renderBrowse('/browse/?section=quotes');
+
+		expect(
+			await screen.findByText(en.PAGES.BROWSE.QUOTES_LOADING)
+		).toBeInTheDocument();
+	});
+
+	it('writes the section and its credit in French on the French page', async () => {
+		await i18n.changeLanguage('fr');
+		const asked = serveQuotes();
+		renderBrowse('/fr/browse/?section=quotes');
+
+		expect(
+			await screen.findByRole('heading', {
+				level: 2,
+				name: fr.TYPING.KIND_QUOTE,
+			})
+		).toBeInTheDocument();
+		await waitFor(() =>
+			expect(quoteRequests(asked)[0].searchParams.get('lang')).toBe('fr')
+		);
 	});
 });

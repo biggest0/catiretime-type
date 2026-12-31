@@ -4,43 +4,93 @@ import {
 } from '@/constants/articleCategories';
 import { BROWSE_QUERY } from '@/constants/routes';
 import { readQueryNumber } from '@/utils/queryNumber';
+import { cleanSearch } from '@/utils/typing/typingQuery';
 
 /** How many articles a page of Browse's list shows (owner, 11f: 2a). */
 export const BROWSE_PAGE_SIZE = 10;
 
-/** What Browse's address asks to list (plan 11f; owner: 1a). */
+/**
+ * Browse's sections, in the navigator's order (plan 12.5i; owner: 1a, one
+ * shown at a time, its name in the address): News first, the one shown
+ * when the address names none. Prose, Poems and Drills join in 12.5i-2 and
+ * 12.5i-3.
+ */
+export const BROWSE_SECTIONS = ['news', 'quotes'] as const;
+
+/** One of Browse's sections, by its name in the address. */
+export type BrowseSectionName = (typeof BROWSE_SECTIONS)[number];
+
+/**
+ * Whether an address's value is one of Browse's sections, by its name.
+ *
+ * @param value - The address's `section`.
+ * @returns `true` for e.g. `'quotes'`.
+ */
+function isBrowseSection(value: string | null): value is BrowseSectionName {
+	return BROWSE_SECTIONS.some((section) => section === value);
+}
+
+/** What Browse's address asks to list (plan 11f; owner: 1a; 12.5i). */
 export interface BrowseQuery {
-	/** The articles' category, or `null` for all of them. */
+	/** The section shown (12.5i): News when the address names none. */
+	section: BrowseSectionName;
+	/** News's category, or `null` for all of them. */
 	category: ArticleCategory | null;
+	/** The quotes' author (12.5i: 2a), or `null` for every one's. */
+	author: string | null;
+	/** The quotes' tag (12.5i: 2a), or `null` for every one's. */
+	tag: string | null;
 	/** The page of the list, from 1. */
 	page: number;
 }
 
 /**
- * Reads what Browse's query asks to list. A category that isn't one gives
- * all of them; a page that isn't one, the first.
+ * Reads what Browse's query asks to list: the section (News for none, or
+ * one that is none), its filters, the page. A category is News's only and
+ * an author or a tag the quotes' (each tidied as a search is: `cleanSearch`;
+ * an empty one is none). A category that isn't one gives all of them; a
+ * page that isn't one, the first.
  *
  * @param params - The address's query (`useSearchParams()`).
- * @returns E.g. `{ category: 'world', page: 2 }`.
+ * @returns E.g. `{ section: 'news', category: 'world', author: null, tag:
+ *   null, page: 2 }`.
  */
 export function readBrowseQuery(params: URLSearchParams): BrowseQuery {
+	const named = params.get(BROWSE_QUERY.SECTION);
+	const section = isBrowseSection(named) ? named : 'news';
 	const category = params.get(BROWSE_QUERY.CATEGORY);
+	const quotes = section === 'quotes';
 	return {
-		category: isArticleCategory(category) ? category : null,
+		section,
+		category:
+			section === 'news' && isArticleCategory(category) ? category : null,
+		author: quotes ? cleanSearch(params.get(BROWSE_QUERY.AUTHOR) ?? '') : null,
+		tag: quotes ? cleanSearch(params.get(BROWSE_QUERY.TAG) ?? '') : null,
 		page: readQueryNumber(params.get(BROWSE_QUERY.PAGE)),
 	};
 }
 
 /**
- * Browse's query for a category and a page, as `readBrowseQuery` reads it
- * back: nothing for all categories, nor for the first page.
+ * Browse's query, as `readBrowseQuery` reads it back: the section first
+ * (none for News), its filters, then the page (none for the first). What
+ * isn't given is the default: News, no filter, the first page.
  *
- * @param query - The category and the page.
- * @returns The query, e.g. `'?category=world&page=2'`, or `''`.
+ * @param query - The section, its filters and the page.
+ * @returns The query, e.g. `'?section=quotes&author=Mara+Quill&page=2'`,
+ *   `'?category=world'`, or `''`.
  */
-export function browseQuery({ category, page }: BrowseQuery): string {
+export function browseQuery({
+	section = 'news',
+	category = null,
+	author = null,
+	tag = null,
+	page = 1,
+}: Partial<BrowseQuery>): string {
 	const params = new URLSearchParams();
+	if (section !== 'news') params.set(BROWSE_QUERY.SECTION, section);
 	if (category) params.set(BROWSE_QUERY.CATEGORY, category);
+	if (author) params.set(BROWSE_QUERY.AUTHOR, author);
+	if (tag) params.set(BROWSE_QUERY.TAG, tag);
 	if (page > 1) params.set(BROWSE_QUERY.PAGE, String(page));
 	const query = params.toString();
 	return query ? `?${query}` : '';

@@ -200,7 +200,14 @@
       "NO_SUCH_PAGE": "Il n'y a aucun article sur cette page.",
       "FIRST_PAGE": "Aller à la première page",
       "TYPE_THIS": "Taper ce texte",
-      "TYPE_THIS_NAMED": "Taper ce texte\u00a0: {{title}}"
+      "TYPE_THIS_NAMED": "Taper ce texte\u00a0: {{title}}",
+      "QUOTES_ALL": "Toutes les citations",
+      "QUOTES_BY": "Citations de {{author}}",
+      "QUOTES_TAGGED": "Citations sur «\u00a0{{tag}}\u00a0»",
+      "QUOTE_TAGS": "Thèmes",
+      "QUOTES_LOADING": "Chargement des citations en cours...",
+      "QUOTES_EMPTY": "Aucune citation pour l'instant.",
+      "QUOTES_NO_SUCH_PAGE": "Il n'y a aucune citation sur cette page."
     },
     "STATS": {
       "BODY": "Votre vitesse et votre précision au fil du temps, d'après les textes que vous tapez."

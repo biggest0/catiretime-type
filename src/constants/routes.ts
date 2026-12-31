@@ -104,8 +104,14 @@ export const TYPING_QUERY = {
  * `src/utils/browse/browseQuery.ts` reads and writes them.
  */
 export const BROWSE_QUERY = {
+	/** The section shown (plan 12.5i): News when none. */
+	SECTION: 'section',
 	/** The articles' category, one of `ARTICLE_CATEGORIES`; all when none. */
 	CATEGORY: 'category',
+	/** The quotes' author (12.5i): every author's when none. */
+	AUTHOR: 'author',
+	/** The quotes' tag (12.5i): every tag's when none. */
+	TAG: 'tag',
 	/** The page of the list, from 1. */
 	PAGE: 'page',
 } as const;
