@@ -289,3 +289,54 @@ test('a random test of 25 chunks: its seed written in, Restart the same test, Ne
 	await expect(page).toHaveURL(/\?kind=drill&id=8&chunks=25&seed=\d+$/);
 	expect(seedOf(page)).not.toBe(eighthSeed);
 });
+
+/**
+ * A timed test's length as the dropdown names it (12.5g).
+ *
+ * @param count - The seconds.
+ * @returns E.g. `'15 seconds'`.
+ */
+const secondsName = (count: number) =>
+	en.TYPING.CHUNKS_SECONDS_other.replace('{{count}}', String(count));
+
+test('a timed test of 15 seconds: the whole time until the first key, then counting down, the text growing, the run ending by itself, Restart its start (owner, 12.5g: 1a, 2a)', async ({
+	page,
+}) => {
+	// a real 15 seconds: the keys' times and the page's clock are one clock,
+	// which Playwright's fake clock would split
+	test.setTimeout(60_000);
+	await page.goto(lessonAddress('7'));
+	await expect.poll(() => drawnText(page)).not.toBe('');
+
+	await page
+		.getByRole('main')
+		.getByRole('combobox', { name: en.TYPING.CHUNKS })
+		.click();
+	await page.getByRole('option', { name: secondsName(15) }).click();
+
+	await expect(page).toHaveURL(/\?kind=drill&id=7&time=15&seed=\d+$/);
+	// under the text, where the length is for other texts (1a), the whole
+	// time until the first key (2a)
+	const countdown = page.getByText(en.TYPING.TIME_LEFT).locator('..');
+	await expect(countdown).toHaveText(`${en.TYPING.TIME_LEFT} 0:15`);
+	const start = await drawnText(page);
+	await page.waitForTimeout(1500);
+	await expect(countdown).toHaveText(`${en.TYPING.TIME_LEFT} 0:15`);
+
+	// typed past the half of its text: it grows, and never runs out
+	await page.keyboard.type('x'.repeat(850));
+	await expect
+		.poll(async () => (await drawnText(page)).length)
+		.toBeGreaterThan(start.length);
+	await expect(countdown).not.toHaveText(/0:15$/);
+
+	// time's up: the run ends with no key after it
+	await expect(
+		page.getByRole('region', { name: en.TYPING.RESULTS })
+	).toBeVisible({ timeout: 20_000 });
+
+	// Restart: the same test from its start, not the text it grew to
+	await page.getByRole('button', { name: en.TYPING.RESTART }).click();
+	await expect.poll(() => drawnText(page)).toBe(start);
+	await expect(countdown).toHaveText(`${en.TYPING.TIME_LEFT} 0:15`);
+});
