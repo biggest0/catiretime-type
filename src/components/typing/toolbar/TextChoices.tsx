@@ -86,6 +86,11 @@ interface TextChoicesProps {
 	 * has no search (a drill's lesson, 12.5e: `DrillOptions`).
 	 */
 	options?: ReactNode;
+	/**
+	 * A choice at the start of the text's line, before what the kind is (a
+	 * drill's test, 12.5f: `DrillTestChoice`).
+	 */
+	lineStart?: ReactNode;
 }
 
 /**
@@ -132,12 +137,20 @@ interface TextChoicesProps {
  * the field nor its 🔍 is drawn. On a phone they shrink to the room left,
  * their text cut with "…".
  *
+ * **A choice at the start of the text's line** (`lineStart`, 12.5f: a
+ * drill's test; owner, 1a) comes before what the kind is, on the line's
+ * one line: the page's whole width on every screen, which the row hasn't
+ * on a phone (a third dropdown there left the lesson's 19 to 43 px at
+ * 320 px, measured). The description after it is cut with "…" where it
+ * doesn't fit.
+ *
  * @param props.kind - The kind of the text shown.
  * @param props.search - The search on.
  * @param props.addressOf - Each kind's address, with a search or none.
  * @param props.onSearch - Told when a search is sent.
  * @param props.credits - The text's credits, if it has any.
  * @param props.options - The kind's own choices, if it has any.
+ * @param props.lineStart - A choice at the start of the text's line.
  * @returns The row, drawn in the header's bar, and the text's line.
  */
 export default function TextChoices({
@@ -147,6 +160,7 @@ export default function TextChoices({
 	onSearch,
 	credits = [],
 	options,
+	lineStart,
 }: TextChoicesProps) {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
@@ -209,6 +223,16 @@ export default function TextChoices({
 		go(addressOf(shown.value, next));
 		setOpen(false);
 	};
+
+	// one line, as the credit in its place: cut with "…" where it doesn't fit
+	// (a quote's, the owner's wording, 12.5b), so the text doesn't move when a
+	// credit takes its place; the whole in the dropdown's list and for screen
+	// readers
+	const descriptionLine = (
+		<p id={descriptionId} className="truncate text-sm text-muted-foreground">
+			{description}
+		</p>
+	);
 
 	return (
 		<>
@@ -313,17 +337,14 @@ export default function TextChoices({
 						</span>
 						<AttributionLine credits={credits} />
 					</>
+				) : lineStart ? (
+					// a choice before it (a drill's test, 12.5f), on the same line
+					<div className="flex items-center gap-3">
+						{lineStart}
+						{descriptionLine}
+					</div>
 				) : (
-					// one line, as the credit in its place: cut with "…" where it
-					// doesn't fit (a quote's, the owner's wording, 12.5b), so the
-					// text doesn't move when a credit takes its place; the whole in
-					// the dropdown's list and for screen readers
-					<p
-						id={descriptionId}
-						className="truncate text-sm text-muted-foreground"
-					>
-						{description}
-					</p>
+					descriptionLine
 				)}
 			</div>
 		</>

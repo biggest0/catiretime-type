@@ -58,13 +58,16 @@ function Address() {
  * @param search - The search on, if any.
  * @param credits - The text's credits, if it has any (an article's).
  * @param options - The kind's own choices, if it has any (a drill's).
+ * @param lineStart - What starts the text's line, if anything (a drill's
+ *   test).
  * @returns Testing Library's result.
  */
 const renderRow = (
 	kind: ShownKind = 'practice',
 	search: string | null = null,
 	credits?: readonly Credit[],
-	options?: ReactNode
+	options?: ReactNode,
+	lineStart?: ReactNode
 ) => {
 	searched = 0;
 	return renderWithProviders(
@@ -77,6 +80,7 @@ const renderRow = (
 				onSearch={() => (searched += 1)}
 				credits={credits}
 				options={options}
+				lineStart={lineStart}
 			/>
 			<Address />
 		</>,
@@ -676,5 +680,31 @@ describe('TextChoices, drills (plan 12.5e)', () => {
 		expect(dropdown()).toHaveTextContent(en.TYPING.KIND_DRILL);
 		expect(dropdown()).toHaveAccessibleDescription(en.TYPING.KIND_DRILL_HINT);
 		expect(screen.getByText(en.TYPING.KIND_DRILL_HINT)).toBeVisible();
+	});
+});
+
+describe("TextChoices, the text's line with a choice at its start (plan 12.5f)", () => {
+	it("draws it in the page, before what the kind is, on the line's one line (owner, 12.5f: 1a)", () => {
+		renderRow(
+			'drill',
+			null,
+			undefined,
+			<button type="button">Lesson 7</button>,
+			<button type="button">25 chunks</button>
+		);
+
+		const test = screen.getByRole('button', { name: '25 chunks' });
+		expect(headerBar()).not.toContainElement(test);
+		const line = screen.getByText(en.TYPING.KIND_DRILL_HINT);
+		expect(
+			test.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		// one row: the choice, then the description, cut with "…" as before
+		// (its hidden overflow lets it shrink in the row)
+		expect(test.parentElement).toBe(line.parentElement);
+		expect(line.parentElement).toHaveClass('flex', 'items-center');
+		expect(line).toHaveClass('truncate');
+		// still the kind's description, for screen readers
+		expect(dropdown()).toHaveAccessibleDescription(en.TYPING.KIND_DRILL_HINT);
 	});
 });

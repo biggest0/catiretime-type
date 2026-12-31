@@ -12,8 +12,10 @@ import type { ArticleDetailDTO } from '@/types/articleDto';
 import type { DrillDTO } from '@/types/drillDto';
 import type { PassageDetailDTO } from '@/types/passageDto';
 import type { QuoteDTO } from '@/types/quoteDto';
+import { drillText } from '@/utils/typing/drills';
 import {
 	type ChosenRequest,
+	type DrillChunks,
 	readSearch,
 	readTextRequest,
 } from '@/utils/typing/typingQuery';
@@ -135,12 +137,12 @@ function AddressProbe({
 	const [params] = useSearchParams();
 	const request = readTextRequest(params);
 	// a Practice text to pick, or a lesson to choose, isn't this file's: the
-	// first, here
+	// first, here, a lesson as written
 	const chosen: ChosenRequest =
 		request.type === 'practice'
 			? { type: 'practice', id: request.id ?? 1 }
 			: request.type === 'drill'
-				? { ...request, id: request.id ?? '1' }
+				? { type: 'drill', id: request.id ?? '1', test: null }
 				: request;
 	seen.push(
 		useTypingContent(chosen, {
@@ -1095,7 +1097,7 @@ describe('useTypingContent, a drill lesson (plan 12.5e)', () => {
 				ready.segments.map(({ breakAfter }) => breakAfter)
 		).toEqual(['paragraph', 'paragraph', 'end']);
 		expect(creditedIds(ready)).toEqual([]);
-		expect(nextOf(ready)).toEqual({ type: 'drill', id: '8' });
+		expect(nextOf(ready)).toEqual({ type: 'drill', id: '8', test: null });
 	});
 
 	it("types a built-in lesson without waiting for the backend's list", async () => {
@@ -1112,7 +1114,11 @@ describe('useTypingContent, a drill lesson (plan 12.5e)', () => {
 
 		await waitFor(() => expect(last().status).toBe('ready'));
 		expect(textOf(last())).toBe(DRILLS[0].paragraphs.join(' | '));
-		expect(nextOf(last())).toEqual({ type: 'drill', id: DRILLS[1]._id });
+		expect(nextOf(last())).toEqual({
+			type: 'drill',
+			id: DRILLS[1]._id,
+			test: null,
+		});
 	});
 
 	it("goes Next from lesson 20 to the backend's first, and after the last back to lesson 1 (owner, 12.5e: 4a)", async () => {
@@ -1122,27 +1128,40 @@ describe('useTypingContent, a drill lesson (plan 12.5e)', () => {
 			expect(nextOf(twentieth.last())).toEqual({
 				type: 'drill',
 				id: DRILLS[0]._id,
+				test: null,
 			})
 		);
 		twentieth.unmount();
 
 		const lastOne = renderProbe(lesson(DRILLS[1]._id));
 		await waitFor(() => expect(lastOne.last().status).toBe('ready'));
-		expect(nextOf(lastOne.last())).toEqual({ type: 'drill', id: '1' });
+		expect(nextOf(lastOne.last())).toEqual({
+			type: 'drill',
+			id: '1',
+			test: null,
+		});
 	});
 
 	it("knows no Next after lesson 20 while the backend's list is on its way, and lesson 1 once it has failed", async () => {
 		fakeDrillServer('hold');
 		const held = renderProbe(lesson('20'));
 		await waitFor(() => expect(held.last().status).toBe('ready'));
-		expect(nextOf(held.last())).toEqual({ type: 'drill', id: null });
+		expect(nextOf(held.last())).toEqual({
+			type: 'drill',
+			id: null,
+			test: null,
+		});
 		held.unmount();
 
 		vi.restoreAllMocks();
 		fakeDrillServer('fail');
 		const failed = renderProbe(lesson('20'));
 		await waitFor(() =>
-			expect(nextOf(failed.last())).toEqual({ type: 'drill', id: '1' })
+			expect(nextOf(failed.last())).toEqual({
+				type: 'drill',
+				id: '1',
+				test: null,
+			})
 		);
 	});
 
@@ -1198,15 +1217,105 @@ describe('useTypingContent, a drill lesson (plan 12.5e)', () => {
 		expect(segmentsOf(backend.last())).toBe(backendSegments);
 	});
 
-	it('types the lesson as written for an address with a random test (12.5f and 12.5g build them)', async () => {
+	it('types the lesson as written for an address with a timed test (12.5g builds it)', async () => {
 		fakeDrillServer();
 		const { last } = renderProbe({
 			type: 'drill',
 			id: '7',
-			test: { length: { type: 'chunks', count: 25 }, seed: 5 },
+			test: { length: { type: 'time', seconds: 30 }, seed: 5 },
 		});
 
 		await waitFor(() => expect(last().status).toBe('ready'));
 		expect(textOf(last())).toBe(DRILL_LESSONS[6].paragraphs.join(' | '));
+		expect(nextOf(last())).toEqual({ type: 'drill', id: '8', test: null });
+	});
+});
+
+/**
+ * A random test's request (plan 12.5f): so many chunks of a lesson, from a
+ * seed.
+ *
+ * @param id - The lesson's id.
+ * @param count - Its chunks.
+ * @param seed - Its seed.
+ * @returns The request.
+ */
+const randomTest = (
+	id: string,
+	count: DrillChunks,
+	seed: number
+): ChosenRequest => ({
+	type: 'drill',
+	id,
+	test: { length: { type: 'chunks', count }, seed },
+});
+
+describe('useTypingContent, a random test of chunks (plan 12.5f)', () => {
+	it("types the seed's test of the lesson's keys: so many chunks on one line, no credit", async () => {
+		fakeDrillServer();
+		const { last } = renderProbe(randomTest('7', 25, 482193));
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+		const ready = last();
+		const text = drillText(DRILL_LESSONS[6], 482193, 25);
+		expect(text.split(' ')).toHaveLength(25);
+		expect(ready.status === 'ready' && ready.segments).toEqual([
+			{ text, breakAfter: 'end' },
+		]);
+		expect(creditedIds(ready)).toEqual([]);
+	});
+
+	it("types a backend lesson's test the same way, once its list comes", async () => {
+		fakeDrillServer();
+		const { last } = renderProbe(randomTest(DRILLS[0]._id, 10, 7));
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+		expect(textOf(last())).toBe(
+			drillText({ keys: DRILLS[0].keys, newKeys: DRILLS[0].new_keys }, 7, 10)
+		);
+	});
+
+	it('goes Next to a new test of the same lesson, its length kept, its seed to pick (owner, 12.5f: 2a)', async () => {
+		fakeDrillServer();
+		const { last } = renderProbe(randomTest('20', 50, 3));
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+		await act(async () => {});
+		// lesson 20 is the twenty's last: the same lesson still, not the next
+		expect(nextOf(last())).toEqual({
+			type: 'drill',
+			id: '20',
+			test: { length: { type: 'chunks', count: 50 }, seed: null },
+		});
+	});
+
+	it('keeps the test and its run through a language switch: the same text, the same array', async () => {
+		const received = fakeDrillServer();
+		const { last } = renderProbe(randomTest(DRILLS[0]._id, 25, 9));
+		await waitFor(() => expect(last().status).toBe('ready'));
+		const segments = segmentsOf(last());
+
+		await act(() => i18n.changeLanguage('fr'));
+		await waitFor(() => expect(received.length).toBeGreaterThan(1));
+		await act(async () => {});
+
+		expect(segmentsOf(last())).toBe(segments);
+	});
+
+	it('gives another test for another seed, and the same for the same', async () => {
+		fakeDrillServer();
+		const first = renderProbe(randomTest('7', 10, 1));
+		await waitFor(() => expect(first.last().status).toBe('ready'));
+		const one = textOf(first.last());
+		first.unmount();
+
+		const again = renderProbe(randomTest('7', 10, 1));
+		await waitFor(() => expect(again.last().status).toBe('ready'));
+		expect(textOf(again.last())).toBe(one);
+		again.unmount();
+
+		const other = renderProbe(randomTest('7', 10, 2));
+		await waitFor(() => expect(other.last().status).toBe('ready'));
+		expect(textOf(other.last())).not.toBe(one);
 	});
 });

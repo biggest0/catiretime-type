@@ -7,6 +7,7 @@ import { PageMeta } from '@/components/common/seo/PageMeta';
 import { TextStatus } from '@/components/typing/content/TextStatus';
 import TypingPractice from '@/components/typing/TypingPractice';
 import DrillOptions from '@/components/typing/toolbar/DrillOptions';
+import DrillTestChoice from '@/components/typing/toolbar/DrillTestChoice';
 import TextChoices, {
 	type ShownKind,
 } from '@/components/typing/toolbar/TextChoices';
@@ -25,6 +26,7 @@ import { localePath } from '@/i18n/languageAddress';
 import { focusPageStart } from '@/utils/a11y/pageFocus';
 import {
 	articleQuery,
+	type DrillTest,
 	drillQuery,
 	passageQuery,
 	practiceQuery,
@@ -138,7 +140,11 @@ const NO_LENGTH_TEXT = {
  * (`DrillOptions`: a drill has no search, so choosing Drills leaves the
  * search behind); New Text and Next both go to the next lesson, and after
  * the last back to lesson 1. The lessons come from `useDrillLessons`: the
- * twenty built in, their file loaded only now, then the backend's.
+ * twenty built in, their file loaded only now, then the backend's. **A
+ * random test** (12.5f; owner: 1a, 2a, 3a): 10, 25, 50 or 100 chunks of
+ * the lesson's keys, chosen in the text's line (`DrillTestChoice`), its
+ * seed written in (`useChosenText`); Restart the same test, New Text and
+ * Next a new one of the same lesson; another lesson keeps the length.
  *
  * @returns The home page.
  */
@@ -224,7 +230,7 @@ export default function HomePage() {
 		switch (next.type) {
 			case 'drill':
 				if (next.id === null) return undefined;
-				query = drillQuery(next.id);
+				query = drillQuery(next.id, next.test);
 				break;
 			case 'article':
 				query = articleQuery(next.ids, next.from, search);
@@ -268,15 +274,34 @@ export default function HomePage() {
 							: articleQuery([], 1, withSearch),
 	});
 
+	// the drill's test, if it's typed as one (12.5f)
+	const drillTest = request.type === 'drill' ? request.test : null;
+
 	/**
-	 * A drill lesson's address, as written (12.5e).
+	 * A drill lesson's address (12.5e): as written, or, during a random test,
+	 * the same test's length, its seed to pick (owner, 12.5f: 3a).
 	 *
 	 * @param id - The lesson's id.
 	 * @returns Its address, e.g. `{ pathname: '/', search: '?kind=drill&id=7' }`.
 	 */
 	const lessonAddress = (id: string) => ({
 		pathname: localePath(PAGE_ROUTES.HOME, language),
-		search: drillQuery(id),
+		search: drillQuery(
+			id,
+			drillTest && { length: drillTest.length, seed: null }
+		),
+	});
+
+	/**
+	 * The drill's lesson typed another way (12.5f): as written, or a random
+	 * test of it, its seed to pick.
+	 *
+	 * @param test - The test, or `null` for the lesson as written.
+	 * @returns Its address, e.g. `{ pathname: '/', search: '?kind=drill&id=7&chunks=25' }`.
+	 */
+	const testAddress = (test: DrillTest | null) => ({
+		pathname: localePath(PAGE_ROUTES.HOME, language),
+		search: drillQuery(request.type === 'drill' ? request.id : null, test),
 	});
 
 	// what comes after the text: Next's link, and on a drill New Text's too
@@ -345,6 +370,12 @@ export default function HomePage() {
 								lesson={request.type === 'drill' ? request.id : null}
 								addressOf={lessonAddress}
 							/>
+						) : undefined
+					}
+					// how the lesson is typed, in the text's line (owner, 12.5f: 1a)
+					lineStart={
+						request.type === 'drill' ? (
+							<DrillTestChoice test={drillTest} addressOf={testAddress} />
 						) : undefined
 					}
 				/>

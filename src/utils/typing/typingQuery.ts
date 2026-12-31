@@ -84,12 +84,12 @@ export type TextRequest =
 /**
  * A request with its text chosen (`useChosenText`): a Practice text always
  * by its number, or none matching the search; a drill always by its lesson
- * (12.5e).
+ * (12.5e), a random test of it always with its seed (12.5f).
  */
 export type ChosenRequest =
 	| Exclude<TextRequest, { type: 'practice' } | { type: 'drill' }>
 	| { type: 'practice'; id: number }
-	| { type: 'drill'; id: string; test: DrillTest | null }
+	| { type: 'drill'; id: string; test: SeededTest | null }
 	/** No Practice text holds the search (plan 11g-3b). */
 	| { type: 'noMatch'; kind: 'practice' };
 
@@ -320,6 +320,11 @@ export interface DrillTest {
 	length: DrillLength;
 	/** The same seed, the same test; `null`: one to pick and write in. */
 	seed: number | null;
+}
+
+/** A random test with its seed chosen (`useChosenText`, plan 12.5f). */
+export interface SeededTest extends DrillTest {
+	seed: number;
 }
 
 /** What a drill's address asks to type (plan 12.4c, D23). */

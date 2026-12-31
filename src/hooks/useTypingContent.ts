@@ -27,9 +27,11 @@ import {
 	WORK_PAGE_SIZE,
 	workPageAfter,
 } from '@/utils/typing/passageOrder';
+import { drillText } from '@/utils/typing/drills';
 import { paragraphRun } from '@/utils/typing/paragraphRun';
 import {
 	type ChosenRequest,
+	type DrillTest,
 	isArticleId,
 	type PassageKind,
 } from '@/utils/typing/typingQuery';
@@ -40,14 +42,15 @@ import {
  * yet (on a Practice text), a random quote (on a quote, 12.5b), or the
  * work's next passage of a prose passage or a poem, `null` for a random
  * one of the kind (12.5c: after the work's last, or with a search), or a
- * drill's next lesson, `null` while it isn't known yet (12.5e).
+ * drill's next lesson, `null` while it isn't known yet (12.5e), or after a
+ * random test a new one of the same lesson, its seed to pick (12.5f).
  */
 export type NextText =
 	| { type: 'article'; ids: readonly string[]; from: number }
 	| { type: 'practice' }
 	| { type: 'quote' }
 	| { type: PassageKind; id: string | null }
-	| { type: 'drill'; id: string | null };
+	| { type: 'drill'; id: string | null; test: DrillTest | null };
 
 /** What the typing page has to show in the text's place (plan 11d). */
 export type TypingContent =
@@ -252,6 +255,14 @@ function useListedArticles(
  * list is on its way (its first comes next). No credit: the page's line
  * says what Drills is. A language switch keeps its run (`lessonSegments`).
  *
+ * A random test of so many chunks (12.5f; owner: 1a, 2a, 3a): the lesson's
+ * keys drawn from the address's seed (`drillText`), one line, a space
+ * between chunks (no line's end to type); the same seed, the same test, in
+ * every language, so a language switch keeps its run too (its segments
+ * made once per lesson's keys, seed and count). Next is a new test of the
+ * same lesson, the same length, its seed to pick (2a). A timed test is
+ * typed as written until 12.5g builds it.
+ *
  * @param request - What the address asks for, its text chosen (`useChosenText`).
  * @param options - The paragraphs a run takes, and the search.
  * @returns What to show, e.g. `{ status: 'ready', segments, texts, next }`.
@@ -263,6 +274,28 @@ export function useTypingContent(
 	const language = useLanguage();
 	const drill = request.type === 'drill' ? request : null;
 	const drills = useDrillLessons(drill !== null);
+	// a random test of so many chunks (12.5f; a timed one is 12.5g's): its
+	// text from the lesson's keys and the seed, made once for them, the same
+	// whatever language the lesson's list came in
+	const chunksTest = drill?.test?.length.type === 'chunks' ? drill.test : null;
+	const tested = chunksTest
+		? drills.lessons.find(({ id }) => id === drill?.id)
+		: undefined;
+	const testKeys = tested?.keys ?? null;
+	const testNewKeys = tested?.newKeys ?? null;
+	const testSeed = chunksTest?.seed ?? null;
+	const testCount =
+		chunksTest?.length.type === 'chunks' ? chunksTest.length.count : null;
+	const testSegments = useMemo((): readonly TextSegment[] | null => {
+		if (testKeys === null || testNewKeys === null) return null;
+		if (testSeed === null || testCount === null) return null;
+		const text = drillText(
+			{ keys: testKeys, newKeys: testNewKeys },
+			testSeed,
+			testCount
+		);
+		return text === '' ? [] : [{ text, breakAfter: 'end' }];
+	}, [testKeys, testNewKeys, testSeed, testCount]);
 	const ids = request.type === 'article' ? request.ids : NO_IDS;
 	const from = request.type === 'article' ? request.from : 1;
 	const listed = useListedArticles(ids, language);
@@ -363,6 +396,21 @@ export function useTypingContent(
 			return { status: 'notFound' };
 		}
 		const lesson = lessons[index];
+		if (chunksTest && testSegments) {
+			// a lesson with no letter or digit has no random test
+			if (testSegments.length === 0) return { status: 'notFound' };
+			// a new test of the same lesson, its length kept (owner, 12.5f: 2a)
+			return {
+				status: 'ready',
+				segments: testSegments,
+				texts: [],
+				next: {
+					type: 'drill',
+					id: lesson.id,
+					test: { length: chunksTest.length, seed: null },
+				},
+			};
+		}
 		if (lesson.paragraphs.length === 0) return { status: 'notFound' };
 		// the next lesson; after the last, lesson 1 (owner, 12.5e: 4a); none
 		// known yet while the backend's are on their way
@@ -372,7 +420,7 @@ export function useTypingContent(
 			status: 'ready',
 			segments: lessonSegments(lesson),
 			texts: [],
-			next: { type: 'drill', id: following },
+			next: { type: 'drill', id: following, test: null },
 		};
 	}
 

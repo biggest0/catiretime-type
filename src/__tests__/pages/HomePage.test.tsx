@@ -25,6 +25,7 @@ import type { DrillDTO } from '@/types/drillDto';
 import type { PassageDetailDTO } from '@/types/passageDto';
 import type { QuoteDTO } from '@/types/quoteDto';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
+import { drillText } from '@/utils/typing/drills';
 import { matchesSearch } from '@/utils/typing/textSearch';
 
 /**
@@ -1798,5 +1799,134 @@ describe('HomePage, drills (plan 12.5e)', () => {
 		expect(
 			screen.getByRole('combobox', { name: fr.TYPING.LESSON })
 		).toHaveTextContent(`7. ${DRILL_LESSONS[6].title.fr}`);
+	});
+});
+
+/** The test's dropdown (plan 12.5f: owner, 1a), in the text's line. */
+const testDropdown = () =>
+	screen.getByRole('combobox', { name: en.TYPING.TEST });
+
+/**
+ * A count of chunks as the test's dropdown names it.
+ *
+ * @param count - The chunks.
+ * @returns E.g. `'25 chunks'`.
+ */
+const chunksName = (count: number) =>
+	en.TYPING.TEST_CHUNKS_other.replace('{{count}}', String(count));
+
+/**
+ * The seed in a random test's address.
+ *
+ * @param query - The address's query.
+ * @returns The seed, or `null` for none.
+ */
+const seedIn = (query: string | null) => {
+	const seed = new URLSearchParams(query ?? '').get('seed');
+	return seed === null ? null : Number(seed);
+};
+
+describe('HomePage, a random test of chunks (plan 12.5f)', () => {
+	it("types a test of 25 chunks once chosen in the text's line, its seed written in (owner, 12.5f: 1a)", async () => {
+		const user = userEvent.setup();
+		serveDrills();
+		const { drawnText, address } = renderAt('/?kind=drill&id=7');
+		await screen.findByRole('textbox');
+		// in the text's line, in the page: not in the header's bar
+		expect(screen.getByRole('main')).toContainElement(testDropdown());
+		expect(testDropdown()).toHaveTextContent(en.TYPING.TEST_WRITTEN);
+
+		await user.click(testDropdown());
+		await user.click(
+			await screen.findByRole('option', { name: chunksName(25) })
+		);
+
+		await waitFor(() =>
+			expect(address()).toMatch(/^\?kind=drill&id=7&chunks=25&seed=\d+$/)
+		);
+		const seed = seedIn(address())!;
+		// one line of chunks: no line's end to type
+		expect(drawnText()).toBe(drillText(DRILL_LESSONS[6], seed, 25));
+		expect(testDropdown()).toHaveTextContent(chunksName(25));
+	});
+
+	it('starts the same test again with Restart, and a new one with New Text (12.4c: 5a)', async () => {
+		const user = userEvent.setup();
+		serveDrills();
+		const { drawnText, address } = renderAt(
+			'/?kind=drill&id=7&chunks=25&seed=482193'
+		);
+		const field = await screen.findByRole('textbox');
+		const test = drillText(DRILL_LESSONS[6], 482193, 25);
+		expect(drawnText()).toBe(test);
+		insert(field, 'x');
+
+		await user.click(screen.getByRole('button', { name: en.TYPING.RESTART }));
+
+		expect(drawnText()).toBe(test);
+		expect(document.querySelector('[data-index="0"]')).toHaveClass(
+			'text-typing-pending'
+		);
+
+		const newText = screen.getByRole('link', { name: en.TYPING.NEW_TEXT });
+		expect(newText).toHaveAttribute('href', '/?kind=drill&id=7&chunks=25');
+		await user.click(newText);
+
+		await waitFor(() => expect(seedIn(address())).not.toBeNull());
+		const seed = seedIn(address())!;
+		expect(seed).not.toBe(482193);
+		expect(drawnText()).toBe(drillText(DRILL_LESSONS[6], seed, 25));
+	});
+
+	it('goes Next to a new test of the same lesson after the finish (owner, 12.5f: 2a)', async () => {
+		serveDrills();
+		const { container } = renderAt('/?kind=drill&id=7&chunks=10&seed=5');
+		await screen.findByRole('textbox');
+
+		typeToTheEnd(container);
+
+		expect(
+			await screen.findByRole('link', { name: en.TYPING.NEXT })
+		).toHaveAttribute('href', '/?kind=drill&id=7&chunks=10');
+	});
+
+	it("keeps the test's length when another lesson is chosen, with a new seed (owner, 12.5f: 3a)", async () => {
+		const user = userEvent.setup();
+		serveDrills();
+		const { drawnText, address } = renderAt(
+			'/?kind=drill&id=7&chunks=25&seed=5'
+		);
+		await screen.findByRole('textbox');
+
+		await user.click(lessonDropdown());
+		await user.click(
+			await screen.findByRole('option', {
+				name: `8. ${DRILL_LESSONS[7].title.en}`,
+			})
+		);
+
+		await waitFor(() =>
+			expect(address()).toMatch(/^\?kind=drill&id=8&chunks=25&seed=\d+$/)
+		);
+		expect(drawnText()).toBe(
+			drillText(DRILL_LESSONS[7], seedIn(address())!, 25)
+		);
+	});
+
+	it('goes back to the lesson as written with As written', async () => {
+		const user = userEvent.setup();
+		serveDrills();
+		const { drawnText, address } = renderAt(
+			'/?kind=drill&id=7&chunks=25&seed=5'
+		);
+		await screen.findByRole('textbox');
+
+		await user.click(testDropdown());
+		await user.click(
+			await screen.findByRole('option', { name: en.TYPING.TEST_WRITTEN })
+		);
+
+		await waitFor(() => expect(address()).toBe('?kind=drill&id=7'));
+		expect(drawnText()).toBe(drawnLesson(DRILL_LESSONS[6].paragraphs));
 	});
 });
