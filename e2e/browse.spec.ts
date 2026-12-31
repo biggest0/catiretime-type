@@ -248,7 +248,7 @@ test('the French page writes the categories and dates in French', async ({
 /** "Notes from the Third Floor": two passages, the second with no title. */
 const NOTES = TEST_PASSAGES[0];
 
-test("Prose lists its works; a work's passages, in order, its heading focused and in view; a passage typed from Type This (owner, 12.5i-2: 1a, 2a, 3a)", async ({
+test("Prose lists its works, each with its first passage; a work's passages from See More, in order, its heading focused and in view; a passage typed from Type This (owner, 12.5i-2: 1a, 3a; 12.5i-2b: 2a, 3a)", async ({
 	page,
 }) => {
 	await stubWorks(page);
@@ -263,10 +263,24 @@ test("Prose lists its works; a work's passages, in order, its heading focused an
 	await expect
 		.poll(() => titlesShown(page))
 		.toEqual(['Letters to the Fourth Floor', NOTES.work_title]);
+	// each work's first passage, to read and type (2a); See More for a work
+	// of several only (3a)
+	const [letters, notes] = await page.locator('main article').all();
+	await expect(letters).toContainText(TEST_PASSAGES[1].paragraphs[0]);
+	await expect(letters.getByRole('link')).toHaveCount(1);
+	await expect(notes).toContainText(NOTES.paragraphs[0]);
+	await expect(
+		notes.getByRole('link', {
+			name: en.PAGES.BROWSE.TYPE_THIS_NAMED.replace(
+				'{{title}}',
+				NOTES.work_title
+			),
+		})
+	).toHaveAttribute('href', `/?kind=prose&id=${NOTES._id}`);
 
-	await page
+	await notes
 		.getByRole('link', {
-			name: en.PAGES.BROWSE.SEE_PASSAGES_NAMED.replace(
+			name: en.PAGES.BROWSE.SEE_MORE_NAMED.replace(
 				'{{title}}',
 				NOTES.work_title
 			),
@@ -302,14 +316,21 @@ test("Prose lists its works; a work's passages, in order, its heading focused an
 	await expect(page.locator('main [data-index="0"]')).toBeVisible();
 });
 
-test('Poems lists the books of poems, and their poems', async ({ page }) => {
+test('Poems lists the books of poems, a book of one poem typed from its card', async ({
+	page,
+}) => {
 	await stubWorks(page);
-	await stubWorkPassages(page);
 	await page.goto('/browse/?section=poems');
 
 	await expect.poll(() => titlesShown(page)).toEqual(['Small Hours']);
-	await page.getByRole('link', { name: /^See the Passages/ }).click();
-	await expect.poll(() => titlesShown(page)).toEqual(['The Kettle']);
+	const card = page.locator('main article');
+	const poem = TEST_PASSAGES[3];
+	await expect(card).toContainText(poem.paragraphs[0].split('\n')[0]);
+	// one poem: Type This alone
+	await expect(card.getByRole('link')).toHaveCount(1);
+	await expect(
+		card.getByRole('link', { name: /^Type This: Small Hours/ })
+	).toHaveAttribute('href', `/?kind=poem&id=${poem._id}`);
 });
 
 test("a language switch keeps a work's passages in its own language, at the French address", async ({

@@ -786,6 +786,17 @@ export async function stubPassage(page: Page): Promise<() => URL[]> {
 }
 
 /**
+ * A passage of `TEST_PASSAGES` as a list sends it: without its paragraphs,
+ * an excerpt instead (its first paragraph).
+ *
+ * @param passage - The passage.
+ * @returns Its list entry.
+ */
+function listed({ paragraphs, ...info }: (typeof TEST_PASSAGES)[number]) {
+	return { ...info, excerpt: paragraphs[0] };
+}
+
+/**
  * Answers a page of a work's list (`/api/typing/passages?workId=…`, plan
  * 12.5c) as the backend does: its passages of `TEST_PASSAGES` in the
  * language asked, by position, without their paragraphs (an excerpt
@@ -813,10 +824,7 @@ export async function stubWorkPassages(page: Page): Promise<() => URL[]> {
 				json: {
 					passages: work
 						.slice((number - 1) * limit, number * limit)
-						.map(({ paragraphs, ...info }) => ({
-							...info,
-							excerpt: paragraphs[0],
-						})),
+						.map(listed),
 					count: work.length,
 				},
 			});
@@ -828,8 +836,9 @@ export async function stubWorkPassages(page: Page): Promise<() => URL[]> {
 /**
  * Answers the works' list route as the backend does (handoff §22; Browse's
  * Prose and Poems, plan 12.5i-2): the works of `TEST_PASSAGES`, each once,
- * with its passages counted, of the language and form asked, by author,
- * then title, a page at a time.
+ * with its passages counted and its first passage as a list sends it
+ * (handoff §23), of the language and form asked, by author, then title, a
+ * page at a time.
  *
  * @param page - The test's page.
  * @returns The requests' addresses, in order.
@@ -854,9 +863,11 @@ export async function stubWorks(page: Page): Promise<() => URL[]> {
 				const work = works.get(passage.work_id);
 				if (work) {
 					work.passage_count = Number(work.passage_count) + 1;
+					if (passage.position === 1) work.first_passage = listed(passage);
 					continue;
 				}
 				works.set(passage.work_id, {
+					...(passage.position === 1 && { first_passage: listed(passage) }),
 					_id: passage.work_id,
 					title: passage.work_title,
 					author: passage.author,
