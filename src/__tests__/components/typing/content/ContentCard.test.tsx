@@ -1,8 +1,14 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { ContentCard } from '@/components/typing/content/ContentCard';
+import {
+	IN_PAGE_NAVIGATION,
+	isInPageNavigation,
+} from '@/utils/a11y/inPageNavigation';
 
 /** A card as Browse draws one. */
 function renderCard(summary?: string) {
@@ -47,5 +53,44 @@ describe('ContentCard', () => {
 		const { container } = renderCard();
 
 		expect(container.querySelectorAll('p')).toHaveLength(1);
+	});
+
+	it("carries a state with its link, for one that stays in the page (a work's passages, plan 12.5i-2)", async () => {
+		const user = userEvent.setup();
+		/**
+		 * Shows whether the address was reached as the page's own change.
+		 *
+		 * @returns The word.
+		 */
+		function Where() {
+			const location = useLocation();
+			return (
+				<span data-testid="where">
+					{isInPageNavigation(location.state) ? 'in the page' : 'another page'}
+				</span>
+			);
+		}
+		renderWithProviders(
+			<>
+				<ContentCard
+					title="Notes from the Third Floor"
+					details="Mara Quill · 1911"
+					summary="2 passages"
+					to={{ search: '?section=prose&work=w1' }}
+					actionLabel="See the Passages"
+					actionName="See the Passages: Notes from the Third Floor"
+					actionState={IN_PAGE_NAVIGATION}
+				/>
+				<Where />
+			</>
+		);
+
+		await user.click(
+			screen.getByRole('link', {
+				name: 'See the Passages: Notes from the Third Floor',
+			})
+		);
+
+		expect(screen.getByTestId('where')).toHaveTextContent('in the page');
 	});
 });

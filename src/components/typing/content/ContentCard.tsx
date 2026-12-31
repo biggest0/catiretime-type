@@ -23,6 +23,11 @@ export interface ContentCardProps {
 	 * on screen (WCAG 2.5.3).
 	 */
 	actionName: string;
+	/**
+	 * The link's state, for one that stays in the page (a work's passages,
+	 * 12.5i-2: `IN_PAGE_NAVIGATION`); none for the typing page.
+	 */
+	actionState?: unknown;
 }
 
 /**
@@ -42,6 +47,7 @@ export function ContentCard({
 	to,
 	actionLabel,
 	actionName,
+	actionState,
 }: ContentCardProps) {
 	return (
 		<article className={CARD_CLASSES.card}>
@@ -54,6 +60,7 @@ export function ContentCard({
 			)}
 			<Link
 				to={to}
+				state={actionState}
 				aria-label={actionName}
 				className={cn(
 					buttonVariants({ variant: 'outline', size: 'sm' }),
