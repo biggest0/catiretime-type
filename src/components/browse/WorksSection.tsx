@@ -78,10 +78,11 @@ interface WorksSectionProps {
  * poems' "2 poems") and See the Passages (12.5i-2: 2a). **A work's
  * passages** (1a: the work in the
  * address, `&work=…`, reached from its card's title since 12.5i-2c), in
- * order, 50 a page (the backend's most): the work and its author in the
- * section's description's place ("Notes from the Third Floor, by Mara
- * Quill", once a passage names them; owner, after 12.5i-2c), "← Back to
- * Prose" or "← Back to Poems" under it ("All works" until then, read as
+ * order, 50 a page (the backend's most): **the work's title as the
+ * section's heading, its author in the description's place** (once a
+ * passage names them; owner, after 12.5i-2c: "lets make the header the
+ * title"; the section's own name and description until then), "← Back to
+ * Prose" or "← Back to Poems" under them ("All works" until then, read as
  * all works by the author), then each passage a card, its own title or
  * "Passage 2" (3a), its length's word, its excerpt with Read More, and
  * Type This to the typing page. The cards are every Browse
@@ -236,8 +237,11 @@ export function WorksSection({ form, work, page }: WorksSectionProps) {
 		passage.title ??
 		t('PAGES.BROWSE.PASSAGE_NUMBER', { number: passage.position });
 
-	// the work shown, as its passages name it (none for a work with none)
-	const named = passageList[0];
+	// the work shown, as its passages name it (none for a work with none,
+	// or while they're on their way): its title the heading, its author the
+	// description's place (owner, after 12.5i-2c: "lets make the header the
+	// title"; the navigator and Back say which section it is)
+	const named = work !== null ? passageList[0] : undefined;
 
 	return (
 		<section aria-labelledby={words.section} className="mt-10 max-w-3xl">
@@ -248,18 +252,10 @@ export function WorksSection({ form, work, page }: WorksSectionProps) {
 				tabIndex={-1}
 				className="text-2xl text-foreground"
 			>
-				{t(words.title)}
+				{named ? named.workTitle : t(words.title)}
 			</h2>
-			{/* the section's description; on a work's passages, the work and
-			    its author in its place once a passage names them (owner, after
-			    12.5i-2c: "that is enough") */}
 			<p className="mt-1 text-foreground-secondary">
-				{work !== null && named
-					? t('PAGES.BROWSE.WORK_BY', {
-							title: named.workTitle,
-							author: named.author,
-						})
-					: t(words.hint)}
+				{named ? named.author : t(words.hint)}
 			</p>
 			{/* the way back to the works, an arrow before it (owner: "All works"
 			    read as all works by the author) */}

@@ -1001,7 +1001,7 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		).toHaveAttribute('href', `/browse/?section=prose&work=${NOTES}#prose`);
 	});
 
-	it("shows a work's passages in order from its title, the work named in the description's place, then the works again from Back (owner, 12.5i-2: 1a; 12.5i-2c; after it)", async () => {
+	it("shows a work's passages in order from its title, the work's title the heading and its author under it, then the works again from Back (owner, 12.5i-2: 1a; 12.5i-2c; after it)", async () => {
 		const user = userEvent.setup();
 		const asked = serveLibrary();
 		renderBrowse('/browse/?section=prose');
@@ -1021,20 +1021,22 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		const sent = requestsTo(asked, '/api/typing/passages').at(-1)!.searchParams;
 		expect(sent.get('workId')).toBe(NOTES);
 		expect(sent.get('limit')).toBe('50');
-		// the work and its author in the section's description's place
-		// (owner, after 12.5i-2c: "the description for the general Prose or
-		// poem is no longer needed")
+		// the work's title is the section's heading, its author under it, in
+		// the description's place (owner, after 12.5i-2c: "lets make the header
+		// the title"; the section is in the navigator, and Back says it)
 		const heading = screen.getByRole('heading', {
 			level: 2,
-			name: en.TYPING.KIND_PROSE,
+			name: 'Notes from the Third Floor',
 		});
-		expect(heading.nextElementSibling!.textContent).toBe(
-			en.PAGES.BROWSE.WORK_BY.replace(
-				'{{title}}',
-				'Notes from the Third Floor'
-			).replace('{{author}}', 'Mara Quill')
-		);
+		expect(heading.nextElementSibling!.textContent).toBe('Mara Quill');
+		expect(
+			screen.queryByRole('heading', { level: 2, name: en.TYPING.KIND_PROSE })
+		).toBeNull();
 		expect(screen.queryByText(en.TYPING.KIND_PROSE_HINT)).toBeNull();
+		// the section names itself by it
+		expect(heading.closest('section')).toHaveAccessibleName(
+			'Notes from the Third Floor'
+		);
 		// the list changed under the pointer: focus on the section's heading
 		await waitFor(() => expect(heading).toHaveFocus());
 
@@ -1048,6 +1050,9 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		await user.click(back);
 		await waitFor(() => expect(cardTitles()).toHaveLength(3));
 		expect(cardTitles()[0]).toBe('Letters to the Fourth Floor');
+		expect(
+			screen.getByRole('heading', { level: 2, name: en.TYPING.KIND_PROSE })
+		).toBeInTheDocument();
 		expect(screen.getByText(en.TYPING.KIND_PROSE_HINT)).toBeInTheDocument();
 		expect(
 			screen.queryByRole('link', { name: en.PAGES.BROWSE.BACK_TO_PROSE })
@@ -1118,16 +1123,23 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 			screen.getByRole('link', { name: en.PAGES.BROWSE.BACK_TO_POEMS })
 		).toHaveAttribute('href', '/browse/?section=poems#poems');
 		expect(
+			screen.getByRole('heading', { level: 2, name: 'Small Hours' })
+		).toBeInTheDocument();
+		expect(
 			screen.getByRole('link', { name: /^Type This: The Kettle/ })
 		).toHaveAttribute('href', `/?kind=poem&id=${PASSAGES[1]._id}`);
 	});
 
-	it("says a work has no passages yet, with the way back, the section's description kept (no passage names the work)", async () => {
+	it("says a work has no passages yet, with the way back, the section's heading and description kept (no passage names the work)", async () => {
 		serveLibrary();
 		renderBrowse(`/browse/?section=prose&work=${EMPTY_WORK}`);
 
 		expect(
 			await screen.findByText(en.PAGES.BROWSE.PASSAGES_EMPTY)
+		).toBeInTheDocument();
+		// no passage names the work: the section's heading and description
+		expect(
+			screen.getByRole('heading', { level: 2, name: en.TYPING.KIND_PROSE })
 		).toBeInTheDocument();
 		expect(screen.getByText(en.TYPING.KIND_PROSE_HINT)).toBeInTheDocument();
 		expect(
@@ -1207,8 +1219,15 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 
 		await act(() => i18n.changeLanguage('fr'));
 
+		// the work's own title, in its own language; the page's words French
 		expect(
-			screen.getByRole('heading', { level: 2, name: fr.TYPING.KIND_PROSE })
+			screen.getByRole('heading', {
+				level: 2,
+				name: 'Notes from the Third Floor',
+			})
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole('link', { name: fr.PAGES.BROWSE.BACK_TO_PROSE })
 		).toBeInTheDocument();
 		expect(cardTitles()[0]).toBe('The First Morning');
 		// every request for its passages in its own language (the French

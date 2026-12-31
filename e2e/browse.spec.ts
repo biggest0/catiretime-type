@@ -319,9 +319,10 @@ test("Prose lists its works, each with its first passage, Read More opening it; 
 		new RegExp(`/browse/\\?section=prose&work=${NOTES.work_id}#prose$`)
 	);
 	await expect.poll(() => titlesShown(page)).toEqual([NOTES.title, second]);
+	// the work's title the heading (owner, after 12.5i-2c), focused
 	const heading = page.getByRole('heading', {
 		level: 2,
-		name: en.TYPING.KIND_PROSE,
+		name: NOTES.work_title,
 	});
 	await expect(heading).toBeFocused();
 	const top = await heading.evaluate(
@@ -331,14 +332,11 @@ test("Prose lists its works, each with its first passage, Read More opening it; 
 		.getByRole('banner')
 		.evaluate((element) => element.getBoundingClientRect().bottom);
 	expect(top).toBeGreaterThanOrEqual(headerBottom);
-	// the work named in the description's place, and the way back (owner,
+	// its author in the description's place, and the way back (owner,
 	// after 12.5i-2c)
 	await expect(page.getByText(en.TYPING.KIND_PROSE_HINT)).toHaveCount(0);
 	await expect(heading.locator('xpath=following-sibling::p[1]')).toHaveText(
-		en.PAGES.BROWSE.WORK_BY.replace('{{title}}', NOTES.work_title).replace(
-			'{{author}}',
-			NOTES.author
-		)
+		NOTES.author
 	);
 	await expect(
 		page.getByRole('link', { name: en.PAGES.BROWSE.BACK_TO_PROSE })
@@ -400,8 +398,12 @@ test("a language switch keeps a work's passages in its own language, at the Fren
 	await expect(page).toHaveURL(
 		new RegExp(`/fr/browse/\\?section=prose&work=${NOTES.work_id}$`)
 	);
+	// the work's own title still, the page's words French
 	await expect(
-		page.getByRole('heading', { level: 2, name: fr.TYPING.KIND_PROSE })
+		page.getByRole('heading', { level: 2, name: NOTES.work_title })
+	).toBeVisible();
+	await expect(
+		page.getByRole('link', { name: fr.PAGES.BROWSE.BACK_TO_PROSE })
 	).toBeVisible();
 	expect(await titlesShown(page)).toEqual([
 		NOTES.title,
