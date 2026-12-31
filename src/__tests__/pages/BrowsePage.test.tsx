@@ -8,6 +8,7 @@ import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
 import BrowsePage from '@/pages/BrowsePage';
+import { CARD_CLASSES } from '@/components/typing/content/cardClasses';
 import type { ArticleInfoDTO } from '@/types/articleDto';
 import type { QuoteDTO } from '@/types/quoteDto';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
@@ -390,11 +391,14 @@ describe('BrowsePage, the Quotes section (plan 12.5i)', () => {
 		expect(quotesShown()[0]).toBe(QUOTES[0].text);
 		const card = document.querySelectorAll('blockquote')[0].closest('article')!;
 		const quote = card.querySelector('blockquote')!;
-		// the work and its year above the quote (owner: "the title belongs
-		// above the text")
-		const work = within(card).getByText('Small Hours');
-		expect(work.tagName).toBe('CITE');
-		expect(work.parentElement).toHaveTextContent(/^Small Hours \(1908\)$/);
+		// the work and its year above the quote, the card's title as an
+		// article's is (owner: "the title belongs above the text"; then "it
+		// should be consistent")
+		const work = within(card).getByRole('heading', { level: 3 });
+		expect(work).toHaveTextContent(/^Small Hours \(1908\)$/);
+		expect(work.querySelector('cite')).toHaveTextContent('Small Hours');
+		// upright, as an article's title (owner: "not italized")
+		expect(work.querySelector('cite')).toHaveClass('not-italic');
 		expect(
 			work.compareDocumentPosition(quote) & Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
@@ -417,7 +421,6 @@ describe('BrowsePage, the Quotes section (plan 12.5i)', () => {
 			expect(tag).toHaveClass('text-foreground-secondary', 'underline');
 			expect(tag).not.toHaveClass('text-brand');
 		}
-		expect(work.closest('p')).toHaveClass('text-foreground-secondary');
 		const typeThis = within(card).getByRole('link', {
 			name: en.PAGES.BROWSE.TYPE_THIS_NAMED.replace(
 				'{{title}}',
@@ -427,6 +430,44 @@ describe('BrowsePage, the Quotes section (plan 12.5i)', () => {
 		expect(typeThis).toHaveAttribute(
 			'href',
 			`/?kind=quote&id=${QUOTES[0]._id}`
+		);
+		// at the card's start, as an article's (owner: "we'll just keep on
+		// the left side for now as the entire column is left sided")
+		expect(typeThis.parentElement).toBe(card);
+	});
+
+	it('gives a quote card the look of a news card: its room, its title, its body and their gaps (owner, after 12.5i-1: "it should be consistent")', async () => {
+		serveQuotes();
+		const news = renderBrowse();
+		await screen.findByText('Story 1');
+		const article = document.querySelector('main article')!;
+		const [details, summary] = article.querySelectorAll('p');
+		expect(article).toHaveClass(...CARD_CLASSES.card.split(' '));
+		expect(article.querySelector('h3')).toHaveClass(
+			...CARD_CLASSES.title.split(' ')
+		);
+		// the title's block: its category and date tight under it, then the
+		// body (owner: "clear blocks of title and text")
+		expect(details).toHaveClass(CARD_CLASSES.small);
+		expect(summary).toHaveClass(CARD_CLASSES.body, CARD_CLASSES.bodyGap);
+		expect(article.querySelector('a')).toHaveClass(CARD_CLASSES.action);
+		news.unmount();
+
+		renderBrowse('/browse/?section=quotes');
+		await waitFor(() => expect(quotesShown()).toHaveLength(10));
+		const card = document.querySelector<HTMLElement>('main article')!;
+		const quote = card.querySelector('blockquote')!;
+		expect(card).toHaveClass(...CARD_CLASSES.card.split(' '));
+		expect(card.querySelector('h3')).toHaveClass(
+			...CARD_CLASSES.title.split(' ')
+		);
+		// the quote is the body, as the summary is: not the title's size
+		expect(quote).toHaveClass(CARD_CLASSES.body, CARD_CLASSES.bodyGap);
+		expect(quote).not.toHaveClass('text-lg');
+		// the quote's block: its tags and author tight under it
+		expect(quote.nextElementSibling).toHaveClass(CARD_CLASSES.small);
+		expect(within(card).getByRole('link', { name: /^Type This/ })).toHaveClass(
+			CARD_CLASSES.action
 		);
 	});
 

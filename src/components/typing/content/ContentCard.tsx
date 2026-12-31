@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { LuArrowRight } from 'react-icons/lu';
 import { Link, type To } from 'react-router-dom';
 
+import { CARD_CLASSES } from '@/components/typing/content/cardClasses';
 import { buttonVariants } from '@/components/ui/buttonVariants';
 import { cn } from '@/lib/utils';
 
@@ -43,16 +44,20 @@ export function ContentCard({
 	actionName,
 }: ContentCardProps) {
 	return (
-		<article className="border-t border-border-subtle py-5">
-			<h3 className="text-lg text-foreground">{title}</h3>
-			<p className="mt-1 text-sm text-muted-foreground">{details}</p>
-			{summary && <p className="mt-2 text-foreground-secondary">{summary}</p>}
+		<article className={CARD_CLASSES.card}>
+			<h3 className={CARD_CLASSES.title}>{title}</h3>
+			<p className={cn(CARD_CLASSES.small, 'text-sm text-muted-foreground')}>
+				{details}
+			</p>
+			{summary && (
+				<p className={cn(CARD_CLASSES.bodyGap, CARD_CLASSES.body)}>{summary}</p>
+			)}
 			<Link
 				to={to}
 				aria-label={actionName}
 				className={cn(
 					buttonVariants({ variant: 'outline', size: 'sm' }),
-					'mt-3'
+					CARD_CLASSES.action
 				)}
 			>
 				{actionLabel}
