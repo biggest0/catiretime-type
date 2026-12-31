@@ -256,17 +256,24 @@ test("a line under the navigator, the header line's own, between Browse's top an
 	});
 	expect(line).toEqual({ width: '2px', colour: headerLine });
 
-	// under the navigator, above the section's heading
+	// as wide as the sections' column (owner, after 12.5i-2c: "just the width
+	// of the column of the sections"), the navigator 12 px above it ("a
+	// closer tie"), the section's heading below it
 	const top = nav.locator('xpath=..');
 	const news = page.getByRole('heading', {
 		level: 2,
 		name: en.PAGES.BROWSE.ARTICLE.TITLE,
 	});
-	expect(await spaceBetween(nav, news)).toBeGreaterThan(0);
 	const topBox = (await top.boundingBox())!;
 	const navBox = (await nav.boundingBox())!;
 	const newsBox = (await news.boundingBox())!;
-	expect(topBox.y + topBox.height).toBeGreaterThan(navBox.y + navBox.height);
+	const sectionBox = (await news.locator('xpath=..').boundingBox())!;
+	expect(topBox.x).toBe(sectionBox.x);
+	expect(topBox.width).toBe(sectionBox.width);
+	// its bottom less the 2 px line is the navigator's room under it
+	expect(
+		Math.round(topBox.y + topBox.height - 2 - (navBox.y + navBox.height))
+	).toBe(12);
 	expect(topBox.y + topBox.height).toBeLessThan(newsBox.y);
 });
 

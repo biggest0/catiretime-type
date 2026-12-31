@@ -106,6 +106,10 @@ describe('BrowsePage, its top (after plan 12.5i-2c)', () => {
 		});
 		const top = nav.parentElement!;
 		expect(top).toHaveClass('border-b-2', 'border-border-subtle');
+		// the sections' column wide, not the page's (owner: "just the width of
+		// the column of the sections"), the navigator close above the line
+		// ("a closer tie")
+		expect(top).toHaveClass('max-w-3xl', 'pb-3');
 		// the title and its description above the line, with the navigator
 		expect(top).toContainElement(screen.getByRole('heading', { level: 1 }));
 		expect(top).toContainElement(screen.getByText(en.SEO.BROWSE.DESCRIPTION));

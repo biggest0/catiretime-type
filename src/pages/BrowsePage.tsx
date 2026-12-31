@@ -57,8 +57,10 @@ export default function BrowsePage() {
 			/>
 			{/* the page's top: its title, description and navigator, set apart
 			    from the section shown by the header's own line (owner, after
-			    12.5i-2c: "a border like the one separating the header") */}
-			<div className="border-b-2 border-border-subtle pb-6">
+			    12.5i-2c: "a border like the one separating the header"), as wide
+			    as the sections' column, the navigator close above it (owner: "a
+			    closer tie that those 4 are what determines the section") */}
+			<div className="max-w-3xl border-b-2 border-border-subtle pb-3">
 				<SectionHeader title={t('SEO.BROWSE.TITLE')} as="h1" />
 				<p className="max-w-2xl text-foreground-secondary">
 					{t('SEO.BROWSE.DESCRIPTION')}
