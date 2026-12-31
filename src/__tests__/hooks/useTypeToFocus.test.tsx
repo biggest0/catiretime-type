@@ -11,7 +11,8 @@ interface TestPageProps {
 /**
  * A page with the hook and something of each kind to put focus on: a
  * heading, a link, a button, a text field, two dropdowns (one that passes
- * its letters to the text), a menu, a dialog and an editable area.
+ * its letters to the text), a menu, a dropdown's open list, a dialog and
+ * an editable area, and a list and a dialog on their way out.
  *
  * @param props - What the hook calls.
  * @returns The page.
@@ -45,6 +46,20 @@ function TestPage({ focusField }: TestPageProps) {
 			<div role="menu">
 				<div role="menuitem" tabIndex={-1}>
 					English
+				</div>
+			</div>
+			{/* base-ui's Select, open: its list, focused while it's open */}
+			<div role="listbox" aria-label="Lessons" tabIndex={-1}>
+				<div role="option" aria-selected="true">
+					1. Home row
+				</div>
+			</div>
+			{/* base-ui marks a list closing after a choice so, on its popup */}
+			<div data-ending-style="">
+				<div role="listbox" aria-label="Closing list" tabIndex={-1}>
+					<div role="option" aria-selected="true">
+						7. E and I
+					</div>
 				</div>
 			</div>
 			<div role="dialog" aria-label="Menu">
@@ -114,6 +129,10 @@ describe('useTypeToFocus', () => {
 			'a menu (it jumps to an item by its letter)',
 			() => screen.getByRole('menuitem'),
 		],
+		[
+			"a dropdown's open list (it jumps to an option by its letter)",
+			() => screen.getByRole('listbox', { name: 'Lessons' }),
+		],
 		['a dialog', () => screen.getByRole('button', { name: 'In the dialog' })],
 		['an editable area', () => screen.getByRole('textbox', { name: 'Notes' })],
 	])('leaves the letter to %s', (_, get) => {
@@ -149,6 +168,18 @@ describe('useTypeToFocus', () => {
 		// Esc, then a key at once: focus is still in the fading dialog, and
 		// that key was lost (measured in all three browsers)
 		fireEvent.keyDown(button, { key: 'a' });
+
+		expect(focusField).toHaveBeenCalledOnce();
+	});
+
+	it("sends a letter typed on a dropdown's list on its way out to the field (plan 12.5e)", () => {
+		const { focusField } = renderPage();
+		const list = screen.getByRole('listbox', { name: 'Closing list' });
+		list.focus();
+
+		// a lesson chosen, then a key at once: focus is still on the closing
+		// list, and that key was lost (measured in all three browsers)
+		fireEvent.keyDown(list, { key: 'a' });
 
 		expect(focusField).toHaveBeenCalledOnce();
 	});

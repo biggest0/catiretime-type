@@ -2,17 +2,25 @@ import { useEffect } from 'react';
 
 /**
  * Where focus keeps its letters: a text field, an editable area, a
- * dropdown or a menu (each jumps to an item by its letter) or a dialog. A
- * link or a button uses no letters. A dropdown marked
+ * dropdown, its open list or a menu (each jumps to an item by its letter)
+ * or a dialog. A link or a button uses no letters. A dropdown marked
  * `data-letters-to-text` passes them on, a native `select` or a combobox
  * button (the typing page's kind, plan 11g-3a, base-ui's Select since
  * 0.7.1: a visitor starting to type would switch kinds by their first
- * letters). A dialog on its way out (base-ui's `data-ending-style`, while it
- * fades after Esc, about 200 ms) no longer keeps them: focus is still in
- * it, and a key typed at once was lost (plan 10b, measured in all three).
+ * letters).
  */
 const TAKES_TYPING =
-	'input, textarea, select:not([data-letters-to-text]), [contenteditable]:not([contenteditable="false"]), [role="menu"], [role="listbox"], [role="combobox"]:not([data-letters-to-text]), [role="dialog"]:not([data-ending-style]), [role="alertdialog"]:not([data-ending-style])';
+	'input, textarea, select:not([data-letters-to-text]), [contenteditable]:not([contenteditable="false"]), [role="menu"], [role="listbox"], [role="combobox"]:not([data-letters-to-text]), [role="dialog"], [role="alertdialog"]';
+
+/**
+ * Where something is on its way out: base-ui's `data-ending-style`, while
+ * it fades, about 200 ms. Focus is still in it, and a key typed at once
+ * was lost (measured in all three browsers): a dialog after Esc (plan
+ * 10b), a dropdown's list after a choice (12.5e: a lesson chosen, then
+ * typing; the kind's list too, since 0.7.1). So it keeps no letters,
+ * whatever holds focus in it.
+ */
+const LEAVING = '[data-ending-style]';
 
 /**
  * Whether a key types a letter (or a digit, or a sign): one character
@@ -36,12 +44,15 @@ export function typesCharacter(
 
 /**
  * Whether focus is somewhere that keeps its letters (`TAKES_TYPING`), the
- * typing field itself included.
+ * typing field itself included, and isn't on its way out (`LEAVING`).
  *
  * @returns `true` when a letter typed now belongs where focus is.
  */
 function focusTakesTyping(): boolean {
-	return document.activeElement?.closest(TAKES_TYPING) != null;
+	const focused = document.activeElement;
+	return (
+		focused?.closest(TAKES_TYPING) != null && focused.closest(LEAVING) == null
+	);
 }
 
 /**
