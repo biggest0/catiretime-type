@@ -176,6 +176,24 @@ test("a quote typed from Browse's Quotes, its author's quotes a click away (owne
 		.toBe(mara.text);
 });
 
+test("a quote's credit: its translator in its title, before the year, the author alone, its line only on hover (owner, after 12.5i-2: A)", async ({
+	page,
+}) => {
+	await stubQuoteList(page);
+	const translated = TEST_QUOTES[1];
+	await page.goto('/browse/?section=quotes');
+	const card = page.locator('main article', { hasText: translated.text });
+
+	await expect(card.getByRole('heading', { level: 3 })).toHaveText(
+		`${translated.work_title}, ${en.TYPING.CREDIT_TRANSLATOR.replace('{{translator}}', translated.translator)} (${translated.year})`
+	);
+	const author = card.getByRole('link', { name: translated.author });
+	await expect(author.locator('xpath=..')).toHaveText(translated.author);
+	await expect(author).toHaveCSS('text-decoration-line', 'none');
+	await author.hover();
+	await expect(author).toHaveCSS('text-decoration-line', 'underline');
+});
+
 test('the French page writes the categories and dates in French', async ({
 	page,
 }) => {
