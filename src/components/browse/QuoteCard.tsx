@@ -30,21 +30,26 @@ interface QuoteCardProps {
  * A quote in Browse's list (plan 12.5i; owner: 3a; laid out after 12.5i-1),
  * with an article's card's look (`CARD_CLASSES`; owner: "it should be
  * consistent"): the work it's from as the card's title (owner: "the title
- * belongs above the text": an `h3`, upright in a `<cite>`, its year after
- * it), the quote itself as its body, whole (quotes are short), apart from
- * the title, then one row tight under it (a quote's block, as an article's
- * title and its details are one: owner, "clear blocks of title and
- * text"), its tags on the left and its author on the right (owner: "the author
- * can be bottom right while the tags are on the left"; the translator
- * after the author, and the year when there's no work), then Type This at
- * the card's start, as an article's (owner: "we'll just keep on the left
- * side for now as the entire column is left sided"). The author and each
- * tag are links to the quotes sharing them (2a), as the page's own change:
- * the list changes under the pointer, so they go to the section's heading
- * (`#quotes`), which takes focus and is scrolled into view. The tags are
- * drawn in the body's grey, quieter than the author's amber (owner: "the
- * same color as the cite element text", grey when it was asked), underlined
- * still: what says they're links.
+ * belongs above the text": an `h3`, upright in a `<cite>`, then its
+ * translator and its year, a translation's: owner, after 12.5i-2, A:
+ * "Meditations, translated by George Long (1862)"), the quote itself as
+ * its body, whole (quotes are short), apart from the title, then one row
+ * tight under it (a quote's block, as an article's title and its details
+ * are one: owner, "clear blocks of title and text"), its tags on the left
+ * and its author on the right (owner: "the author can be bottom right
+ * while the tags are on the left"), then Type This at the card's start,
+ * as an article's (owner: "we'll just keep on the left side for now as
+ * the entire column is left sided"). The author and each tag are links to
+ * the quotes sharing them (2a), as the page's own change: the list changes
+ * under the pointer, so they go to the section's heading (`#quotes`),
+ * which takes focus and is scrolled into view. The tags are drawn in the
+ * body's grey, underlined: what says they're links (owner: "the same
+ * color as the cite element text"). **The author stands alone, amber, its
+ * line only on hover** (owner, after 12.5i-2: amber and underlined, it
+ * looked like the navigator's section shown), as the typing page's credit
+ * link: with no text beside it, its colour can't be taken for the text's
+ * (WCAG 1.4.1), so the translator and year moved into the title. A quote
+ * with no work shows neither here; the typing page's credit does.
  *
  * @param props - The quote, its filters' and its typing page's addresses,
  *   and Type This's name.
@@ -62,11 +67,14 @@ export function QuoteCard({
 
 	return (
 		<article className={CARD_CLASSES.card}>
-			{/* the card's title, as an article's: the work, its year after it */}
+			{/* the card's title, as an article's: the work, its translator and
+			    year after it (the year a translation's) */}
 			{quote.workTitle && (
 				<h3 className={CARD_CLASSES.title}>
 					{/* upright, as an article's title (owner: "not italized") */}
 					<cite className="not-italic">{quote.workTitle}</cite>
+					{quote.translator &&
+						`, ${t('TYPING.CREDIT_TRANSLATOR', { translator: quote.translator })}`}
 					{year}
 				</h3>
 			)}
@@ -105,21 +113,15 @@ export function QuoteCard({
 						))}
 					</ul>
 				)}
+				{/* alone, so its amber can't be taken for text beside it */}
 				<p className="ml-auto text-right">
 					<Link
 						to={authorAddress}
 						state={IN_PAGE_NAVIGATION}
-						className={TEXT_LINK}
+						className={cn(TEXT_LINK, 'no-underline hover:underline')}
 					>
 						{quote.author}
 					</Link>
-					{quote.translator && (
-						<>
-							,{' '}
-							{t('TYPING.CREDIT_TRANSLATOR', { translator: quote.translator })}
-						</>
-					)}
-					{!quote.workTitle && year}
 				</p>
 			</div>
 			{/* at the card's start, as an article's */}

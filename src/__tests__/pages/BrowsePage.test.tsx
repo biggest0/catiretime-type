@@ -277,13 +277,16 @@ describe('BrowsePage, the News section (plan 11f)', () => {
  * 15 quotes in the backend's order (by author): 8 by Jules Arden, then 7
  * by Mara Quill, original lines; every third about tea and the morning,
  * three others about the night, the rest about tea (12 about tea: two
- * pages); every other from a work with its year.
+ * pages); every other from a work with its year; the third's translated,
+ * and the fourth, from no work, has a year and a translator.
  */
 const QUOTES: QuoteDTO[] = Array.from({ length: 15 }, (_, i) => ({
 	_id: `10000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
 	text: `The kettle sang its song number ${i + 1} at dawn, and nobody minded.`,
 	author: i < 8 ? 'Jules Arden' : 'Mara Quill',
 	...(i % 2 === 0 ? { work_title: 'Small Hours', year: 1908 } : {}),
+	...(i === 2 ? { translator: 'Ida Fenwick' } : {}),
+	...(i === 3 ? { year: 1911, translator: 'Ida Fenwick' } : {}),
 	lang: 'en',
 	tags: i % 3 === 0 ? ['tea', 'morning'] : i % 4 === 1 ? ['night'] : ['tea'],
 	length: 'short',
@@ -415,6 +418,11 @@ describe('BrowsePage, the Quotes section (plan 12.5i)', () => {
 			tags.compareDocumentPosition(author) & Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
 		expect(author.closest('p')).toHaveClass('ml-auto', 'text-right');
+		// the author alone, amber, its line only on hover (owner, after
+		// 12.5i-2: "the author does not need an underline"; A)
+		expect(author.closest('p')).toHaveTextContent(/^Jules Arden$/);
+		expect(author).toHaveClass('text-brand', 'no-underline', 'hover:underline');
+		expect(author).not.toHaveClass('underline');
 		// the tags in the work's grey, quieter than the author's amber (owner,
 		// after 12.5i-1: "the same color as the cite element text"), still
 		// underlined: what says they're links
@@ -472,7 +480,24 @@ describe('BrowsePage, the Quotes section (plan 12.5i)', () => {
 		);
 	});
 
-	it('gives a quote with no work no line above it, its year after the author', async () => {
+	it("puts a translated quote's translator in its title, before the year, which is the translation's (owner, after 12.5i-2: A)", async () => {
+		serveQuotes();
+		renderBrowse('/browse/?section=quotes');
+		await waitFor(() => expect(quotesShown()).toHaveLength(10));
+
+		// QUOTES[2]: Small Hours, 1908, translated
+		const card = document.querySelectorAll('blockquote')[2].closest('article')!;
+		const title = within(card).getByRole('heading', { level: 3 });
+		expect(title).toHaveTextContent(
+			`Small Hours, ${en.TYPING.CREDIT_TRANSLATOR.replace('{{translator}}', 'Ida Fenwick')} (1908)`
+		);
+		expect(title.querySelector('cite')).toHaveTextContent(/^Small Hours$/);
+		expect(
+			within(card).getByRole('link', { name: 'Jules Arden' }).closest('p')
+		).toHaveTextContent(/^Jules Arden$/);
+	});
+
+	it('gives a quote with no work no line above it, and the author alone: no year or translator', async () => {
 		serveQuotes();
 		renderBrowse('/browse/?section=quotes');
 		await waitFor(() => expect(quotesShown()).toHaveLength(10));
@@ -481,6 +506,17 @@ describe('BrowsePage, the Quotes section (plan 12.5i)', () => {
 		const card = document.querySelectorAll('blockquote')[1].closest('article')!;
 		expect(card.querySelector('cite')).toBeNull();
 		expect(card.firstElementChild?.tagName).toBe('BLOCKQUOTE');
+		// QUOTES[3]: no work, a year and a translator, shown on the typing
+		// page only (its credit), so the author stands alone
+		const dated = document
+			.querySelectorAll('blockquote')[3]
+			.closest('article')!;
+		expect(dated.querySelector('h3')).toBeNull();
+		expect(
+			within(dated).getByRole('link', { name: 'Jules Arden' }).closest('p')
+		).toHaveTextContent(/^Jules Arden$/);
+		expect(dated).not.toHaveTextContent('1911');
+		expect(dated).not.toHaveTextContent('Ida Fenwick');
 	});
 
 	it("shows an author's quotes from a quote's credit, then all of them again (owner, 12.5i: 2a)", async () => {
