@@ -43,8 +43,12 @@ interface QuoteCardProps {
  * the quotes sharing them (2a), as the page's own change: the list changes
  * under the pointer, so they go to the section's heading (`#quotes`),
  * which takes focus and is scrolled into view. The tags are drawn in the
- * body's grey, underlined: what says they're links (owner: "the same
- * color as the cite element text"). **The author stands alone, amber, its
+ * body's grey (owner: "the same color as the cite element text"), **each
+ * in a subtle box** (owner, after 12.5i-2: "a subtle block for each tag
+ * word"): the muted fill, no line; the box is what says it's a control,
+ * and in forced colours, where a fill vanishes, a border draws it. The
+ * row is 12 px under the quote, more than a small line's 4 (owner: "space
+ * the tag line a bit more"). **The author stands alone, amber, its
  * line only on hover** (owner, after 12.5i-2: amber and underlined, it
  * looked like the navigator's section shown), as the typing page's credit
  * link: with no text beside it, its colour can't be taken for the text's
@@ -88,24 +92,23 @@ export function QuoteCard({
 				<p>{quote.text}</p>
 			</blockquote>
 			{/* one row: the tags on the left, the author on the right; the author
-			    under the tags where the row is too narrow for both */}
-			<div
-				className={cn(
-					CARD_CLASSES.small,
-					'flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-foreground-secondary'
-				)}
-			>
+			    under the tags where the row is too narrow for both. 12 px under
+			    the quote, not a small line's 4: the boxes need the room */}
+			<div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 text-sm text-foreground-secondary">
 				{quote.tags.length > 0 && (
 					<ul
 						aria-label={t('PAGES.BROWSE.QUOTE_TAGS')}
-						className="flex flex-wrap gap-x-3 gap-y-1"
+						className="flex flex-wrap gap-2"
 					>
 						{quote.tags.map((tag) => (
 							<li key={tag}>
+								{/* a subtle box: the muted fill, the body's grey, darker
+								    on hover; a border in forced colours, where the fill
+								    vanishes */}
 								<Link
 									to={tagAddress(tag)}
 									state={IN_PAGE_NAVIGATION}
-									className={cn(TEXT_LINK, 'text-foreground-secondary')}
+									className="inline-block rounded-md bg-muted px-2 py-0.5 text-foreground-secondary transition-colors hover:text-foreground forced-colors:border"
 								>
 									{tag}
 								</Link>

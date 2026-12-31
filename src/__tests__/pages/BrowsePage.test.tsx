@@ -424,12 +424,22 @@ describe('BrowsePage, the Quotes section (plan 12.5i)', () => {
 		expect(author).toHaveClass('text-brand', 'no-underline', 'hover:underline');
 		expect(author).not.toHaveClass('underline');
 		// the tags in the work's grey, quieter than the author's amber (owner,
-		// after 12.5i-1: "the same color as the cite element text"), still
-		// underlined: what says they're links
+		// after 12.5i-1: "the same color as the cite element text"), each in a
+		// subtle box, no line, no sign (owner, after 12.5i-2: "a subtle block
+		// for each tag word"), named by its tag
 		for (const tag of within(tags).getAllByRole('link')) {
-			expect(tag).toHaveClass('text-foreground-secondary', 'underline');
+			expect(tag).toHaveClass(
+				'bg-muted',
+				'rounded-md',
+				'text-foreground-secondary'
+			);
+			expect(tag).not.toHaveClass('underline');
 			expect(tag).not.toHaveClass('text-brand');
+			expect(tag.children).toHaveLength(0);
 		}
+		expect(within(tags).getByRole('link', { name: 'tea' })).toHaveTextContent(
+			/^tea$/
+		);
 		const typeThis = within(card).getByRole('link', {
 			name: en.PAGES.BROWSE.TYPE_THIS_NAMED.replace(
 				'{{title}}',
@@ -473,8 +483,10 @@ describe('BrowsePage, the Quotes section (plan 12.5i)', () => {
 		// the quote is the body, as the summary is: not the title's size
 		expect(quote).toHaveClass(CARD_CLASSES.body, CARD_CLASSES.bodyGap);
 		expect(quote).not.toHaveClass('text-lg');
-		// the quote's block: its tags and author tight under it
-		expect(quote.nextElementSibling).toHaveClass(CARD_CLASSES.small);
+		// its tags and author under it, with more room than a small line's
+		// (owner, after 12.5i-2: "space the tag line a bit more")
+		expect(quote.nextElementSibling).toHaveClass('mt-3');
+		expect(quote.nextElementSibling).not.toHaveClass(CARD_CLASSES.small);
 		expect(within(card).getByRole('link', { name: /^Type This/ })).toHaveClass(
 			CARD_CLASSES.action
 		);
