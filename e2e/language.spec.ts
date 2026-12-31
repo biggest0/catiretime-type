@@ -685,6 +685,63 @@ for (const kind of ['practice', 'article', 'quote', 'prose', 'poem'] as const) {
 	});
 }
 
+// The length of quotes and passages (plan 12.5d): four options, too wide
+// for one line in French at 320 px (11 px in Classic, 33 in Modern,
+// measured), so they wrap two by two there (owner, 12.5d); in English they
+// keep to one line.
+for (const visualStyle of ['classic', 'modern'] as const) {
+	test(`the lengths wrap two by two at ${NARROWEST} px in French, one line in English (${visualStyle}; plan 12.5d)`, async ({
+		page,
+	}) => {
+		await page.addInitScript(
+			([settingKey, style]) => {
+				localStorage.setItem(
+					settingKey,
+					JSON.stringify({ themeMode: 'light', visualStyle: style })
+				);
+			},
+			[APP_SETTING, visualStyle]
+		);
+		await page.setViewportSize({ width: NARROWEST, height: 760 });
+
+		for (const [path, words] of [
+			['/fr/', fr],
+			['/', en],
+		] as const) {
+			await page.goto(path);
+			await page.evaluate(() => document.fonts.ready);
+			await page.getByRole('button', { name: words.TYPING.SETTINGS }).click();
+			const dialog = page.getByRole('dialog', { name: words.TYPING.SETTINGS });
+			await expect(dialog).toBeVisible();
+
+			const { rows, past } = await dialog
+				.getByRole('radiogroup', { name: words.TYPING.SETTING_LENGTH })
+				.evaluate((group) => {
+					const panel = group.closest('[role="dialog"]')!;
+					const inner = panel.getBoundingClientRect().right - 24;
+					const radios = [...group.querySelectorAll('[role="radio"]')];
+					const tops = radios.map((radio) =>
+						Math.round(radio.getBoundingClientRect().top)
+					);
+					return {
+						// each option's line, from the first
+						rows: tops.map((top) => (tops.indexOf(top) === 0 ? 0 : 1)),
+						past: radios
+							.filter(
+								(radio) => radio.getBoundingClientRect().right > inner + 0.5
+							)
+							.map((radio) => radio.textContent),
+					};
+				});
+
+			expect(past, path).toEqual([]);
+			expect(rows, path).toEqual(path === '/' ? [0, 0, 0, 0] : [0, 0, 1, 1]);
+			await page.keyboard.press('Escape');
+			await expect(dialog).toBeHidden();
+		}
+	});
+}
+
 test(`the typing settings fit at ${NARROWEST} px in French Classic`, async ({
 	page,
 }) => {

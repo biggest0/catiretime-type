@@ -602,9 +602,10 @@ export async function stubQuote(page: Page): Promise<() => URL[]> {
 
 /**
  * Answers the quotes' random route as the backend does (handoff §22): the
- * first `count` of `TEST_QUOTES` in the language asked, none of those left
- * out, matching the search `q` in the text, the author or the work (letter
- * case ignored); 404 `NO_MATCH` when none is left.
+ * first `count` of `TEST_QUOTES` in the language asked, of the length asked
+ * if one is (12.5d), none of those left out, matching the search `q` in the
+ * text, the author or the work (letter case ignored); 404 `NO_MATCH` when
+ * none is left.
  *
  * @param page - The test's page.
  * @returns The requests' addresses, in order.
@@ -619,10 +620,12 @@ export async function stubRandomQuotes(page: Page): Promise<() => URL[]> {
 			const exclude = (url.searchParams.get('exclude') ?? '').split(',');
 			const count = Number(url.searchParams.get('count') ?? 1);
 			const lang = url.searchParams.get('lang') ?? 'en';
+			const length = url.searchParams.get('length');
 			const q = url.searchParams.get('q')?.toLowerCase();
 			const left = TEST_QUOTES.filter(
 				(quote) =>
 					quote.lang === lang &&
+					(!length || quote.length === length) &&
 					!exclude.includes(quote._id) &&
 					(!q ||
 						[quote.text, quote.author, quote.work_title].some((field) =>
@@ -685,7 +688,8 @@ export const TEST_PASSAGES = [
 		form: 'prose',
 		lang: 'en',
 		position: 2,
-		length: 'short',
+		// another length, so the setting picks between them (12.5d)
+		length: 'medium',
 		paragraphs: ['By noon the cat has claimed the sunny stair.'],
 		year: 1911,
 	},
@@ -784,8 +788,8 @@ export async function stubWorkPassages(page: Page): Promise<() => URL[]> {
 
 /**
  * Answers the passages' random route as the backend does (handoff §22):
- * the first `count` of `TEST_PASSAGES` of the form and language asked,
- * none of those left out, matching the search `q` in the title, the work,
+ * the first `count` of `TEST_PASSAGES` of the form and language asked, and
+ * of the length asked if one is (12.5d), none of those left out, matching the search `q` in the title, the work,
  * the author or the text (letter case ignored); 404 `NO_MATCH` when none
  * is left.
  *
@@ -803,11 +807,13 @@ export async function stubRandomPassages(page: Page): Promise<() => URL[]> {
 			const count = Number(url.searchParams.get('count') ?? 1);
 			const lang = url.searchParams.get('lang') ?? 'en';
 			const form = url.searchParams.get('form');
+			const length = url.searchParams.get('length');
 			const q = url.searchParams.get('q')?.toLowerCase();
 			const left = TEST_PASSAGES.filter(
 				(passage) =>
 					passage.lang === lang &&
 					(!form || passage.form === form) &&
+					(!length || passage.length === length) &&
 					!exclude.includes(passage._id) &&
 					(!q ||
 						[
