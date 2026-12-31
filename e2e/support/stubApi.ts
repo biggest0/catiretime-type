@@ -540,7 +540,7 @@ export const TEST_QUOTES = [
 		work_title: 'Notes from the Third Floor',
 		year: 1911,
 		lang: 'en',
-		tags: [],
+		tags: ['cats', 'time'],
 		length: 'short',
 	},
 	{
@@ -551,7 +551,7 @@ export const TEST_QUOTES = [
 		year: 1904,
 		translator: 'Jules Arden',
 		lang: 'en',
-		tags: [],
+		tags: ['time'],
 		length: 'short',
 	},
 	{
@@ -565,6 +565,45 @@ export const TEST_QUOTES = [
 		length: 'short',
 	},
 ] as const;
+
+/**
+ * Answers a page of the quotes' list (`/api/typing/quotes`, Browse, plan
+ * 12.5i) as the backend does: `TEST_QUOTES` in the language asked, by
+ * author, filtered by the exact author and by a tag when asked, the page
+ * asked.
+ *
+ * @param page - The test's page.
+ * @returns The requests' addresses, in order.
+ */
+export async function stubQuoteList(page: Page): Promise<() => URL[]> {
+	const asked: URL[] = [];
+	await page.route(
+		(url) => url.pathname === '/api/typing/quotes',
+		(route) => {
+			const url = new URL(route.request().url());
+			asked.push(url);
+			const lang = url.searchParams.get('lang') ?? 'en';
+			const author = url.searchParams.get('author');
+			const tag = url.searchParams.get('tag');
+			const number = Number(url.searchParams.get('page') ?? 1);
+			const limit = Number(url.searchParams.get('limit') ?? 10);
+			const matching = TEST_QUOTES.filter(
+				(quote) =>
+					quote.lang === lang &&
+					(!author || quote.author === author) &&
+					(!tag || (quote.tags as readonly string[]).includes(tag))
+			).sort((a, b) => a.author.localeCompare(b.author));
+			return route.fulfill({
+				status: 200,
+				json: {
+					quotes: matching.slice((number - 1) * limit, number * limit),
+					count: matching.length,
+				},
+			});
+		}
+	);
+	return () => asked;
+}
 
 /** Where the quotes' random route is (handoff §22). */
 const RANDOM_QUOTES_PATH = '/api/typing/quotes/random';
