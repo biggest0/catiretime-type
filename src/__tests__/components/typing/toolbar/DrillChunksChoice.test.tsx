@@ -10,6 +10,7 @@ import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
 import { isInPageNavigation } from '@/utils/a11y/inPageNavigation';
 import {
+	type DrillLength,
 	type DrillTest,
 	drillQuery,
 	type SeededTest,
@@ -38,13 +39,18 @@ function Address() {
  * Renders the test's dropdown for lesson 7, and the address.
  *
  * @param test - The test shown, or `null` for the lesson as written.
+ * @param onChoose - Told what was chosen, if anything listens.
  * @returns Testing Library's result.
  */
-const renderChoice = (test: SeededTest | null = null) =>
+const renderChoice = (
+	test: SeededTest | null = null,
+	onChoose?: (length: DrillLength | null) => void
+) =>
 	renderWithProviders(
 		<>
 			<DrillChunksChoice
 				test={test}
+				onChoose={onChoose}
 				addressOf={(next: DrillTest | null) => ({
 					search: drillQuery('7', next),
 				})}
@@ -212,5 +218,18 @@ describe('DrillChunksChoice (plan 12.5f)', () => {
 		).toHaveTextContent(
 			fr.TYPING.CHUNKS_RANDOM_other.replace('{{count}}', '25')
 		);
+	});
+
+	it('tells the page what was chosen, so it is remembered (owner, 12.5h: 2a)', async () => {
+		const user = userEvent.setup();
+		const chosen: (DrillLength | null)[] = [];
+		renderChoice({ length: { type: 'chunks', count: 25 }, seed: 5 }, (length) =>
+			chosen.push(length)
+		);
+
+		await chooseChunks(user, seconds(60));
+		await chooseChunks(user, en.TYPING.CHUNKS_AS_WRITTEN);
+
+		expect(chosen).toEqual([{ type: 'time', seconds: 60 }, null]);
 	});
 });

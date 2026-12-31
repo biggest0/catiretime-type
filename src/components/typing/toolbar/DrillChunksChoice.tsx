@@ -26,6 +26,11 @@ interface DrillChunksChoiceProps {
 	 * choosing one goes.
 	 */
 	addressOf: (test: DrillTest | null) => To;
+	/**
+	 * Told what was chosen (plan 12.5h: the page remembers it, so Drills
+	 * opens with it next time; owner, 2a, on a choice only).
+	 */
+	onChoose?: (length: DrillLength | null) => void;
 }
 
 /**
@@ -57,13 +62,18 @@ const optionValue = (length: DrillLength | null) => {
  * or digit typed on it goes to the text (`data-letters-to-text`: each
  * length starts with its number).
  *
+ * The page is told what was chosen (`onChoose`), and remembers it: Drills
+ * then opens with it (12.5h).
+ *
  * @param props.test - The test shown.
  * @param props.addressOf - Each test's address.
+ * @param props.onChoose - Told what was chosen.
  * @returns The test's dropdown.
  */
 export default function DrillChunksChoice({
 	test,
 	addressOf,
+	onChoose,
 }: DrillChunksChoiceProps) {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
@@ -103,6 +113,7 @@ export default function DrillChunksChoice({
 					(option) => optionValue(option.length) === value
 				);
 				if (!picked) return;
+				onChoose?.(picked.length);
 				navigate(
 					addressOf(
 						picked.length === null

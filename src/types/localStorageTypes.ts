@@ -4,6 +4,7 @@
 
 import type { LengthBand } from '@/types/contentTypes';
 import type { ErrorMode, LineBreaks, Typography } from '@/types/typingTypes';
+import type { DrillChunks, DrillSeconds } from '@/utils/typing/typingQuery';
 
 /** The theme the visitor picked. `system` follows the OS setting. */
 export type ThemeMode = 'light' | 'dark' | 'system';
@@ -37,6 +38,12 @@ export type ParagraphCount = 1 | 2 | 3 | 4;
  * (`LengthBand`), or any.
  */
 export type LengthChoice = 'any' | LengthBand;
+
+/**
+ * How a drill lesson was last typed (plan 12.5h; owner: 1a): as written, a
+ * random test of so many chunks, or a timed one. Drills opens with it.
+ */
+export type DrillMode = 'written' | 'chunks' | 'time';
 
 /**
  * The typing text's size (plan 10f)
@@ -75,6 +82,15 @@ export interface TypingSetting {
 	 * the next text, never the one on screen (owner: 2b).
 	 */
 	lengthBand: LengthChoice;
+	/**
+	 * How a drill lesson was last typed (plan 12.5h; owner: 1a, saved when
+	 * chosen in Drills' dropdown, 2a): Drills opens on lesson 1 with it.
+	 */
+	drillMode: DrillMode;
+	/** The last random test's chunks (12.5h): kept while another kind is used. */
+	drillChunks: DrillChunks;
+	/** The last timed test's seconds (12.5h): kept the same way. */
+	drillSeconds: DrillSeconds;
 	/** The caret's look (display). */
 	caretStyle: CaretStyle;
 	/**

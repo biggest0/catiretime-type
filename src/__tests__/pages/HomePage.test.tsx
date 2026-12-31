@@ -25,6 +25,7 @@ import type { DrillDTO } from '@/types/drillDto';
 import type { PassageDetailDTO } from '@/types/passageDto';
 import type { QuoteDTO } from '@/types/quoteDto';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
+import { getAppSetting } from '@/utils/storage/localStorageUtils';
 import { drillText, timedDrillText } from '@/utils/typing/drills';
 import { matchesSearch } from '@/utils/typing/textSearch';
 
@@ -1989,5 +1990,53 @@ describe('HomePage, a timed test (plan 12.5g)', () => {
 		expect(
 			screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
 		).toHaveAttribute('href', '/?kind=drill&id=7&time=30');
+	});
+});
+
+describe('HomePage, the last drill choice remembered (plan 12.5h)', () => {
+	it('remembers the test chosen, and opens Drills with it the next time (owner, 12.5h: 1a, 2a)', async () => {
+		const user = userEvent.setup();
+		serveDrills();
+		const first = renderAt('/?kind=drill&id=7');
+		await screen.findByRole('textbox');
+
+		await user.click(chunksDropdown());
+		await user.click(
+			await screen.findByRole('option', {
+				name: en.TYPING.CHUNKS_SECONDS_other.replace('{{count}}', '30'),
+			})
+		);
+
+		await waitFor(() =>
+			expect(getAppSetting().typing).toMatchObject({
+				drillMode: 'time',
+				drillSeconds: 30,
+			})
+		);
+		first.unmount();
+
+		// another visit: Drills chosen opens lesson 1 with that test
+		const { address } = renderAt('/?kind=practice&id=1');
+		await chooseKind(user, en.TYPING.KIND_DRILL);
+		await waitFor(() =>
+			expect(address()).toMatch(/^\?kind=drill&id=1&time=30&seed=\d+$/)
+		);
+	});
+
+	it("leaves the saved choice as it is for an address with another test, a shared link's (2a)", async () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { drillMode: 'chunks', drillChunks: 50 } })
+		);
+		serveDrills();
+		renderAt('/?kind=drill&id=7&time=60&seed=5');
+		await screen.findByRole('textbox');
+		await act(async () => {});
+
+		expect(getAppSetting().typing).toMatchObject({
+			drillMode: 'chunks',
+			drillChunks: 50,
+			drillSeconds: 30,
+		});
 	});
 });

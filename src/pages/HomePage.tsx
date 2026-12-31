@@ -24,6 +24,7 @@ import type { OneTextKind } from '@/hooks/useTextFill';
 import { type NextText, useTypingContent } from '@/hooks/useTypingContent';
 import { localePath } from '@/i18n/languageAddress';
 import { focusPageStart } from '@/utils/a11y/pageFocus';
+import { rememberedFields, rememberedTest } from '@/utils/typing/drillSetting';
 import {
 	articleQuery,
 	type DrillTest,
@@ -147,7 +148,10 @@ const NO_LENGTH_TEXT = {
  * Next a new one of the same lesson; another lesson keeps the length. **A
  * timed test** (12.5g; owner: 1a, 2a): 15, 30, 60 or 120 seconds, its
  * limit one of the run's settings and its text growing (the content's
- * `timeLimitMs` and `grow`), the time left under the text.
+ * `timeLimitMs` and `grow`), the time left under the text. **The last
+ * choice is remembered** (12.5h; owner: 1a, 2a): a choice in the dropdown
+ * saves it (`rememberedFields`), and Drills chosen opens lesson 1 with it
+ * (`rememberedTest`); an address with another test changes nothing saved.
  *
  * @returns The home page.
  */
@@ -256,7 +260,8 @@ export default function HomePage() {
 	/**
 	 * A kind's address: one of its texts, picked (Practice: one not seen
 	 * yet), random (News, Quotes, Prose, Poems) or lesson 1 (Drills, which
-	 * has no search), in the page's language, matching a search.
+	 * has no search, typed as it was last: 12.5h), in the page's language,
+	 * matching a search.
 	 *
 	 * @param shown - The kind.
 	 * @param withSearch - The search to keep, or `null` for none.
@@ -273,7 +278,7 @@ export default function HomePage() {
 					: shown === 'prose' || shown === 'poem'
 						? passageQuery(shown, undefined, withSearch)
 						: shown === 'drill'
-							? drillQuery(null)
+							? drillQuery(null, rememberedTest(appSetting.typing))
 							: articleQuery([], 1, withSearch),
 	});
 
@@ -378,7 +383,12 @@ export default function HomePage() {
 					// how the lesson is typed, in the text's line (owner, 12.5f: 1a)
 					lineStart={
 						request.type === 'drill' ? (
-							<DrillChunksChoice test={drillTest} addressOf={testAddress} />
+							<DrillChunksChoice
+								test={drillTest}
+								addressOf={testAddress}
+								// remembered: Drills opens with it next time (12.5h)
+								onChoose={(length) => updateTyping(rememberedFields(length))}
+							/>
 						) : undefined
 					}
 				/>
