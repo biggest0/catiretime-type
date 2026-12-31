@@ -15,6 +15,7 @@ import {
 	TEST_PASSAGES,
 	TEST_QUOTES,
 } from './support/stubApi';
+import { spaceBetween } from './support/layout';
 
 // Browse's News section (plan 11f): the navigator, the categories, a page
 // of articles and the pages, each in the address; where focus and the
@@ -192,6 +193,43 @@ test("a quote's credit: its translator in its title, before the year, the author
 	await expect(author).toHaveCSS('text-decoration-line', 'none');
 	await author.hover();
 	await expect(author).toHaveCSS('text-decoration-line', 'underline');
+});
+
+test("a quote's tags: each in a subtle box, no line, 12 px under the quote (owner, after 12.5i-2)", async ({
+	page,
+}) => {
+	await stubQuoteList(page);
+	const [mara] = TEST_QUOTES;
+	await page.goto('/browse/?section=quotes');
+	const card = page.locator('main article', { hasText: mara.text });
+	const list = card.getByRole('list', { name: en.PAGES.BROWSE.QUOTE_TAGS });
+	const tags = list.getByRole('link');
+
+	await expect(tags).toHaveText([...mara.tags]);
+	const time = tags.and(page.getByRole('link', { name: 'time', exact: true }));
+	// a box: a fill of its own, unlike the card's
+	const fill = await time.evaluate(
+		(node) => getComputedStyle(node).backgroundColor
+	);
+	const cardFill = await card.evaluate((node) => {
+		let element: Element | null = node;
+		while (element) {
+			const colour = getComputedStyle(element).backgroundColor;
+			if (colour !== 'rgba(0, 0, 0, 0)') return colour;
+			element = element.parentElement;
+		}
+		return null;
+	});
+	expect(fill).not.toBe('rgba(0, 0, 0, 0)');
+	expect(fill).not.toBe(cardFill);
+	await expect(time).toHaveCSS('text-decoration-line', 'none');
+	await time.hover();
+	await expect(time).toHaveCSS('text-decoration-line', 'none');
+	// the row a bit apart from the quote (owner: "space the tag line a bit
+	// more"), where an article's details are 4 px under its title
+	expect(
+		await spaceBetween(card.locator('blockquote'), list.locator('xpath=..'))
+	).toBe(12);
 });
 
 test('the French page writes the categories and dates in French', async ({
