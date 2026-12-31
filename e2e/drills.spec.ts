@@ -1,0 +1,217 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { TYPING_QUERY } from '../src/constants/routes';
+import en from '../src/i18n/en/common.json' with { type: 'json' };
+import fr from '../src/i18n/fr/common.json' with { type: 'json' };
+import { clickNext } from './support/home';
+import {
+	stubAnonymousVisitor,
+	stubDrillLessons,
+	TEST_DRILLS,
+} from './support/stubApi';
+
+// Drills on the typing page (plan 12.5e; owner, 2026-12-30: 1a the lesson's
+// dropdown in the search's place, 2a lesson 1 first, 3a New Text the next
+// lesson, 4a after the last back to lesson 1), a lesson typed as written,
+// first seen in a browser here. The twenty built-in lessons can't be read
+// from here (their file imports with `@/`, which the specs' type check
+// can't resolve): their numbers and the drawn text stand for them.
+
+/** The built-in lessons' own file, which only Drills loads (12.4a). */
+const LESSONS_FILE = /\/assets\/drillLessons-[\w-]+\.js$/;
+
+/**
+ * The typing page's address for a lesson, as written.
+ *
+ * @param id - The lesson's id: a number, or a backend lesson's UUID.
+ * @returns E.g. `/?kind=drill&id=7`.
+ */
+const lessonAddress = (id: string) =>
+	`/?${TYPING_QUERY.KIND}=drill&${TYPING_QUERY.ID}=${id}`;
+
+/**
+ * The page's address for a lesson, as a pattern for `toHaveURL`.
+ *
+ * @param id - The lesson's id.
+ * @returns A pattern ending in its query.
+ */
+const atLesson = (id: string) => new RegExp(`\\?kind=drill&id=${id}$`);
+
+/**
+ * The text drawn on the page, every character in order.
+ *
+ * @param page - The typing page.
+ * @returns The text.
+ */
+function drawnText(page: Page): Promise<string> {
+	return page
+		.locator('main [data-index]')
+		.evaluateAll((chars) => chars.map((char) => char.textContent).join(''));
+}
+
+/**
+ * A backend lesson as drawn: its paragraphs, a ↵ between them.
+ *
+ * @param lesson - One of `TEST_DRILLS`.
+ * @returns The text drawn.
+ */
+const drawnLesson = (lesson: (typeof TEST_DRILLS)[number]) =>
+	lesson.paragraphs.join('↵');
+
+/**
+ * The lesson's dropdown.
+ *
+ * @param page - The typing page.
+ * @param name - Its name, in the page's language.
+ * @returns Its locator.
+ */
+const lessonDropdown = (page: Page, name = en.TYPING.LESSON) =>
+	page.getByRole('combobox', { name });
+
+test.beforeEach(async ({ page }) => {
+	await stubAnonymousVisitor(page);
+	await stubDrillLessons(page);
+});
+
+test('choosing Drills loads the lessons only then, and types lesson 1 as written, its number written in (owner, 12.5e: 1a, 2a)', async ({
+	page,
+}) => {
+	const files: string[] = [];
+	page.on('request', (request) => {
+		if (LESSONS_FILE.test(new URL(request.url()).pathname)) {
+			files.push(request.url());
+		}
+	});
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/?kind=practice&id=1');
+	await expect(page.getByRole('textbox')).toBeAttached();
+	// the first visit has no lessons' file
+	expect(files).toEqual([]);
+
+	await page.getByRole('combobox', { name: en.TYPING.KIND }).click();
+	await page.getByRole('option', { name: en.TYPING.KIND_DRILL }).click();
+
+	await expect(page).toHaveURL(atLesson('1'));
+	await expect(lessonDropdown(page)).toHaveText(/^1\. /);
+	await expect.poll(() => drawnText(page)).not.toBe('');
+	expect(files).toHaveLength(1);
+	// what Drills is, in the text's line; no search for a drill
+	await expect(
+		page.getByRole('main').getByText(en.TYPING.KIND_DRILL_HINT)
+	).toBeVisible();
+	await expect(page.getByRole('search')).toHaveCount(0);
+});
+
+test('a lesson chosen in its dropdown is typed, and Next goes to the next one', async ({
+	page,
+}) => {
+	await page.goto(lessonAddress('1'));
+	await expect.poll(() => drawnText(page)).not.toBe('');
+	const first = await drawnText(page);
+
+	await lessonDropdown(page).click();
+	await page.getByRole('option', { name: /^7\. / }).click();
+
+	await expect(page).toHaveURL(atLesson('7'));
+	await expect.poll(() => drawnText(page)).not.toBe(first);
+	const seventh = await drawnText(page);
+	// typed at once, while the list still fades: its keys go to the text
+	// (12.5e; they were lost then); lenient, the default: any key moves on
+	await page.keyboard.type('x'.repeat(seventh.length));
+	await clickNext(page);
+
+	await expect(page).toHaveURL(atLesson('8'));
+	await expect(lessonDropdown(page)).toHaveText(/^8\. /);
+});
+
+test("New Text goes to the next lesson, lesson 20 to the backend's first, its last back to lesson 1 (owner, 12.5e: 3a, 4a)", async ({
+	page,
+}) => {
+	const [firstOfBackend, lastOfBackend] = TEST_DRILLS;
+	await page.goto(lessonAddress('20'));
+	await expect.poll(() => drawnText(page)).not.toBe('');
+
+	await page.getByRole('link', { name: en.TYPING.NEW_TEXT }).click();
+
+	await expect(page).toHaveURL(atLesson(firstOfBackend._id));
+	await expect.poll(() => drawnText(page)).toBe(drawnLesson(firstOfBackend));
+	await expect(lessonDropdown(page)).toHaveText('21. Round brackets');
+
+	await page.goto(lessonAddress(lastOfBackend._id));
+	await expect.poll(() => drawnText(page)).toBe(drawnLesson(lastOfBackend));
+	await page.getByRole('link', { name: en.TYPING.NEW_TEXT }).click();
+
+	await expect(page).toHaveURL(atLesson('1'));
+});
+
+test("with the backend's lessons failing, the twenty are still listed, and a backend lesson's address offers Try Again", async ({
+	page,
+}) => {
+	await stubDrillLessons(page, true);
+	await page.goto(lessonAddress('20'));
+	await expect.poll(() => drawnText(page)).not.toBe('');
+
+	await lessonDropdown(page).click();
+	await expect(page.getByRole('option')).toHaveCount(20);
+	await page.keyboard.press('Escape');
+	// the twenty's last, the backend's list failed: back to lesson 1 (4a)
+	await expect(
+		page.getByRole('link', { name: en.TYPING.NEW_TEXT })
+	).toHaveAttribute('href', lessonAddress('1'));
+
+	await page.goto(lessonAddress(TEST_DRILLS[0]._id));
+	await expect(page.getByRole('main')).toContainText(
+		en.TYPING.DRILL_LOAD_ERROR
+	);
+	await expect(
+		page.getByRole('button', { name: en.COMMON.RETRY })
+	).toBeVisible();
+});
+
+test("the lessons' file failing says so, and Try Again loads it", async ({
+	page,
+}) => {
+	let refused = 0;
+	await page.route(
+		(url) => LESSONS_FILE.test(url.pathname),
+		(route) => {
+			if (refused === 0) {
+				refused += 1;
+				return route.abort();
+			}
+			return route.continue();
+		}
+	);
+	await page.goto(lessonAddress('1'));
+	await expect(page.getByRole('main')).toContainText(
+		en.TYPING.DRILL_LOAD_ERROR
+	);
+
+	await page.getByRole('button', { name: en.COMMON.RETRY }).click();
+
+	await expect.poll(() => drawnText(page)).not.toBe('');
+	await expect(lessonDropdown(page)).toHaveText(/^1\. /);
+});
+
+test("a language switch keeps the lesson and its run, its title in French (a lesson's keys are the same)", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto(lessonAddress('7'));
+	await expect.poll(() => drawnText(page)).not.toBe('');
+	const english = await lessonDropdown(page).textContent();
+	await page.keyboard.type('xx');
+
+	await page.getByRole('button', { name: 'Language' }).click();
+	await page.getByRole('menuitemradio', { name: /Français/ }).click();
+
+	await expect(page).toHaveURL(/\/fr\/\?kind=drill&id=7$/);
+	await expect(lessonDropdown(page, fr.TYPING.LESSON)).toHaveText(/^7\. /);
+	expect(await lessonDropdown(page, fr.TYPING.LESSON).textContent()).not.toBe(
+		english
+	);
+	// the run goes on: what was typed is still typed
+	await expect(page.locator('main [data-index="1"]')).not.toHaveClass(
+		/text-typing-pending/
+	);
+});

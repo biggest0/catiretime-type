@@ -834,3 +834,66 @@ export async function stubRandomPassages(page: Page): Promise<() => URL[]> {
 	);
 	return () => asked;
 }
+
+/**
+ * The backend's drill lessons the fake backend serves (plan 12.5e), in its
+ * order: original letter groups, each title in both languages (the route
+ * gives the one asked).
+ */
+export const TEST_DRILLS = [
+	{
+		_id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+		title: { en: 'Round brackets', fr: 'Parenthèses' },
+		keys: 'asdfjkl;()',
+		new_keys: '()',
+		paragraphs: ['(a) (s) (df) (jk)', 'a(s) d(f) (l;)'],
+	},
+	{
+		_id: 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e',
+		title: { en: 'Plus and equals', fr: 'Plus et égal' },
+		keys: 'asdfjkl;+=',
+		new_keys: '+=',
+		paragraphs: ['a+s d=f j+k'],
+	},
+] as const;
+
+/**
+ * Answers the drill lessons' route (`/api/typing/drills`, handoff §22) as
+ * the backend does: every lesson of `TEST_DRILLS`, in order, titled in the
+ * language asked; or a 500, as an unreachable cluster answers.
+ *
+ * @param page - The test's page.
+ * @param fails - Whether the route fails.
+ * @returns The requests' addresses, in order.
+ */
+export async function stubDrillLessons(
+	page: Page,
+	fails = false
+): Promise<() => URL[]> {
+	const asked: URL[] = [];
+	await page.route(
+		(url) => url.pathname === '/api/typing/drills',
+		(route) => {
+			const url = new URL(route.request().url());
+			asked.push(url);
+			if (fails) {
+				return route.fulfill({
+					status: 500,
+					json: { error: 'Internal server error', code: 'INTERNAL_ERROR' },
+				});
+			}
+			const lang = url.searchParams.get('lang') === 'fr' ? 'fr' : 'en';
+			return route.fulfill({
+				status: 200,
+				json: {
+					drills: TEST_DRILLS.map((lesson, index) => ({
+						...lesson,
+						title: lesson.title[lang],
+						position: index + 1,
+					})),
+				},
+			});
+		}
+	);
+	return () => asked;
+}

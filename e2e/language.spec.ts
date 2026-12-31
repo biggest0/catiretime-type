@@ -8,6 +8,7 @@ import {
 	stubAnonymousVisitor,
 	stubArticle,
 	stubArticleList,
+	stubDrillLessons,
 	stubResendVerification,
 	stubSignedInVisitor,
 	TEST_ARTICLE,
@@ -682,6 +683,83 @@ for (const kind of ['practice', 'article', 'quote', 'prose', 'poem'] as const) {
 			(p) => p.scrollWidth > p.clientWidth
 		);
 		expect(cut).toBe(kind === 'quote');
+	});
+}
+
+// Drills' row (plan 12.5e; owner, 1a): the lesson's dropdown in the
+// search's place, between the kind and the gear, the row on one line; a
+// lesson's title cut with "…" where the phone hasn't the room, whole where
+// it has (measured as the credit is: the text against its box).
+for (const visualStyle of ['classic', 'modern'] as const) {
+	test(`Drills' row keeps to one line at ${NARROWEST} px in French, a long lesson title cut to fit (${visualStyle}; plan 12.5e)`, async ({
+		page,
+	}) => {
+		await stubDrillLessons(page);
+		await page.addInitScript(
+			([languageKey, settingKey, style]) => {
+				localStorage.setItem(languageKey, 'fr');
+				localStorage.setItem(
+					settingKey,
+					JSON.stringify({ themeMode: 'light', visualStyle: style })
+				);
+			},
+			[UI_LANGUAGE, APP_SETTING, visualStyle]
+		);
+		await page.setViewportSize({ width: NARROWEST, height: 760 });
+		const lesson = page.getByRole('combobox', { name: fr.TYPING.LESSON });
+
+		for (const [id, cut] of [
+			['15', true],
+			['7', false],
+		] as const) {
+			await page.goto(`/fr/?kind=drill&id=${id}`);
+			await expect(lesson).toHaveText(new RegExp(`^${id}\\. `));
+			await page.evaluate(() => document.fonts.ready);
+
+			const row = [
+				page.getByRole('combobox', { name: fr.TYPING.KIND }),
+				lesson,
+				page.getByRole('button', { name: fr.TYPING.SETTINGS }),
+			];
+			const boxes = await Promise.all(
+				row.map((control) => control.boundingBox())
+			);
+			// one line: each control's middle at the same height
+			const middles = boxes.map((box) => box!.y + box!.height / 2);
+			expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(1);
+			// inside the page's 16 px gutters, none over another
+			expect(boxes[0]!.x).toBeGreaterThanOrEqual(16);
+			expect(boxes[2]!.x + boxes[2]!.width).toBeLessThanOrEqual(
+				NARROWEST - 16 + 0.5
+			);
+			expect(boxes[0]!.x + boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x);
+			expect(boxes[1]!.x + boxes[1]!.width).toBeLessThanOrEqual(boxes[2]!.x);
+
+			// the title's text against its box: "…" drawn where it's wider
+			const drawnCut = await lesson
+				.locator('[data-slot="select-value"]')
+				.evaluate((value) => {
+					const text = document.createRange();
+					text.selectNodeContents(value);
+					return (
+						text.getBoundingClientRect().width >
+						value.getBoundingClientRect().width + 0.01
+					);
+				});
+			expect(drawnCut, `lesson ${id}`).toBe(cut);
+		}
+
+		// what Drills is, on one line, cut with "…" here as the quotes' is
+		// (the whole in the kind's list and for screen readers)
+		const description = page.getByText(fr.TYPING.KIND_DRILL_HINT);
+		const height = (await description.boundingBox())!.height;
+		const lineHeight = await description.evaluate((p) =>
+			parseFloat(getComputedStyle(p).lineHeight)
+		);
+		expect(height).toBeLessThanOrEqual(lineHeight + 1);
+		expect(
+			await description.evaluate((p) => p.scrollWidth > p.clientWidth)
+		).toBe(true);
 	});
 }
 
