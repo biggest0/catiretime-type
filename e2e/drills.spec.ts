@@ -340,3 +340,25 @@ test('a timed test of 15 seconds: the whole time until the first key, then count
 	await expect.poll(() => drawnText(page)).toBe(start);
 	await expect(countdown).toHaveText(`${en.TYPING.TIME_LEFT} 0:15`);
 });
+
+test('the last test chosen opens Drills the next time, after a reload (owner, 12.5h: 1a, 2a)', async ({
+	page,
+}) => {
+	await page.goto(lessonAddress('7'));
+	await expect.poll(() => drawnText(page)).not.toBe('');
+	const choice = page
+		.getByRole('main')
+		.getByRole('combobox', { name: en.TYPING.CHUNKS });
+	await choice.click();
+	await page.getByRole('option', { name: secondsName(30) }).click();
+	await expect(page).toHaveURL(/\?kind=drill&id=7&time=30&seed=\d+$/);
+
+	// another visit, on another kind: Drills opens lesson 1 with that test
+	await page.goto('/?kind=practice&id=1');
+	await expect(page.getByRole('textbox')).toBeAttached();
+	await page.getByRole('combobox', { name: en.TYPING.KIND }).click();
+	await page.getByRole('option', { name: en.TYPING.KIND_DRILL }).click();
+
+	await expect(page).toHaveURL(/\?kind=drill&id=1&time=30&seed=\d+$/);
+	await expect(choice).toHaveText(secondsName(30));
+});
