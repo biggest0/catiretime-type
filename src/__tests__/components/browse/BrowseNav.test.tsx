@@ -45,16 +45,19 @@ describe('BrowseNav', () => {
 		);
 	});
 
-	it('marks the section shown, by more than colour', () => {
+	it('underlines the section shown, and only it, in every style (owner, after 12.5i-2)', () => {
 		renderWithProviders(<BrowseNav sections={SECTIONS} current="quotes" />, {
 			route: '/browse/?section=quotes',
 		});
 
 		const shown = screen.getByRole('link', { name: 'Quotes' });
+		const other = screen.getByRole('link', { name: 'News' });
 		expect(shown).toHaveAttribute('aria-current', 'true');
-		expect(shown).toHaveClass('current-item');
-		expect(screen.getByRole('link', { name: 'News' })).not.toHaveAttribute(
-			'aria-current'
-		);
+		expect(shown).toHaveClass('underline');
+		// not the style's mark: Modern's is bold, with no underline
+		expect(shown).not.toHaveClass('current-item');
+		expect(shown).not.toHaveClass('font-bold');
+		expect(other).not.toHaveAttribute('aria-current');
+		expect(other).not.toHaveClass('underline');
 	});
 });

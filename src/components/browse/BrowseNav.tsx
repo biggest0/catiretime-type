@@ -33,8 +33,11 @@ interface BrowseNavProps {
  * Each link goes to its section's address, from its first page and with
  * no filter (another section's category or page means nothing there), as
  * the page's own change (`IN_PAGE_NAVIGATION`): the link keeps focus and
- * the page stays where it is, as a category's link does. The section shown
- * is marked by more than colour (`aria-current`, `current-item`).
+ * the page stays where it is, as a category's link does. **The section
+ * shown is underlined, and only it** (owner, after 12.5i-2: "just the one
+ * that is currently displaying will have underline"), amber, in both
+ * styles (`aria-current` for screen readers). Not `current-item`: Modern
+ * marks a current item bold, with no underline.
  *
  * @param props.sections - The sections to switch between.
  * @param props.current - The section shown.
@@ -56,7 +59,8 @@ export function BrowseNav({ sections, current }: BrowseNavProps) {
 								aria-current={isCurrent ? 'true' : undefined}
 								className={cn(
 									'text-foreground-secondary hover:text-foreground',
-									isCurrent && 'current-item text-brand hover:text-brand'
+									isCurrent &&
+										'text-brand underline underline-offset-4 hover:text-brand'
 								)}
 							>
 								{title}
