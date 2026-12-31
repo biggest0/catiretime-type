@@ -207,7 +207,22 @@
       "QUOTE_TAGS": "Tags",
       "QUOTES_LOADING": "Loading the quotes...",
       "QUOTES_EMPTY": "No quotes yet.",
-      "QUOTES_NO_SUCH_PAGE": "There are no quotes on this page."
+      "QUOTES_NO_SUCH_PAGE": "There are no quotes on this page.",
+      "WORKS_ALL": "All works",
+      "WORK_BY": "{{title}}, by {{author}}",
+      "SEE_PASSAGES": "See the Passages",
+      "SEE_PASSAGES_NAMED": "See the Passages: {{title}}",
+      "PASSAGE_COUNT_one": "{{count, number}} passage",
+      "PASSAGE_COUNT_other": "{{count, number}} passages",
+      "POEM_COUNT_one": "{{count, number}} poem",
+      "POEM_COUNT_other": "{{count, number}} poems",
+      "PASSAGE_NUMBER": "Passage {{number}}",
+      "WORKS_LOADING": "Loading the works...",
+      "WORKS_EMPTY": "No works yet.",
+      "WORKS_NO_SUCH_PAGE": "There are no works on this page.",
+      "PASSAGES_LOADING": "Loading the passages...",
+      "PASSAGES_EMPTY": "This work has no passages yet.",
+      "PASSAGES_NO_SUCH_PAGE": "There are no passages on this page."
     },
     "STATS": {
       "BODY": "Your speed and accuracy over time, from the texts you type."

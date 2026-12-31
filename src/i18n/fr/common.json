@@ -207,7 +207,22 @@
       "QUOTE_TAGS": "Thèmes",
       "QUOTES_LOADING": "Chargement des citations en cours...",
       "QUOTES_EMPTY": "Aucune citation pour l'instant.",
-      "QUOTES_NO_SUCH_PAGE": "Il n'y a aucune citation sur cette page."
+      "QUOTES_NO_SUCH_PAGE": "Il n'y a aucune citation sur cette page.",
+      "WORKS_ALL": "Toutes les œuvres",
+      "WORK_BY": "{{title}}, de {{author}}",
+      "SEE_PASSAGES": "Voir les passages",
+      "SEE_PASSAGES_NAMED": "Voir les passages\u00a0: {{title}}",
+      "PASSAGE_COUNT_one": "{{count, number}} passage",
+      "PASSAGE_COUNT_other": "{{count, number}} passages",
+      "POEM_COUNT_one": "{{count, number}} poème",
+      "POEM_COUNT_other": "{{count, number}} poèmes",
+      "PASSAGE_NUMBER": "Passage {{number}}",
+      "WORKS_LOADING": "Chargement des œuvres en cours...",
+      "WORKS_EMPTY": "Aucune œuvre pour l'instant.",
+      "WORKS_NO_SUCH_PAGE": "Il n'y a aucune œuvre sur cette page.",
+      "PASSAGES_LOADING": "Chargement des passages en cours...",
+      "PASSAGES_EMPTY": "Cette œuvre n'a encore aucun passage.",
+      "PASSAGES_NO_SUCH_PAGE": "Il n'y a aucun passage sur cette page."
     },
     "STATS": {
       "BODY": "Votre vitesse et votre précision au fil du temps, d'après les textes que vous tapez."

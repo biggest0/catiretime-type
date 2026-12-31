@@ -5,6 +5,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { BrowseNav } from '@/components/browse/BrowseNav';
 import { NewsSection } from '@/components/browse/NewsSection';
 import { QuotesSection } from '@/components/browse/QuotesSection';
+import { WorksSection } from '@/components/browse/WorksSection';
 import { SectionHeader } from '@/components/common/layout/SectionHeader';
 import { PageMeta } from '@/components/common/seo/PageMeta';
 import { isInPageNavigation } from '@/utils/a11y/inPageNavigation';
@@ -17,8 +18,9 @@ import { readBrowseQuery } from '@/utils/browse/browseQuery';
  * navigator that takes users to that section"; `BrowseNav`, a switch since
  * 12.5i), its name in the address (`?section=quotes`; none, News, so the
  * links from before still work). Only the section shown asks for its list.
- * **News** (`NewsSection`, 11f) and **Quotes** (`QuotesSection`, 12.5i)
- * so far; Prose, Poems and Drills join in 12.5i-2 and 12.5i-3.
+ * **News** (`NewsSection`, 11f), **Quotes** (`QuotesSection`, 12.5i),
+ * **Prose** and **Poems** (`WorksSection`, 12.5i-2: their works, then a
+ * work's passages); Drills joins in 12.5i-3.
  *
  * A section's filters and pages are in the address too (`readBrowseQuery`),
  * so a reload, Back and a shared link keep them. None of them moves focus
@@ -33,7 +35,8 @@ export default function BrowsePage() {
 	const { t } = useTranslation();
 	const location = useLocation();
 	const [params] = useSearchParams();
-	const { section, category, author, tag, page } = readBrowseQuery(params);
+	const { section, category, author, tag, work, page } =
+		readBrowseQuery(params);
 
 	// a link within the page to a section's heading (a page of a list, a
 	// quote's filter): it's scrolled into view (below the sticky header: its
@@ -60,14 +63,21 @@ export default function BrowsePage() {
 				sections={[
 					{ id: 'news', title: t('PAGES.BROWSE.ARTICLE.TITLE') },
 					{ id: 'quotes', title: t('TYPING.KIND_QUOTE') },
+					{ id: 'prose', title: t('TYPING.KIND_PROSE') },
+					{ id: 'poems', title: t('TYPING.KIND_POEM') },
 				]}
 				current={section}
 			/>
-			{section === 'quotes' ? (
+			{section === 'quotes' && (
 				<QuotesSection author={author} tag={tag} page={page} />
-			) : (
-				<NewsSection category={category} page={page} />
 			)}
+			{section === 'prose' && (
+				<WorksSection form="prose" work={work} page={page} />
+			)}
+			{section === 'poems' && (
+				<WorksSection form="poem" work={work} page={page} />
+			)}
+			{section === 'news' && <NewsSection category={category} page={page} />}
 		</section>
 	);
 }
