@@ -469,9 +469,7 @@ describe('BrowsePage, the Quotes section (plan 12.5i)', () => {
 		// body (owner: "clear blocks of title and text")
 		expect(details).toHaveClass(CARD_CLASSES.small);
 		expect(summary).toHaveClass(CARD_CLASSES.body, CARD_CLASSES.bodyGap);
-		expect(article.querySelector('a')!.parentElement).toHaveClass(
-			CARD_CLASSES.action
-		);
+		expect(article.querySelector('a')).toHaveClass(CARD_CLASSES.action);
 		news.unmount();
 
 		renderBrowse('/browse/?section=quotes');
@@ -735,7 +733,8 @@ const PASSAGES: PassageInfoDTO[] = [
 	passageOf(WORKS[1], 1, {
 		title: 'The Kettle',
 		length: 'short',
-		excerpt: 'The kettle sings at six, the window answers.',
+		// cut, as the backend ends one ("…": handoff §22)
+		excerpt: 'The kettle sings at six, the window…',
 	}),
 	passageOf(WORKS[1], 2, {
 		title: 'The Window',
@@ -745,7 +744,7 @@ const PASSAGES: PassageInfoDTO[] = [
 	passageOf(WORKS[2], 1, {
 		title: 'The First Morning',
 		length: 'short',
-		excerpt: 'The cat woke first, as it always did, and waited.',
+		excerpt: 'The cat woke first, as it always did, and sat by the…',
 	}),
 	passageOf(WORKS[2], 2, {
 		length: 'medium',
@@ -759,7 +758,7 @@ const PASSAGES: PassageInfoDTO[] = [
 	passageOf(WORKS[4], 1, {
 		title: 'Le premier matin',
 		length: 'short',
-		excerpt: 'Le chat s’éveilla le premier, comme toujours, et attendit.',
+		excerpt: 'Le chat s’éveilla le premier, comme toujours, et…',
 	}),
 	passageOf(WORKS[4], 2, {
 		length: 'medium',
@@ -876,7 +875,7 @@ function cardLines(card: Element) {
 }
 
 describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
-	it('switches to Prose: its works, each its title, credit and first passage, Type This, and See More for a work of several (owner, 12.5i-2: 1a; 12.5i-2b: 2a, 3a)', async () => {
+	it('switches to Prose: its works, each its title a link to its passages, its credit and first passage, Read More where it was cut, and Type This (owner, 12.5i-2: 1a; 12.5i-2b: 2a; 12.5i-2c)', async () => {
 		const user = userEvent.setup();
 		const asked = serveLibrary();
 		renderBrowse();
@@ -909,14 +908,14 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		expect(sent.get('lang')).toBe('en');
 
 		const [letters, notes, empty] = screen.getAllByRole('article');
-		// a work of one passage: its count in the small line, its text, and
-		// Type This alone
+		// a work of one passage: its count after its title, its text whole
+		// (nothing to open), and Type This
 		expect(cardLines(letters)).toMatchObject({
 			credit: 'Ida Fenwick, translated by Theodora Ashworth-Lindqvist · 1923',
 			countText: counted(en.PAGES.BROWSE.PASSAGE_COUNT_one, 1),
 		});
 		expect(letters).toHaveTextContent(PASSAGES[0].excerpt);
-		expect(within(letters).getAllByRole('link')).toHaveLength(1);
+		expect(within(letters).queryByRole('button')).toBeNull();
 		expect(
 			within(letters).getByRole('link', {
 				name: en.PAGES.BROWSE.TYPE_THIS_NAMED.replace(
@@ -928,8 +927,10 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		// a work of several: its count, what says there's more (owner, after
 		// 12.5i-2b: "there should be an indicator that theres X number of
 		// passages"), right after its title ("put it right after the title"),
-		// its credit under them, its first passage's text, Type This for it,
-		// and See More, to its passages
+		// its credit under them, its first passage's text with Read More (it
+		// was cut), and Type This for it; its title the link to its passages,
+		// See More's place until 12.5i-2c (owner: "this functionality will go
+		// to the title")
 		const line = cardLines(notes);
 		expect(line).toMatchObject({
 			credit: 'Mara Quill · 1911',
@@ -937,7 +938,21 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		});
 		expect(line.row).toHaveClass('flex', 'flex-wrap', 'items-baseline');
 		expect(notes).toHaveTextContent(PASSAGES[3].excerpt);
-		const [typeThis, more] = within(notes).getAllByRole('link');
+		expect(
+			within(notes).getByRole('button', {
+				name: en.PAGES.BROWSE.READ_MORE_NAMED.replace(
+					'{{title}}',
+					'Notes from the Third Floor'
+				),
+			})
+		).toHaveAttribute('aria-expanded', 'false');
+		const [title, typeThis] = within(notes).getAllByRole('link');
+		expect(title).toHaveAccessibleName('Notes from the Third Floor');
+		expect(title.closest('h3')).not.toBeNull();
+		expect(title).toHaveAttribute(
+			'href',
+			`/browse/?section=prose&work=${NOTES}#prose`
+		);
 		expect(typeThis).toHaveAccessibleName(
 			en.PAGES.BROWSE.TYPE_THIS_NAMED.replace(
 				'{{title}}',
@@ -948,17 +963,7 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 			'href',
 			`/?kind=prose&id=${PASSAGES[3]._id}`
 		);
-		expect(more).toHaveAccessibleName(
-			en.PAGES.BROWSE.SEE_MORE_NAMED.replace(
-				'{{title}}',
-				'Notes from the Third Floor'
-			)
-		);
-		expect(more).toHaveTextContent(en.PAGES.BROWSE.SEE_MORE);
-		expect(more).toHaveAttribute(
-			'href',
-			`/browse/?section=prose&work=${NOTES}#prose`
-		);
+		expect(within(notes).getAllByRole('link')).toHaveLength(2);
 		// a work with no passage yet: its count, and See the Passages
 		expect(empty).toHaveTextContent(
 			counted(en.PAGES.BROWSE.PASSAGE_COUNT_other, 0)
@@ -996,16 +1001,14 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		).toHaveAttribute('href', `/browse/?section=prose&work=${NOTES}#prose`);
 	});
 
-	it("shows a work's passages in order from See More, a line naming it, then all works again (owner, 12.5i-2: 1a; 12.5i-2b: 3a)", async () => {
+	it("shows a work's passages in order from its title, a line naming it, then all works again (owner, 12.5i-2: 1a; 12.5i-2c)", async () => {
 		const user = userEvent.setup();
 		const asked = serveLibrary();
 		renderBrowse('/browse/?section=prose');
 		const notes = (await screen.findAllByRole('article'))[1];
 
 		await user.click(
-			within(notes).getByRole('link', {
-				name: new RegExp(`^${en.PAGES.BROWSE.SEE_MORE}`),
-			})
+			within(notes).getByRole('link', { name: 'Notes from the Third Floor' })
 		);
 
 		await waitFor(() =>
@@ -1041,12 +1044,23 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		expect(cardTitles()[0]).toBe('Letters to the Fourth Floor');
 	});
 
-	it('gives each passage its length in the small line, its excerpt as its body, and Type This to the typing page (owner, 12.5i-2: 3a)', async () => {
+	it('gives each passage its length in the small line, its excerpt as its body, Read More where it was cut, and Type This to the typing page (owner, 12.5i-2: 3a; 12.5i-2c: 4a)', async () => {
 		serveLibrary();
 		renderBrowse(`/browse/?section=prose&work=${NOTES}`);
 
 		await waitFor(() => expect(cardTitles()).toHaveLength(3));
-		const second = screen.getAllByRole('article')[1];
+		const [first, second] = screen.getAllByRole('article');
+		// a passage's title is no link: there's nothing further
+		expect(within(first).getAllByRole('link')).toHaveLength(1);
+		expect(
+			within(first).getByRole('button', {
+				name: en.PAGES.BROWSE.READ_MORE_NAMED.replace(
+					'{{title}}',
+					'The First Morning'
+				),
+			})
+		).toBeInTheDocument();
+		expect(within(second).queryByRole('button')).toBeNull();
 		const name = en.PAGES.BROWSE.PASSAGE_NUMBER.replace('{{number}}', '2');
 		expect(second).toHaveTextContent(en.TYPING.LENGTH_MEDIUM);
 		expect(second).toHaveTextContent(PASSAGES[4].excerpt);
@@ -1081,11 +1095,11 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 			screen.getByRole('link', { name: /^Type This: Small Hours/ })
 		).toHaveAttribute('href', `/?kind=poem&id=${PASSAGES[1]._id}`);
 
-		await user.click(
-			screen.getByRole('link', {
-				name: new RegExp(`^${en.PAGES.BROWSE.SEE_MORE}`),
-			})
-		);
+		expect(
+			screen.getByRole('button', { name: /^Read More: Small Hours/ })
+		).toBeInTheDocument();
+
+		await user.click(screen.getByRole('link', { name: 'Small Hours' }));
 
 		await waitFor(() =>
 			expect(cardTitles()).toEqual(['The Kettle', 'The Window'])
@@ -1161,10 +1175,10 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 			)
 		);
 		expect(
-			within(card).getByText(fr.PAGES.BROWSE.SEE_MORE).closest('a')
+			within(card).getByText(fr.PAGES.BROWSE.READ_MORE).closest('button')
 		).toHaveAttribute(
 			'aria-label',
-			fr.PAGES.BROWSE.SEE_MORE_NAMED.replace(
+			fr.PAGES.BROWSE.READ_MORE_NAMED.replace(
 				'{{title}}',
 				'Notes du troisième étage'
 			)

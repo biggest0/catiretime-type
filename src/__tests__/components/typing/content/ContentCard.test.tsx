@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLocation } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -63,9 +63,8 @@ describe('ContentCard', () => {
 		expect(link).toHaveAttribute('href', '/?kind=article&id=a1');
 		// the words on screen are in its name (WCAG 2.5.3)
 		expect(link).toHaveTextContent('Type This');
-		// a link drawn as the outline button, alone in its row
-		expect(link).toHaveClass('border-border');
-		expect(link.parentElement).toHaveClass(CARD_CLASSES.action);
+		// a link drawn as the outline button, with room above it
+		expect(link).toHaveClass('border-border', CARD_CLASSES.action);
 		expect(screen.getAllByRole('link')).toHaveLength(1);
 	});
 
@@ -129,45 +128,56 @@ describe('ContentCard', () => {
 		expect(screen.getByTestId('where')).toHaveTextContent('in the page');
 	});
 
-	it("puts a second link beside the first when given one, in the same row, its state with it (a work's other passages, plan 12.5i-2b: 3a)", async () => {
+	it("makes its title a link when given one, its state with it, underlined on hover (a work's passages, plan 12.5i-2c)", async () => {
 		const user = userEvent.setup();
 		renderWithProviders(
 			<>
 				<ContentCard
 					title="Notes from the Third Floor"
+					titleLink={{
+						to: { search: '?section=prose&work=w1' },
+						state: IN_PAGE_NAVIGATION,
+					}}
 					details="Mara Quill · 1911"
-					summary="The cat woke first, as it always did."
 					to="/?kind=prose&id=p1"
 					actionLabel="Type This"
 					actionName="Type This: Notes from the Third Floor"
-					secondAction={{
-						to: { search: '?section=prose&work=w1' },
-						label: 'See More',
-						name: 'See More: Notes from the Third Floor',
-						state: IN_PAGE_NAVIGATION,
-					}}
 				/>
 				<Where />
 			</>
 		);
 
-		const [typeThis, more] = screen.getAllByRole('link');
-		expect(typeThis).toHaveAccessibleName(
-			'Type This: Notes from the Third Floor'
-		);
-		expect(more).toHaveAccessibleName('See More: Notes from the Third Floor');
-		expect(more).toHaveAttribute('href', '/?section=prose&work=w1');
-		expect(more).toHaveTextContent(/^See More$/);
-		expect(more).toHaveClass('border-border');
-		// one row, which wraps where both don't fit
-		expect(more.parentElement).toBe(typeThis.parentElement);
-		expect(typeThis.parentElement).toHaveClass(
-			CARD_CLASSES.action,
-			'flex',
-			'flex-wrap'
+		const heading = screen.getByRole('heading', {
+			level: 3,
+			name: 'Notes from the Third Floor',
+		});
+		const link = within(heading).getByRole('link', {
+			name: 'Notes from the Third Floor',
+		});
+		expect(link).toHaveAttribute('href', '/?section=prose&work=w1');
+		// the title's look at rest, its line on hover
+		expect(link).toHaveClass('hover:underline');
+		expect(link).not.toHaveClass('underline');
+
+		await user.click(link);
+		expect(screen.getByTestId('where')).toHaveTextContent('in the page');
+	});
+
+	it("shows a body of its own in the summary's place, with its look and room (a passage that opens, plan 12.5i-2c)", () => {
+		renderWithProviders(
+			<ContentCard
+				title="Notes from the Third Floor"
+				details="Mara Quill · 1911"
+				body={<p>The cat woke first.</p>}
+				to="/?kind=prose&id=p1"
+				actionLabel="Type This"
+				actionName="Type This: Notes from the Third Floor"
+			/>
 		);
 
-		await user.click(more);
-		expect(screen.getByTestId('where')).toHaveTextContent('in the page');
+		const body = screen.getByText('The cat woke first.').parentElement;
+		expect(body).toHaveClass(CARD_CLASSES.bodyGap, CARD_CLASSES.body);
+		// the title is text without a link
+		expect(screen.getAllByRole('link')).toHaveLength(1);
 	});
 });

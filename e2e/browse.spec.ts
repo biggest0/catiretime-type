@@ -248,7 +248,7 @@ test('the French page writes the categories and dates in French', async ({
 /** "Notes from the Third Floor": two passages, the second with no title. */
 const NOTES = TEST_PASSAGES[0];
 
-test("Prose lists its works, each with its first passage; a work's passages from See More, in order, its heading focused and in view; a passage typed from Type This (owner, 12.5i-2: 1a, 3a; 12.5i-2b: 2a, 3a)", async ({
+test("Prose lists its works, each with its first passage, Read More opening it; a work's passages from its title, in order, its heading focused and in view; a passage typed from Type This (owner, 12.5i-2: 1a, 3a; 12.5i-2b: 2a; 12.5i-2c)", async ({
 	page,
 }) => {
 	await stubWorks(page);
@@ -263,12 +263,23 @@ test("Prose lists its works, each with its first passage; a work's passages from
 	await expect
 		.poll(() => titlesShown(page))
 		.toEqual(['Letters to the Fourth Floor', NOTES.work_title]);
-	// each work's first passage, to read and type (2a); See More for a work
-	// of several only (3a)
+	// each work's first passage, to read and type (2a); Read More where it
+	// was cut (12.5i-2c)
 	const [letters, notes] = await page.locator('main article').all();
 	await expect(letters).toContainText(TEST_PASSAGES[1].paragraphs[0]);
-	await expect(letters.getByRole('link')).toHaveCount(1);
+	await expect(letters.getByRole('button')).toHaveCount(0);
 	await expect(notes).toContainText(NOTES.paragraphs[0]);
+	await expect(notes).not.toContainText(NOTES.paragraphs[1]);
+	// Read More: the whole passage in the excerpt's place, Show Less back
+	const toggle = notes.getByRole('button');
+	await expect(toggle).toHaveText(en.PAGES.BROWSE.READ_MORE);
+	await toggle.click();
+	await expect(notes).toContainText(NOTES.paragraphs[1]);
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+	await expect(toggle).toHaveText(en.PAGES.BROWSE.SHOW_LESS);
+	await toggle.click();
+	await expect(notes).not.toContainText(NOTES.paragraphs[1]);
+	await expect(toggle).toHaveText(en.PAGES.BROWSE.READ_MORE);
 	// its count, what says there's more (owner, after 12.5i-2b), right
 	// after its title, on its line ("put it right after the title")
 	const count = notes.locator('h3 + span');
@@ -291,14 +302,17 @@ test("Prose lists its works, each with its first passage; a work's passages from
 		})
 	).toHaveAttribute('href', `/?kind=prose&id=${NOTES._id}`);
 
-	await notes
-		.getByRole('link', {
-			name: en.PAGES.BROWSE.SEE_MORE_NAMED.replace(
-				'{{title}}',
-				NOTES.work_title
-			),
-		})
-		.click();
+	// its title: the link to its passages, the title's look until hovered
+	// (owner, 12.5i-2c: "when users hover over the title, it should be
+	// clickable")
+	const title = notes.getByRole('link', {
+		name: NOTES.work_title,
+		exact: true,
+	});
+	await expect(title).toHaveCSS('text-decoration-line', 'none');
+	await title.hover();
+	await expect(title).toHaveCSS('text-decoration-line', 'underline');
+	await title.click();
 
 	const second = en.PAGES.BROWSE.PASSAGE_NUMBER.replace('{{number}}', '2');
 	await expect(page).toHaveURL(
@@ -329,24 +343,34 @@ test("Prose lists its works, each with its first passage; a work's passages from
 	await expect(page.locator('main [data-index="0"]')).toBeVisible();
 });
 
-test('Poems lists the books of poems, a book of one poem typed from its card', async ({
+test('Poems lists the books of poems, a book of one poem typed from its card, read whole line by line', async ({
 	page,
 }) => {
 	await stubWorks(page);
+	await stubPassage(page);
 	await page.goto('/browse/?section=poems');
 
 	await expect.poll(() => titlesShown(page)).toEqual(['Small Hours']);
 	const card = page.locator('main article');
 	const poem = TEST_PASSAGES[3];
 	await expect(card).toContainText(poem.paragraphs[0].split('\n')[0]);
-	// one poem: its count says so, and Type This is alone
+	// one poem: its count says so; its title and Type This its two links
 	await expect(card.locator('h3 + span')).toHaveText(
 		en.PAGES.BROWSE.POEM_COUNT_one.replace('{{count, number}}', '1')
 	);
-	await expect(card.getByRole('link')).toHaveCount(1);
+	await expect(card.getByRole('link')).toHaveCount(2);
 	await expect(
 		card.getByRole('link', { name: /^Type This: Small Hours/ })
 	).toHaveAttribute('href', `/?kind=poem&id=${poem._id}`);
+
+	// Read More: the poem whole, each line its own, each stanza apart
+	await card.getByRole('button').click();
+	// a line only the whole poem has (the excerpt holds the first stanza)
+	await expect(card).toContainText(poem.paragraphs[1].split('\n')[1]);
+	const stanza = card.locator('p', { hasText: 'The kettle sings at six,' });
+	expect(await stanza.evaluate((node) => (node as HTMLElement).innerText)).toBe(
+		poem.paragraphs[0]
+	);
 });
 
 test("a language switch keeps a work's passages in its own language, at the French address", async ({

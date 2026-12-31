@@ -787,13 +787,16 @@ export async function stubPassage(page: Page): Promise<() => URL[]> {
 
 /**
  * A passage of `TEST_PASSAGES` as a list sends it: without its paragraphs,
- * an excerpt instead (its first paragraph).
+ * an excerpt instead: its first paragraph on one line, ending in "…" when
+ * more follows, as the backend ends a cut one (handoff §22; its cut is at
+ * 150 characters, which these short texts never reach).
  *
  * @param passage - The passage.
  * @returns Its list entry.
  */
 function listed({ paragraphs, ...info }: (typeof TEST_PASSAGES)[number]) {
-	return { ...info, excerpt: paragraphs[0] };
+	const first = paragraphs[0].replace(/\n/g, ' ');
+	return { ...info, excerpt: paragraphs.length > 1 ? `${first}…` : first };
 }
 
 /**

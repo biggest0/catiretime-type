@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { PassageText } from '@/components/browse/PassageText';
 import { SectionErrorMessage } from '@/components/common/feedback/SectionErrorMessage';
 import { Pager } from '@/components/common/layout/Pager';
 import { ContentCard } from '@/components/typing/content/ContentCard';
@@ -271,30 +272,26 @@ export function WorksSection({ form, work, page }: WorksSectionProps) {
 						return (
 							<li key={shownWork.id}>
 								{first ? (
-									// its first passage, to read and type, and its others
-									// a click away when it has more (12.5i-2b)
+									// its first passage, to read (Read More where it was cut)
+									// and type; its title the way to its others (12.5i-2c)
 									<ContentCard
 										title={shownWork.title}
+										titleLink={{
+											to: addressOf({ work: shownWork.id }),
+											state: IN_PAGE_NAVIGATION,
+										}}
 										// how many it has, right after its title: what says
 										// there's more
 										titleAside={t(words.count, {
 											count: shownWork.passageCount,
 										})}
 										details={credit(shownWork)}
-										summary={first.excerpt}
+										body={
+											<PassageText passage={first} name={shownWork.title} />
+										}
 										to={typingAddress(first.id)}
 										actionLabel={t('PAGES.BROWSE.TYPE_THIS')}
 										actionName={t('PAGES.BROWSE.TYPE_THIS_NAMED', named)}
-										secondAction={
-											shownWork.passageCount > 1
-												? {
-														to: addressOf({ work: shownWork.id }),
-														state: IN_PAGE_NAVIGATION,
-														label: t('PAGES.BROWSE.SEE_MORE'),
-														name: t('PAGES.BROWSE.SEE_MORE_NAMED', named),
-													}
-												: undefined
-										}
 									/>
 								) : (
 									// no first passage sent: its count, and its passages
@@ -322,7 +319,9 @@ export function WorksSection({ form, work, page }: WorksSectionProps) {
 							<ContentCard
 								title={passageName(passage)}
 								details={t(LENGTH_WORDS[passage.lengthBand])}
-								summary={passage.excerpt}
+								body={
+									<PassageText passage={passage} name={passageName(passage)} />
+								}
 								to={typingAddress(passage.id)}
 								actionLabel={t('PAGES.BROWSE.TYPE_THIS')}
 								actionName={t('PAGES.BROWSE.TYPE_THIS_NAMED', {
