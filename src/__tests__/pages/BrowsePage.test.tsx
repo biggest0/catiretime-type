@@ -382,18 +382,42 @@ describe('BrowsePage, the Quotes section (plan 12.5i)', () => {
 		expect(sent.get('lang')).toBe('en');
 	});
 
-	it('lists 10 quotes a page, each whole, its credit and tags under it, and Type This (owner, 12.5i: 3a)', async () => {
+	it('lists 10 quotes a page, each whole, its work above it, its tags and author under it, and Type This (owner, 12.5i: 3a; after 12.5i-1)', async () => {
 		serveQuotes();
 		renderBrowse('/browse/?section=quotes');
 
 		await waitFor(() => expect(quotesShown()).toHaveLength(10));
 		expect(quotesShown()[0]).toBe(QUOTES[0].text);
 		const card = document.querySelectorAll('blockquote')[0].closest('article')!;
-		expect(card).toHaveTextContent('Jules Arden, Small Hours (1908)');
-		expect(within(card).getByText('Small Hours').tagName).toBe('CITE');
+		const quote = card.querySelector('blockquote')!;
+		// the work and its year above the quote (owner: "the title belongs
+		// above the text")
+		const work = within(card).getByText('Small Hours');
+		expect(work.tagName).toBe('CITE');
+		expect(work.parentElement).toHaveTextContent(/^Small Hours \(1908\)$/);
 		expect(
-			within(card).getByRole('list', { name: en.PAGES.BROWSE.QUOTE_TAGS })
-		).toHaveTextContent('teamorning');
+			work.compareDocumentPosition(quote) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		// under it, one row: the tags on the left, the author on the right
+		const tags = within(card).getByRole('list', {
+			name: en.PAGES.BROWSE.QUOTE_TAGS,
+		});
+		expect(tags).toHaveTextContent('teamorning');
+		const author = within(card).getByRole('link', { name: 'Jules Arden' });
+		expect(tags.parentElement).toBe(author.closest('p')!.parentElement);
+		expect(tags.parentElement).toHaveClass('flex', 'justify-between');
+		expect(
+			tags.compareDocumentPosition(author) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(author.closest('p')).toHaveClass('ml-auto', 'text-right');
+		// the tags in the work's grey, quieter than the author's amber (owner,
+		// after 12.5i-1: "the same color as the cite element text"), still
+		// underlined: what says they're links
+		for (const tag of within(tags).getAllByRole('link')) {
+			expect(tag).toHaveClass('text-foreground-secondary', 'underline');
+			expect(tag).not.toHaveClass('text-brand');
+		}
+		expect(work.closest('p')).toHaveClass('text-foreground-secondary');
 		const typeThis = within(card).getByRole('link', {
 			name: en.PAGES.BROWSE.TYPE_THIS_NAMED.replace(
 				'{{title}}',
@@ -404,6 +428,17 @@ describe('BrowsePage, the Quotes section (plan 12.5i)', () => {
 			'href',
 			`/?kind=quote&id=${QUOTES[0]._id}`
 		);
+	});
+
+	it('gives a quote with no work no line above it, its year after the author', async () => {
+		serveQuotes();
+		renderBrowse('/browse/?section=quotes');
+		await waitFor(() => expect(quotesShown()).toHaveLength(10));
+
+		// QUOTES[1]: no work, no year
+		const card = document.querySelectorAll('blockquote')[1].closest('article')!;
+		expect(card.querySelector('cite')).toBeNull();
+		expect(card.firstElementChild?.tagName).toBe('BLOCKQUOTE');
 	});
 
 	it("shows an author's quotes from a quote's credit, then all of them again (owner, 12.5i: 2a)", async () => {

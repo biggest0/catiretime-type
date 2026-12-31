@@ -26,13 +26,18 @@ interface QuoteCardProps {
 }
 
 /**
- * A quote in Browse's list (plan 12.5i; owner: 3a): the quote itself,
- * whole (quotes are short), its credit under it, as the typing page's
- * reads (the author, the work in a `<cite>`, the translator, the year),
- * its tags, and Type This. The author and each tag are links to the quotes
- * sharing them (2a), as the page's own change: the list changes under the
- * pointer, so they go to the section's heading (`#quotes`), which takes
- * focus and is scrolled into view.
+ * A quote in Browse's list (plan 12.5i; owner: 3a; laid out after 12.5i-1):
+ * the work it's from above it (owner: "the title belongs above the text":
+ * in a `<cite>`, its year after it), the quote itself, whole (quotes are
+ * short), then one row under it, its tags on the left and its author on
+ * the right (owner: "the author can be bottom right while the tags are on
+ * the left"; the translator after the author, and the year when there's
+ * no work), then Type This. The author and each tag are links to the
+ * quotes sharing them (2a), as the page's own change: the list changes
+ * under the pointer, so they go to the section's heading (`#quotes`),
+ * which takes focus and is scrolled into view. The tags are drawn in the
+ * work's grey, quieter than the author's amber (owner: "the same color as
+ * the cite element text"), underlined still: what says they're links.
  *
  * @param props - The quote, its filters' and its typing page's addresses,
  *   and Type This's name.
@@ -46,50 +51,57 @@ export function QuoteCard({
 	actionName,
 }: QuoteCardProps) {
 	const { t } = useTranslation();
+	const year = quote.year !== undefined ? ` (${quote.year})` : '';
 
 	return (
 		<article className="border-t border-border-subtle py-5">
+			{quote.workTitle && (
+				<p className="mb-1 text-sm text-foreground-secondary">
+					<cite>{quote.workTitle}</cite>
+					{year}
+				</p>
+			)}
 			<blockquote className="text-lg text-foreground">
 				<p>{quote.text}</p>
 			</blockquote>
-			<p className="mt-2 text-sm text-foreground-secondary">
-				<Link
-					to={authorAddress}
-					state={IN_PAGE_NAVIGATION}
-					className={TEXT_LINK}
-				>
-					{quote.author}
-				</Link>
-				{quote.workTitle && (
-					<>
-						, <cite>{quote.workTitle}</cite>
-					</>
+			{/* one row: the tags on the left, the author on the right; the author
+			    under the tags where the row is too narrow for both */}
+			<div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-foreground-secondary">
+				{quote.tags.length > 0 && (
+					<ul
+						aria-label={t('PAGES.BROWSE.QUOTE_TAGS')}
+						className="flex flex-wrap gap-x-3 gap-y-1"
+					>
+						{quote.tags.map((tag) => (
+							<li key={tag}>
+								<Link
+									to={tagAddress(tag)}
+									state={IN_PAGE_NAVIGATION}
+									className={cn(TEXT_LINK, 'text-foreground-secondary')}
+								>
+									{tag}
+								</Link>
+							</li>
+						))}
+					</ul>
 				)}
-				{quote.translator && (
-					<>
-						, {t('TYPING.CREDIT_TRANSLATOR', { translator: quote.translator })}
-					</>
-				)}
-				{quote.year !== undefined && <> ({quote.year})</>}
-			</p>
-			{quote.tags.length > 0 && (
-				<ul
-					aria-label={t('PAGES.BROWSE.QUOTE_TAGS')}
-					className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm"
-				>
-					{quote.tags.map((tag) => (
-						<li key={tag}>
-							<Link
-								to={tagAddress(tag)}
-								state={IN_PAGE_NAVIGATION}
-								className={TEXT_LINK}
-							>
-								{tag}
-							</Link>
-						</li>
-					))}
-				</ul>
-			)}
+				<p className="ml-auto text-right">
+					<Link
+						to={authorAddress}
+						state={IN_PAGE_NAVIGATION}
+						className={TEXT_LINK}
+					>
+						{quote.author}
+					</Link>
+					{quote.translator && (
+						<>
+							,{' '}
+							{t('TYPING.CREDIT_TRANSLATOR', { translator: quote.translator })}
+						</>
+					)}
+					{!quote.workTitle && year}
+				</p>
+			</div>
 			<Link
 				to={to}
 				aria-label={actionName}
