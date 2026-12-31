@@ -826,6 +826,64 @@ export async function stubWorkPassages(page: Page): Promise<() => URL[]> {
 }
 
 /**
+ * Answers the works' list route as the backend does (handoff §22; Browse's
+ * Prose and Poems, plan 12.5i-2): the works of `TEST_PASSAGES`, each once,
+ * with its passages counted, of the language and form asked, by author,
+ * then title, a page at a time.
+ *
+ * @param page - The test's page.
+ * @returns The requests' addresses, in order.
+ */
+export async function stubWorks(page: Page): Promise<() => URL[]> {
+	const asked: URL[] = [];
+	await page.route(
+		(url) => url.pathname === '/api/typing/works',
+		(route) => {
+			const url = new URL(route.request().url());
+			asked.push(url);
+			const number = Number(url.searchParams.get('page') ?? 1);
+			const limit = Number(url.searchParams.get('limit') ?? 10);
+			const works = new Map<string, Record<string, unknown>>();
+			for (const passage of TEST_PASSAGES) {
+				if (
+					passage.lang !== url.searchParams.get('lang') ||
+					passage.form !== url.searchParams.get('form')
+				) {
+					continue;
+				}
+				const work = works.get(passage.work_id);
+				if (work) {
+					work.passage_count = Number(work.passage_count) + 1;
+					continue;
+				}
+				works.set(passage.work_id, {
+					_id: passage.work_id,
+					title: passage.work_title,
+					author: passage.author,
+					year: passage.year,
+					form: passage.form,
+					lang: passage.lang,
+					passage_count: 1,
+				});
+			}
+			const sorted = [...works.values()].sort(
+				(a, b) =>
+					String(a.author).localeCompare(String(b.author)) ||
+					String(a.title).localeCompare(String(b.title))
+			);
+			return route.fulfill({
+				status: 200,
+				json: {
+					works: sorted.slice((number - 1) * limit, number * limit),
+					count: sorted.length,
+				},
+			});
+		}
+	);
+	return () => asked;
+}
+
+/**
  * Answers the passages' random route as the backend does (handoff §22):
  * the first `count` of `TEST_PASSAGES` of the form and language asked, and
  * of the length asked if one is (12.5d), none of those left out, matching the search `q` in the title, the work,

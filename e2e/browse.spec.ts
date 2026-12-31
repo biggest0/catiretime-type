@@ -6,16 +6,21 @@ import {
 	stubAnonymousVisitor,
 	stubArticle,
 	stubArticleList,
+	stubPassage,
 	stubQuote,
 	stubQuoteList,
+	stubWorkPassages,
+	stubWorks,
 	TEST_ARTICLE,
+	TEST_PASSAGES,
 	TEST_QUOTES,
 } from './support/stubApi';
 
 // Browse's News section (plan 11f): the navigator, the categories, a page
 // of articles and the pages, each in the address; where focus and the
 // scroll go after each; and Type This opening an article on the typing page.
-// Its Quotes section (12.5i), the navigator switching to it.
+// Its Quotes section (12.5i), the navigator switching to it; its Prose and
+// Poems (12.5i-2): their works, then a work's passages.
 
 test.beforeEach(async ({ page }) => {
 	await stubAnonymousVisitor(page);
@@ -182,4 +187,98 @@ test('the French page writes the categories and dates in French', async ({
 	await expect(
 		page.getByRole('link', { name: fr.CATEGORY.BUSINESS })
 	).toHaveAttribute('href', '/fr/browse/?category=business');
+});
+
+/** "Notes from the Third Floor": two passages, the second with no title. */
+const NOTES = TEST_PASSAGES[0];
+
+test("Prose lists its works; a work's passages, in order, its heading focused and in view; a passage typed from Type This (owner, 12.5i-2: 1a, 2a, 3a)", async ({
+	page,
+}) => {
+	await stubWorks(page);
+	await stubWorkPassages(page);
+	await stubPassage(page);
+	await page.goto('/browse/');
+
+	await page
+		.getByRole('navigation', { name: en.PAGES.BROWSE.SECTIONS })
+		.getByRole('link', { name: en.TYPING.KIND_PROSE })
+		.click();
+	await expect
+		.poll(() => titlesShown(page))
+		.toEqual(['Letters to the Fourth Floor', NOTES.work_title]);
+
+	await page
+		.getByRole('link', {
+			name: en.PAGES.BROWSE.SEE_PASSAGES_NAMED.replace(
+				'{{title}}',
+				NOTES.work_title
+			),
+		})
+		.click();
+
+	const second = en.PAGES.BROWSE.PASSAGE_NUMBER.replace('{{number}}', '2');
+	await expect(page).toHaveURL(
+		new RegExp(`/browse/\\?section=prose&work=${NOTES.work_id}#prose$`)
+	);
+	await expect.poll(() => titlesShown(page)).toEqual([NOTES.title, second]);
+	const heading = page.getByRole('heading', {
+		level: 2,
+		name: en.TYPING.KIND_PROSE,
+	});
+	await expect(heading).toBeFocused();
+	const top = await heading.evaluate(
+		(element) => element.getBoundingClientRect().top
+	);
+	const headerBottom = await page
+		.getByRole('banner')
+		.evaluate((element) => element.getBoundingClientRect().bottom);
+	expect(top).toBeGreaterThanOrEqual(headerBottom);
+
+	await page
+		.getByRole('link', {
+			name: en.PAGES.BROWSE.TYPE_THIS_NAMED.replace('{{title}}', second),
+		})
+		.click();
+	await expect(page).toHaveURL(
+		new RegExp(`/\\?kind=prose&id=${TEST_PASSAGES[2]._id}$`)
+	);
+	await expect(page.locator('main [data-index="0"]')).toBeVisible();
+});
+
+test('Poems lists the books of poems, and their poems', async ({ page }) => {
+	await stubWorks(page);
+	await stubWorkPassages(page);
+	await page.goto('/browse/?section=poems');
+
+	await expect.poll(() => titlesShown(page)).toEqual(['Small Hours']);
+	await page.getByRole('link', { name: /^See the Passages/ }).click();
+	await expect.poll(() => titlesShown(page)).toEqual(['The Kettle']);
+});
+
+test("a language switch keeps a work's passages in its own language, at the French address", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	const asked = await stubWorkPassages(page);
+	await stubWorks(page);
+	await page.goto(`/browse/?section=prose&work=${NOTES.work_id}`);
+	await expect.poll(() => titlesShown(page)).toHaveLength(2);
+
+	await page.getByRole('button', { name: en.COMMON.LANGUAGE }).click();
+	await page.getByRole('menuitemradio', { name: /Français/ }).click();
+
+	await expect(page).toHaveURL(
+		new RegExp(`/fr/browse/\\?section=prose&work=${NOTES.work_id}$`)
+	);
+	await expect(
+		page.getByRole('heading', { level: 2, name: fr.TYPING.KIND_PROSE })
+	).toBeVisible();
+	expect(await titlesShown(page)).toEqual([
+		NOTES.title,
+		fr.PAGES.BROWSE.PASSAGE_NUMBER.replace('{{number}}', '2'),
+	]);
+	expect(asked().every((url) => url.searchParams.get('lang') === 'en')).toBe(
+		true
+	);
 });
