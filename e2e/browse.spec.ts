@@ -331,6 +331,18 @@ test("Prose lists its works, each with its first passage, Read More opening it; 
 		.getByRole('banner')
 		.evaluate((element) => element.getBoundingClientRect().bottom);
 	expect(top).toBeGreaterThanOrEqual(headerBottom);
+	// the work named in the description's place, and the way back (owner,
+	// after 12.5i-2c)
+	await expect(page.getByText(en.TYPING.KIND_PROSE_HINT)).toHaveCount(0);
+	await expect(heading.locator('xpath=following-sibling::p[1]')).toHaveText(
+		en.PAGES.BROWSE.WORK_BY.replace('{{title}}', NOTES.work_title).replace(
+			'{{author}}',
+			NOTES.author
+		)
+	);
+	await expect(
+		page.getByRole('link', { name: en.PAGES.BROWSE.BACK_TO_PROSE })
+	).toHaveAttribute('href', '/browse/?section=prose#prose');
 
 	await page
 		.getByRole('link', {

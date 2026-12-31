@@ -1001,7 +1001,7 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		).toHaveAttribute('href', `/browse/?section=prose&work=${NOTES}#prose`);
 	});
 
-	it("shows a work's passages in order from its title, a line naming it, then all works again (owner, 12.5i-2: 1a; 12.5i-2c)", async () => {
+	it("shows a work's passages in order from its title, the work named in the description's place, then the works again from Back (owner, 12.5i-2: 1a; 12.5i-2c; after it)", async () => {
 		const user = userEvent.setup();
 		const asked = serveLibrary();
 		renderBrowse('/browse/?section=prose');
@@ -1021,27 +1021,37 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		const sent = requestsTo(asked, '/api/typing/passages').at(-1)!.searchParams;
 		expect(sent.get('workId')).toBe(NOTES);
 		expect(sent.get('limit')).toBe('50');
-		expect(
-			screen.getByText(
-				en.PAGES.BROWSE.WORK_BY.replace(
-					'{{title}}',
-					'Notes from the Third Floor'
-				).replace('{{author}}', 'Mara Quill'),
-				{ exact: false }
-			)
-		).toBeInTheDocument();
+		// the work and its author in the section's description's place
+		// (owner, after 12.5i-2c: "the description for the general Prose or
+		// poem is no longer needed")
+		const heading = screen.getByRole('heading', {
+			level: 2,
+			name: en.TYPING.KIND_PROSE,
+		});
+		expect(heading.nextElementSibling!.textContent).toBe(
+			en.PAGES.BROWSE.WORK_BY.replace(
+				'{{title}}',
+				'Notes from the Third Floor'
+			).replace('{{author}}', 'Mara Quill')
+		);
+		expect(screen.queryByText(en.TYPING.KIND_PROSE_HINT)).toBeNull();
 		// the list changed under the pointer: focus on the section's heading
-		await waitFor(() =>
-			expect(
-				screen.getByRole('heading', { level: 2, name: en.TYPING.KIND_PROSE })
-			).toHaveFocus()
-		);
+		await waitFor(() => expect(heading).toHaveFocus());
 
-		await user.click(
-			screen.getByRole('link', { name: en.PAGES.BROWSE.WORKS_ALL })
-		);
+		// the way back, an arrow before it ("a back arrow or some sort of
+		// indicator"; "All works" until then)
+		const back = screen.getByRole('link', {
+			name: en.PAGES.BROWSE.BACK_TO_PROSE,
+		});
+		expect(back).toHaveAttribute('href', '/browse/?section=prose#prose');
+		expect(back.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+		await user.click(back);
 		await waitFor(() => expect(cardTitles()).toHaveLength(3));
 		expect(cardTitles()[0]).toBe('Letters to the Fourth Floor');
+		expect(screen.getByText(en.TYPING.KIND_PROSE_HINT)).toBeInTheDocument();
+		expect(
+			screen.queryByRole('link', { name: en.PAGES.BROWSE.BACK_TO_PROSE })
+		).toBeNull();
 	});
 
 	it('gives each passage its length in the small line, its excerpt as its body, Read More where it was cut, and Type This to the typing page (owner, 12.5i-2: 3a; 12.5i-2c: 4a)', async () => {
@@ -1105,19 +1115,23 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 			expect(cardTitles()).toEqual(['The Kettle', 'The Window'])
 		);
 		expect(
+			screen.getByRole('link', { name: en.PAGES.BROWSE.BACK_TO_POEMS })
+		).toHaveAttribute('href', '/browse/?section=poems#poems');
+		expect(
 			screen.getByRole('link', { name: /^Type This: The Kettle/ })
 		).toHaveAttribute('href', `/?kind=poem&id=${PASSAGES[1]._id}`);
 	});
 
-	it('says a work has no passages yet, with All works', async () => {
+	it("says a work has no passages yet, with the way back, the section's description kept (no passage names the work)", async () => {
 		serveLibrary();
 		renderBrowse(`/browse/?section=prose&work=${EMPTY_WORK}`);
 
 		expect(
 			await screen.findByText(en.PAGES.BROWSE.PASSAGES_EMPTY)
 		).toBeInTheDocument();
+		expect(screen.getByText(en.TYPING.KIND_PROSE_HINT)).toBeInTheDocument();
 		expect(
-			screen.getByRole('link', { name: en.PAGES.BROWSE.WORKS_ALL })
+			screen.getByRole('link', { name: en.PAGES.BROWSE.BACK_TO_PROSE })
 		).toHaveAttribute('href', '/browse/?section=prose#prose');
 	});
 
@@ -1185,7 +1199,7 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		);
 	});
 
-	it("keeps a work's passages in its own language through a language switch, the new language's works from All works (as a passage keeps its own, 12.5b: 1a)", async () => {
+	it("keeps a work's passages in its own language through a language switch, the new language's works from Back (as a passage keeps its own, 12.5b: 1a)", async () => {
 		const user = userEvent.setup();
 		const asked = serveLibrary();
 		renderBrowse(`/browse/?section=prose&work=${NOTES}`);
@@ -1204,7 +1218,7 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		}
 
 		await user.click(
-			screen.getByRole('link', { name: fr.PAGES.BROWSE.WORKS_ALL })
+			screen.getByRole('link', { name: fr.PAGES.BROWSE.BACK_TO_PROSE })
 		);
 		await waitFor(() =>
 			expect(cardTitles()).toEqual(['Notes du troisième étage'])

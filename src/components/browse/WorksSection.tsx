@@ -1,6 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query/react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LuArrowLeft } from 'react-icons/lu';
 import { Link } from 'react-router-dom';
 
 import { PassageText } from '@/components/browse/PassageText';
@@ -32,12 +33,14 @@ const FORMS = {
 		title: 'TYPING.KIND_PROSE',
 		hint: 'TYPING.KIND_PROSE_HINT',
 		count: 'PAGES.BROWSE.PASSAGE_COUNT',
+		back: 'PAGES.BROWSE.BACK_TO_PROSE',
 	},
 	poem: {
 		section: 'poems',
 		title: 'TYPING.KIND_POEM',
 		hint: 'TYPING.KIND_POEM_HINT',
 		count: 'PAGES.BROWSE.POEM_COUNT',
+		back: 'PAGES.BROWSE.BACK_TO_POEMS',
 	},
 } as const;
 
@@ -74,19 +77,23 @@ interface WorksSectionProps {
  * the card it had: how many passages it has ("3 passages", a book of
  * poems' "2 poems") and See the Passages (12.5i-2: 2a). **A work's
  * passages** (1a: the work in the
- * address, `&work=…`), in order, 50 a page (the backend's most): a line
- * naming the work and its author with "All works" back, then each passage
- * a card, its own title or "Passage 2" (3a), its length's word, its
- * excerpt, and Type This to the typing page. The cards are every Browse
+ * address, `&work=…`, reached from its card's title since 12.5i-2c), in
+ * order, 50 a page (the backend's most): the work and its author in the
+ * section's description's place ("Notes from the Third Floor, by Mara
+ * Quill", once a passage names them; owner, after 12.5i-2c), "← Back to
+ * Prose" or "← Back to Poems" under it ("All works" until then, read as
+ * all works by the author), then each passage a card, its own title or
+ * "Passage 2" (3a), its length's word, its excerpt with Read More, and
+ * Type This to the typing page. The cards are every Browse
  * card's (`ContentCard`, `CARD_CLASSES`). A work's passages stay in the
  * language they were opened in through a language switch (a work is in
  * one; the typing page keeps a passage's too).
  *
  * Its states are News's: loading, failed (Try Again, focus on the
  * section's heading), none at all, and a page past the end with a link to
- * the first. See the Passages, "All works" and a page of either list go to
- * the section's heading (`#prose`, `#poems`): `BrowsePage` scrolls it into
- * view and focuses it.
+ * the first. A work's title, See the Passages, Back and a page of either
+ * list go to the section's heading (`#prose`, `#poems`): `BrowsePage`
+ * scrolls it into view and focuses it.
  *
  * @param props.form - Prose or Poems.
  * @param props.work - The work shown, if any.
@@ -100,7 +107,7 @@ export function WorksSection({ form, work, page }: WorksSectionProps) {
 	// The language a work's passages were opened in. A work is in one
 	// language, and a language switch keeps the address, so its passages
 	// stay in it, as the typing page keeps a passage's (12.5b: 1a; the new
-	// language's list of that work would be empty); "All works" then lists
+	// language's list of that work would be empty); Back then lists
 	// the new language's. Set while rendering, for each work shown.
 	const [opened, setOpened] = useState({ work, language });
 	if (opened.work !== work) setOpened({ work, language });
@@ -243,22 +250,28 @@ export function WorksSection({ form, work, page }: WorksSectionProps) {
 			>
 				{t(words.title)}
 			</h2>
-			<p className="mt-1 text-foreground-secondary">{t(words.hint)}</p>
-			{work !== null && (
-				<p className="mt-4 text-sm text-foreground-secondary">
-					{named &&
-						`${t('PAGES.BROWSE.WORK_BY', {
+			{/* the section's description; on a work's passages, the work and
+			    its author in its place once a passage names them (owner, after
+			    12.5i-2c: "that is enough") */}
+			<p className="mt-1 text-foreground-secondary">
+				{work !== null && named
+					? t('PAGES.BROWSE.WORK_BY', {
 							title: named.workTitle,
 							author: named.author,
-						})} `}
-					<Link
-						to={addressOf({})}
-						state={IN_PAGE_NAVIGATION}
-						className={TEXT_LINK}
-					>
-						{t('PAGES.BROWSE.WORKS_ALL')}
-					</Link>
-				</p>
+						})
+					: t(words.hint)}
+			</p>
+			{/* the way back to the works, an arrow before it (owner: "All works"
+			    read as all works by the author) */}
+			{work !== null && (
+				<Link
+					to={addressOf({})}
+					state={IN_PAGE_NAVIGATION}
+					className="mt-4 inline-flex items-center gap-1 text-sm text-brand hover:underline"
+				>
+					<LuArrowLeft aria-hidden="true" />
+					{t(words.back)}
+				</Link>
 			)}
 			{/* always there, so screen readers hear it change */}
 			<div role="status" className="mt-6 text-foreground-secondary">

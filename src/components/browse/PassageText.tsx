@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { useGetPassageQuery } from '@/store/api/passageEndpoints';
 import type { PassageInfo } from '@/types/passageTypes';
 
-/** What the backend ends a cut excerpt with, and only a cut one (handoff §22). */
+/** What the backend ends a cut excerpt with, only a cut one (handoff §22). */
 const CUT_MARK = '…';
 
 interface PassageTextProps {
