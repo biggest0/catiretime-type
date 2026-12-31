@@ -34,3 +34,18 @@ export function textLength(prepared: PreparedText): TextLengthCount {
 	).length;
 	return { words, characters: prepared.graphemes.length };
 }
+
+/**
+ * How many chunks a drill's text has (plan 12.5f; owner: "chunks instead of
+ * words for drill since its just a mesh of chars"): every group between
+ * spaces and line breaks, one of marks alone included (`()` is a chunk,
+ * though no word).
+ *
+ * @param prepared - The text, as `prepareText()` gives it.
+ * @returns Its chunks.
+ * @example chunkCount(prepareText([{ text: '(a) () d[f]', breakAfter: 'end' }], 'exact'))
+ *   // 3
+ */
+export function chunkCount(prepared: PreparedText): number {
+	return prepared.words.length;
+}

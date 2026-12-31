@@ -58,6 +58,11 @@ interface TypingPracticeProps {
 	 * focus goes to the text once it comes (owner, 11g: 3a).
 	 */
 	focusOnStart?: boolean;
+	/**
+	 * What the line under the text counts besides characters: words, or a
+	 * drill's chunks (12.5f). Words by default.
+	 */
+	lengthUnit?: 'words' | 'chunks';
 }
 
 /**
@@ -88,8 +93,9 @@ interface TypingPracticeProps {
  *
  * @param props - The text, the run's settings, the display settings, what
  *   Next does, where New Text goes, who to tell when
- *   New Text is pressed and when the run finishes, and where focus goes as
- *   it's shown (the field, or New Text).
+ *   New Text is pressed and when the run finishes, where focus goes as
+ *   it's shown (the field, or New Text), and what the line under the text
+ *   counts (words, or a drill's chunks).
  * @returns The run on screen.
  */
 export default function TypingPractice({
@@ -102,6 +108,7 @@ export default function TypingPractice({
 	focusNewText = false,
 	onFinishedChange,
 	focusOnStart = false,
+	lengthUnit = 'words',
 }: TypingPracticeProps) {
 	const { t } = useTranslation();
 	const language = useLanguage();
@@ -176,7 +183,7 @@ export default function TypingPractice({
 			<ProgressBar fraction={progressFraction(run)} />
 			{!finished && (
 				<div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-					<TextLength prepared={run.prepared} />
+					<TextLength prepared={run.prepared} unit={lengthUnit} />
 					<LiveStats
 						run={run}
 						showWpm={display.showLiveWpm}

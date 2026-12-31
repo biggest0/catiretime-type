@@ -11,12 +11,15 @@ import { prepareText } from '@/utils/typing/prepareText';
  * Renders the line for a one-paragraph text.
  *
  * @param text - The text.
+ * @param unit - What it counts besides characters: words, or a drill's
+ *   chunks (12.5f).
  * @returns The line.
  */
-function renderLength(text: string) {
+function renderLength(text: string, unit: 'words' | 'chunks' = 'words') {
 	const { container } = renderWithProviders(
 		<TextLength
 			prepared={prepareText([{ text, breakAfter: 'end' }], 'exact')}
+			unit={unit}
 		/>
 	);
 	return container.firstElementChild as HTMLElement;
@@ -71,5 +74,25 @@ describe('TextLength', () => {
 
 		expect(line).toHaveClass('text-sm', 'text-muted-foreground');
 		expect(line.querySelector('[aria-hidden="true"]')).toHaveTextContent('·');
+	});
+});
+
+describe('TextLength, a drill (plan 12.5f)', () => {
+	it("counts chunks, not words: a drill's groups are no words (owner, 12.5f)", () => {
+		const line = renderLength('as df () jk', 'chunks');
+
+		expect(line).toHaveTextContent(
+			`${filled(en.TYPING.CHUNK_COUNT_other, '4')} · ${filled(en.TYPING.CHARACTERS_other, '11')}`
+		);
+		expect(line).not.toHaveTextContent(/word/);
+	});
+
+	it('writes them in French on a French page', async () => {
+		await i18n.changeLanguage('fr');
+		const line = renderLength('as', 'chunks');
+
+		expect(line).toHaveTextContent(
+			`${filled(fr.TYPING.CHUNK_COUNT_one, '1')} · ${filled(fr.TYPING.CHARACTERS_other, '2')}`
+		);
 	});
 });

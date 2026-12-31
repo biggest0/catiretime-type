@@ -223,7 +223,7 @@ test("a language switch keeps the lesson and its run, its title in French (a les
  * @returns E.g. `'25 chunks'`.
  */
 const chunksName = (count: number) =>
-	en.TYPING.TEST_CHUNKS_other.replace('{{count}}', String(count));
+	en.TYPING.CHUNKS_RANDOM_other.replace('{{count}}', String(count));
 
 /**
  * The seed in the page's address.
@@ -242,8 +242,8 @@ test('a random test of 25 chunks: its seed written in, Restart the same test, Ne
 	// in the text's line, at the top of the page (1a)
 	const testChoice = page
 		.getByRole('main')
-		.getByRole('combobox', { name: en.TYPING.TEST });
-	await expect(testChoice).toHaveText(en.TYPING.TEST_WRITTEN);
+		.getByRole('combobox', { name: en.TYPING.CHUNKS });
+	await expect(testChoice).toHaveText(en.TYPING.CHUNKS_AS_WRITTEN);
 	await testChoice.click();
 	await page.getByRole('option', { name: chunksName(25) }).click();
 
@@ -252,8 +252,13 @@ test('a random test of 25 chunks: its seed written in, Restart the same test, Ne
 		.poll(async () => (await drawnText(page)).split(' '))
 		.toHaveLength(25);
 	const test = await drawnText(page);
-	// one line of chunks: no line's end to type
+	// one line of chunks: no line's end to type; counted as chunks (12.5f)
 	expect(test).not.toContain('↵');
+	await expect(
+		page.getByText(
+			en.TYPING.CHUNK_COUNT_other.replace('{{count, number}}', '25')
+		)
+	).toBeVisible();
 
 	// Restart: the same test from its start
 	await page.keyboard.type('xx');

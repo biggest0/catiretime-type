@@ -4,7 +4,7 @@ import { useLocation, useNavigationType } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
-import DrillTestChoice from '@/components/typing/toolbar/DrillTestChoice';
+import DrillChunksChoice from '@/components/typing/toolbar/DrillChunksChoice';
 import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
@@ -43,7 +43,7 @@ function Address() {
 const renderChoice = (test: SeededTest | null = null) =>
 	renderWithProviders(
 		<>
-			<DrillTestChoice
+			<DrillChunksChoice
 				test={test}
 				addressOf={(next: DrillTest | null) => ({
 					search: drillQuery('7', next),
@@ -55,7 +55,7 @@ const renderChoice = (test: SeededTest | null = null) =>
 	);
 
 /** The test's dropdown: base-ui's Select trigger, a button. */
-const dropdown = () => screen.getByRole('combobox', { name: en.TYPING.TEST });
+const dropdown = () => screen.getByRole('combobox', { name: en.TYPING.CHUNKS });
 
 /**
  * A count of chunks as the dropdown names it.
@@ -64,7 +64,7 @@ const dropdown = () => screen.getByRole('combobox', { name: en.TYPING.TEST });
  * @returns E.g. `'25 chunks'`.
  */
 const chunks = (count: number) =>
-	en.TYPING.TEST_CHUNKS_other.replace('{{count}}', String(count));
+	en.TYPING.CHUNKS_RANDOM_other.replace('{{count}}', String(count));
 
 /**
  * Chooses a test as a pointer does: opens the list, then clicks it.
@@ -72,7 +72,7 @@ const chunks = (count: number) =>
  * @param user - The test's user.
  * @param name - Its name in the list.
  */
-async function chooseTest(user: UserEvent, name: string) {
+async function chooseChunks(user: UserEvent, name: string) {
 	await user.click(dropdown());
 	await user.click(await screen.findByRole('option', { name }));
 }
@@ -82,10 +82,10 @@ afterEach(async () => {
 	localStorage.clear();
 });
 
-describe('DrillTestChoice (plan 12.5f)', () => {
+describe('DrillChunksChoice (plan 12.5f)', () => {
 	it('shows As written for the lesson as written, and the chunks for a random test (owner, 12.5f: 1a)', () => {
 		const { unmount } = renderChoice();
-		expect(dropdown()).toHaveTextContent(en.TYPING.TEST_WRITTEN);
+		expect(dropdown()).toHaveTextContent(en.TYPING.CHUNKS_AS_WRITTEN);
 		expect(dropdown().tagName).toBe('BUTTON');
 		unmount();
 
@@ -101,23 +101,27 @@ describe('DrillTestChoice (plan 12.5f)', () => {
 
 		const options = await screen.findAllByRole('option');
 		expect(options).toHaveLength(5);
-		expect(options[0]).toHaveAccessibleName(en.TYPING.TEST_WRITTEN);
-		expect(options[0]).toHaveAccessibleDescription(en.TYPING.TEST_WRITTEN_HINT);
+		expect(options[0]).toHaveAccessibleName(en.TYPING.CHUNKS_AS_WRITTEN);
+		expect(options[0]).toHaveAccessibleDescription(
+			en.TYPING.CHUNKS_AS_WRITTEN_HINT
+		);
 		expect(options[0]).toHaveAttribute('aria-selected', 'true');
 		expect(options.slice(1).map((option) => option.textContent)).toEqual(
 			[10, 25, 50, 100].map(
-				(count) => `${chunks(count)}${en.TYPING.TEST_CHUNKS_HINT}`
+				(count) => `${chunks(count)}${en.TYPING.CHUNKS_RANDOM_HINT}`
 			)
 		);
 		expect(options[2]).toHaveAccessibleName(chunks(25));
-		expect(options[2]).toHaveAccessibleDescription(en.TYPING.TEST_CHUNKS_HINT);
+		expect(options[2]).toHaveAccessibleDescription(
+			en.TYPING.CHUNKS_RANDOM_HINT
+		);
 	});
 
 	it("goes to the test chosen, its seed left to pick, as the page's own change, focus kept", async () => {
 		const user = userEvent.setup();
 		renderChoice();
 
-		await chooseTest(user, chunks(50));
+		await chooseChunks(user, chunks(50));
 
 		await waitFor(() =>
 			expect(screen.getByTestId('address')).toHaveTextContent(
@@ -132,7 +136,7 @@ describe('DrillTestChoice (plan 12.5f)', () => {
 		const user = userEvent.setup();
 		renderChoice({ length: { type: 'chunks', count: 25 }, seed: 5 });
 
-		await chooseTest(user, chunks(50));
+		await chooseChunks(user, chunks(50));
 
 		await waitFor(() =>
 			expect(screen.getByTestId('address')).toHaveTextContent(
@@ -145,7 +149,7 @@ describe('DrillTestChoice (plan 12.5f)', () => {
 		const user = userEvent.setup();
 		renderChoice({ length: { type: 'chunks', count: 25 }, seed: 5 });
 
-		await chooseTest(user, en.TYPING.TEST_WRITTEN);
+		await chooseChunks(user, en.TYPING.CHUNKS_AS_WRITTEN);
 
 		await waitFor(() =>
 			expect(screen.getByTestId('address')).toHaveTextContent(
@@ -167,13 +171,13 @@ describe('DrillTestChoice (plan 12.5f)', () => {
 		expect(screen.getByTestId('address')).toHaveTextContent(
 			/^\?kind=drill&id=7$/
 		);
-		expect(dropdown()).toHaveTextContent(en.TYPING.TEST_WRITTEN);
+		expect(dropdown()).toHaveTextContent(en.TYPING.CHUNKS_AS_WRITTEN);
 	});
 
 	it('shows As written for a timed test, typed as written until 12.5g', () => {
 		renderChoice({ length: { type: 'time', seconds: 30 }, seed: 5 });
 
-		expect(dropdown()).toHaveTextContent(en.TYPING.TEST_WRITTEN);
+		expect(dropdown()).toHaveTextContent(en.TYPING.CHUNKS_AS_WRITTEN);
 	});
 
 	it('is written in French on a French page', async () => {
@@ -181,7 +185,9 @@ describe('DrillTestChoice (plan 12.5f)', () => {
 		renderChoice({ length: { type: 'chunks', count: 25 }, seed: 5 });
 
 		expect(
-			screen.getByRole('combobox', { name: fr.TYPING.TEST })
-		).toHaveTextContent(fr.TYPING.TEST_CHUNKS_other.replace('{{count}}', '25'));
+			screen.getByRole('combobox', { name: fr.TYPING.CHUNKS })
+		).toHaveTextContent(
+			fr.TYPING.CHUNKS_RANDOM_other.replace('{{count}}', '25')
+		);
 	});
 });

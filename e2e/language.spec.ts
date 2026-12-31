@@ -764,9 +764,9 @@ for (const visualStyle of ['classic', 'modern'] as const) {
 		// the test's dropdown before it, on the same line (12.5f; owner, 1a):
 		// its longest choice whole, inside the gutters
 		await page.goto('/fr/?kind=drill&id=15&chunks=100&seed=1');
-		const testChoice = page.getByRole('combobox', { name: fr.TYPING.TEST });
+		const testChoice = page.getByRole('combobox', { name: fr.TYPING.CHUNKS });
 		await expect(testChoice).toHaveText(
-			fr.TYPING.TEST_CHUNKS_other.replace('{{count}}', '100')
+			fr.TYPING.CHUNKS_RANDOM_other.replace('{{count}}', '100')
 		);
 		await page.evaluate(() => document.fonts.ready);
 		const [choiceBox, lineBox] = await Promise.all([

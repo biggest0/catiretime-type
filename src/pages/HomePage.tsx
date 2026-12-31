@@ -7,7 +7,7 @@ import { PageMeta } from '@/components/common/seo/PageMeta';
 import { TextStatus } from '@/components/typing/content/TextStatus';
 import TypingPractice from '@/components/typing/TypingPractice';
 import DrillOptions from '@/components/typing/toolbar/DrillOptions';
-import DrillTestChoice from '@/components/typing/toolbar/DrillTestChoice';
+import DrillChunksChoice from '@/components/typing/toolbar/DrillChunksChoice';
 import TextChoices, {
 	type ShownKind,
 } from '@/components/typing/toolbar/TextChoices';
@@ -142,7 +142,7 @@ const NO_LENGTH_TEXT = {
  * the last back to lesson 1. The lessons come from `useDrillLessons`: the
  * twenty built in, their file loaded only now, then the backend's. **A
  * random test** (12.5f; owner: 1a, 2a, 3a): 10, 25, 50 or 100 chunks of
- * the lesson's keys, chosen in the text's line (`DrillTestChoice`), its
+ * the lesson's keys, chosen in the text's line (`DrillChunksChoice`), its
  * seed written in (`useChosenText`); Restart the same test, New Text and
  * Next a new one of the same lesson; another lesson keeps the length.
  *
@@ -375,7 +375,7 @@ export default function HomePage() {
 					// how the lesson is typed, in the text's line (owner, 12.5f: 1a)
 					lineStart={
 						request.type === 'drill' ? (
-							<DrillTestChoice test={drillTest} addressOf={testAddress} />
+							<DrillChunksChoice test={drillTest} addressOf={testAddress} />
 						) : undefined
 					}
 				/>
@@ -402,6 +402,8 @@ export default function HomePage() {
 							onFinishedChange={setFinished}
 							focusOnStart={focusTarget === 'text'}
 							focusNewText={focusTarget === 'newText'}
+							// a drill's groups are no words (owner, 12.5f)
+							lengthUnit={kind === 'drill' ? 'chunks' : 'words'}
 						/>
 					) : (
 						<TextStatus display={{ visibleLines, fontSize }}>

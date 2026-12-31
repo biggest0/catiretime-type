@@ -1803,8 +1803,8 @@ describe('HomePage, drills (plan 12.5e)', () => {
 });
 
 /** The test's dropdown (plan 12.5f: owner, 1a), in the text's line. */
-const testDropdown = () =>
-	screen.getByRole('combobox', { name: en.TYPING.TEST });
+const chunksDropdown = () =>
+	screen.getByRole('combobox', { name: en.TYPING.CHUNKS });
 
 /**
  * A count of chunks as the test's dropdown names it.
@@ -1813,7 +1813,7 @@ const testDropdown = () =>
  * @returns E.g. `'25 chunks'`.
  */
 const chunksName = (count: number) =>
-	en.TYPING.TEST_CHUNKS_other.replace('{{count}}', String(count));
+	en.TYPING.CHUNKS_RANDOM_other.replace('{{count}}', String(count));
 
 /**
  * The seed in a random test's address.
@@ -1833,10 +1833,10 @@ describe('HomePage, a random test of chunks (plan 12.5f)', () => {
 		const { drawnText, address } = renderAt('/?kind=drill&id=7');
 		await screen.findByRole('textbox');
 		// in the text's line, in the page: not in the header's bar
-		expect(screen.getByRole('main')).toContainElement(testDropdown());
-		expect(testDropdown()).toHaveTextContent(en.TYPING.TEST_WRITTEN);
+		expect(screen.getByRole('main')).toContainElement(chunksDropdown());
+		expect(chunksDropdown()).toHaveTextContent(en.TYPING.CHUNKS_AS_WRITTEN);
 
-		await user.click(testDropdown());
+		await user.click(chunksDropdown());
 		await user.click(
 			await screen.findByRole('option', { name: chunksName(25) })
 		);
@@ -1847,7 +1847,7 @@ describe('HomePage, a random test of chunks (plan 12.5f)', () => {
 		const seed = seedIn(address())!;
 		// one line of chunks: no line's end to type
 		expect(drawnText()).toBe(drillText(DRILL_LESSONS[6], seed, 25));
-		expect(testDropdown()).toHaveTextContent(chunksName(25));
+		expect(chunksDropdown()).toHaveTextContent(chunksName(25));
 	});
 
 	it('starts the same test again with Restart, and a new one with New Text (12.4c: 5a)', async () => {
@@ -1913,6 +1913,36 @@ describe('HomePage, a random test of chunks (plan 12.5f)', () => {
 		);
 	});
 
+	it('counts chunks, not words, under a drill, as written or a test (owner, 12.5f)', async () => {
+		/**
+		 * The line under the text, by how its count starts (its own text: the
+		 * dot between the counts is an element of its own).
+		 *
+		 * @param count - E.g. `'25 chunks'`.
+		 * @returns The line.
+		 */
+		const lineStarting = (count: string) =>
+			screen.getByText(new RegExp(`^${count}`));
+		const chunks = (count: number) =>
+			en.TYPING.CHUNK_COUNT_other.replace('{{count, number}}', String(count));
+		serveDrills();
+		const test = renderAt('/?kind=drill&id=7&chunks=25&seed=482193');
+		await screen.findByRole('textbox');
+		expect(lineStarting(chunks(25))).toHaveTextContent(/characters$/);
+		test.unmount();
+
+		// the lesson as written: its groups, a paragraph's end between them
+		const written = renderAt('/?kind=drill&id=7');
+		await screen.findByRole('textbox');
+		const groups = DRILL_LESSONS[6].paragraphs.join(' ').split(' ').length;
+		expect(lineStarting(chunks(groups))).toHaveTextContent(/characters$/);
+		written.unmount();
+
+		// a Practice text still counts words
+		renderAt('/?kind=practice&id=1');
+		expect(lineStarting('\\d+ words')).toHaveTextContent(/characters$/);
+	});
+
 	it('goes back to the lesson as written with As written', async () => {
 		const user = userEvent.setup();
 		serveDrills();
@@ -1921,9 +1951,9 @@ describe('HomePage, a random test of chunks (plan 12.5f)', () => {
 		);
 		await screen.findByRole('textbox');
 
-		await user.click(testDropdown());
+		await user.click(chunksDropdown());
 		await user.click(
-			await screen.findByRole('option', { name: en.TYPING.TEST_WRITTEN })
+			await screen.findByRole('option', { name: en.TYPING.CHUNKS_AS_WRITTEN })
 		);
 
 		await waitFor(() => expect(address()).toBe('?kind=drill&id=7'));

@@ -88,7 +88,7 @@ interface TextChoicesProps {
 	options?: ReactNode;
 	/**
 	 * A choice at the start of the text's line, before what the kind is (a
-	 * drill's test, 12.5f: `DrillTestChoice`).
+	 * drill's test, 12.5f: `DrillChunksChoice`).
 	 */
 	lineStart?: ReactNode;
 }

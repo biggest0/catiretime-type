@@ -19,7 +19,7 @@ import {
 /** The lesson as written: no test. */
 const WRITTEN = 'written';
 
-interface DrillTestChoiceProps {
+interface DrillChunksChoiceProps {
 	/** The test shown, or `null` for the lesson as written. */
 	test: SeededTest | null;
 	/**
@@ -56,24 +56,24 @@ const optionValue = (count: number | null) =>
  * @param props.addressOf - Each test's address.
  * @returns The test's dropdown.
  */
-export default function DrillTestChoice({
+export default function DrillChunksChoice({
 	test,
 	addressOf,
-}: DrillTestChoiceProps) {
+}: DrillChunksChoiceProps) {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const options = [
 		{
 			value: optionValue(null),
 			count: null,
-			label: t('TYPING.TEST_WRITTEN'),
-			description: t('TYPING.TEST_WRITTEN_HINT'),
+			label: t('TYPING.CHUNKS_AS_WRITTEN'),
+			description: t('TYPING.CHUNKS_AS_WRITTEN_HINT'),
 		},
 		...DRILL_CHUNKS.map((count) => ({
 			value: optionValue(count),
 			count,
-			label: t('TYPING.TEST_CHUNKS', { count }),
-			description: t('TYPING.TEST_CHUNKS_HINT'),
+			label: t('TYPING.CHUNKS_RANDOM', { count }),
+			description: t('TYPING.CHUNKS_RANDOM_HINT'),
 		})),
 	];
 	// a timed test (12.5g) is typed as written for now: shown so
@@ -100,7 +100,7 @@ export default function DrillTestChoice({
 			}}
 		>
 			<SelectTrigger
-				aria-label={t('TYPING.TEST')}
+				aria-label={t('TYPING.CHUNKS')}
 				data-letters-to-text=""
 				className="shrink-0"
 				// a letter or digit goes to the text, not to choosing a test by it
