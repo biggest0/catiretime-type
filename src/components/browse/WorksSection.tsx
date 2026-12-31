@@ -64,8 +64,11 @@ interface WorksSectionProps {
  * each card its title, its author (the translator after them) and year,
  * then **its first passage** (12.5i-2b; owner: "it doesn't show any actual
  * readable text"; handoff §23: the backend sends it with the work): its
- * excerpt as the body (2a, no title of its own), Type This for it, and,
- * for a work of more than one, See More to its passages beside it (3a); a
+ * passages counted right after its title, on its line ("3 passages", what
+ * says there's more: owner, after 12.5i-2b, "put it right after the
+ * title"), its excerpt as the body (2a, no
+ * title of its own), Type This for it, and, for a work of more than one,
+ * See More to its passages beside it (3a); a
  * work the backend sends without one (none, or a backend before §23) keeps
  * the card it had: how many passages it has ("3 passages", a book of
  * poems' "2 poems") and See the Passages (12.5i-2: 2a). **A work's
@@ -272,6 +275,11 @@ export function WorksSection({ form, work, page }: WorksSectionProps) {
 									// a click away when it has more (12.5i-2b)
 									<ContentCard
 										title={shownWork.title}
+										// how many it has, right after its title: what says
+										// there's more
+										titleAside={t(words.count, {
+											count: shownWork.passageCount,
+										})}
 										details={credit(shownWork)}
 										summary={first.excerpt}
 										to={typingAddress(first.id)}

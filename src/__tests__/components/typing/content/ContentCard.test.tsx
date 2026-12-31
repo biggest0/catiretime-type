@@ -44,9 +44,12 @@ describe('ContentCard', () => {
 		renderCard('A landslide.');
 
 		expect(screen.getByRole('article')).toBeInTheDocument();
-		expect(
-			screen.getByRole('heading', { level: 3, name: 'Cat Wins Election' })
-		).toBeInTheDocument();
+		const heading = screen.getByRole('heading', {
+			level: 3,
+			name: 'Cat Wins Election',
+		});
+		// nothing after it on its line without a note
+		expect(heading.nextElementSibling).toBeNull();
 		expect(screen.getByText('Politics · Mar 27, 2026')).toBeInTheDocument();
 		expect(screen.getByText('A landslide.')).toBeInTheDocument();
 	});
@@ -64,6 +67,34 @@ describe('ContentCard', () => {
 		expect(link).toHaveClass('border-border');
 		expect(link.parentElement).toHaveClass(CARD_CLASSES.action);
 		expect(screen.getAllByRole('link')).toHaveLength(1);
+	});
+
+	it("puts a short note on the title's line, right after it, outside the heading (a work's count, plan 12.5i-2b)", () => {
+		renderWithProviders(
+			<ContentCard
+				title="Notes from the Third Floor"
+				titleAside="3 passages"
+				details="Mara Quill · 1911"
+				to="/?kind=prose&id=p1"
+				actionLabel="Type This"
+				actionName="Type This: Notes from the Third Floor"
+			/>
+		);
+
+		const heading = screen.getByRole('heading', {
+			level: 3,
+			name: 'Notes from the Third Floor',
+		});
+		const aside = screen.getByText('3 passages');
+		expect(heading.nextElementSibling).toBe(aside);
+		// one line, on the title's baseline, wrapping under a long title
+		expect(heading.parentElement).toHaveClass(
+			'flex',
+			'flex-wrap',
+			'items-baseline'
+		);
+		// the small line's look
+		expect(aside).toHaveClass('text-sm', 'text-muted-foreground');
 	});
 
 	it('leaves out the summary when there is none', () => {

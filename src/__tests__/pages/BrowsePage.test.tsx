@@ -857,6 +857,24 @@ const cardTitles = () =>
 const counted = (form: string, count: number) =>
 	form.replace('{{count, number}}', String(count));
 
+/**
+ * A work card's title line and small line: its count right after its
+ * title (owner, after 12.5i-2b: "put it right after the title"), its credit
+ * on the line under them.
+ *
+ * @param card - The card.
+ * @returns The title's row, the count's text (`null` for none), and the
+ *   credit's.
+ */
+function cardLines(card: Element) {
+	const title = card.querySelector('h3')!;
+	return {
+		row: title.parentElement!,
+		countText: title.nextElementSibling?.textContent ?? null,
+		credit: title.parentElement!.nextElementSibling!.textContent,
+	};
+}
+
 describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 	it('switches to Prose: its works, each its title, credit and first passage, Type This, and See More for a work of several (owner, 12.5i-2: 1a; 12.5i-2b: 2a, 3a)', async () => {
 		const user = userEvent.setup();
@@ -891,10 +909,12 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		expect(sent.get('lang')).toBe('en');
 
 		const [letters, notes, empty] = screen.getAllByRole('article');
-		// a work of one passage: its text, and Type This alone
-		expect(letters).toHaveTextContent(
-			'Ida Fenwick, translated by Theodora Ashworth-Lindqvist · 1923'
-		);
+		// a work of one passage: its count in the small line, its text, and
+		// Type This alone
+		expect(cardLines(letters)).toMatchObject({
+			credit: 'Ida Fenwick, translated by Theodora Ashworth-Lindqvist · 1923',
+			countText: counted(en.PAGES.BROWSE.PASSAGE_COUNT_one, 1),
+		});
 		expect(letters).toHaveTextContent(PASSAGES[0].excerpt);
 		expect(within(letters).getAllByRole('link')).toHaveLength(1);
 		expect(
@@ -905,13 +925,18 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 				),
 			})
 		).toHaveAttribute('href', `/?kind=prose&id=${PASSAGES[0]._id}`);
-		// a work of several: its first passage's text, Type This for it, and
-		// See More, to its passages; its count no longer written
-		expect(notes).toHaveTextContent('Mara Quill · 1911');
+		// a work of several: its count, what says there's more (owner, after
+		// 12.5i-2b: "there should be an indicator that theres X number of
+		// passages"), right after its title ("put it right after the title"),
+		// its credit under them, its first passage's text, Type This for it,
+		// and See More, to its passages
+		const line = cardLines(notes);
+		expect(line).toMatchObject({
+			credit: 'Mara Quill · 1911',
+			countText: counted(en.PAGES.BROWSE.PASSAGE_COUNT_other, 3),
+		});
+		expect(line.row).toHaveClass('flex', 'flex-wrap', 'items-baseline');
 		expect(notes).toHaveTextContent(PASSAGES[3].excerpt);
-		expect(notes).not.toHaveTextContent(
-			counted(en.PAGES.BROWSE.PASSAGE_COUNT_other, 3)
-		);
 		const [typeThis, more] = within(notes).getAllByRole('link');
 		expect(typeThis).toHaveAccessibleName(
 			en.PAGES.BROWSE.TYPE_THIS_NAMED.replace(
@@ -955,6 +980,11 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		expect(notes).toHaveTextContent(
 			counted(en.PAGES.BROWSE.PASSAGE_COUNT_other, 3)
 		);
+		// the count is the body: not after the title too
+		expect(cardLines(notes)).toMatchObject({
+			countText: null,
+			credit: 'Mara Quill · 1911',
+		});
 		expect(within(notes).getAllByRole('link')).toHaveLength(1);
 		expect(
 			within(notes).getByRole('link', {
@@ -1043,6 +1073,10 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 			requestsTo(asked, '/api/typing/works')[0].searchParams.get('form')
 		).toBe('poem');
 		expect(screen.getByRole('article')).toHaveTextContent(PASSAGES[1].excerpt);
+		expect(cardLines(screen.getByRole('article'))).toMatchObject({
+			credit: 'Jules Arden · 1908',
+			countText: counted(en.PAGES.BROWSE.POEM_COUNT_other, 2),
+		});
 		expect(
 			screen.getByRole('link', { name: /^Type This: Small Hours/ })
 		).toHaveAttribute('href', `/?kind=poem&id=${PASSAGES[1]._id}`);
@@ -1109,6 +1143,10 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 			requestsTo(asked, '/api/typing/works')[0].searchParams.get('lang')
 		).toBe('fr');
 		const card = screen.getByRole('article');
+		expect(cardLines(card)).toMatchObject({
+			credit: 'Mara Quill · 1911',
+			countText: counted(fr.PAGES.BROWSE.PASSAGE_COUNT_other, 2),
+		});
 		expect(card).toHaveTextContent(PASSAGES[6].excerpt);
 		const typeThis = within(card).getByText(fr.PAGES.BROWSE.TYPE_THIS);
 		expect(typeThis.closest('a')).toHaveAttribute(

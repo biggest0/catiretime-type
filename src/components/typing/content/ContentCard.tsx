@@ -21,6 +21,11 @@ export interface CardAction {
 export interface ContentCardProps {
 	/** The text's title, the card's heading. */
 	title: string;
+	/**
+	 * A short note on the title's line, right after it, outside the heading:
+	 * a work's count of passages (12.5i-2b); none for most cards.
+	 */
+	titleAside?: ReactNode;
 	/** A line under it: for an article, its category and date. */
 	details: ReactNode;
 	/** What it's about; left out when there's none. */
@@ -55,13 +60,17 @@ export interface ContentCardProps {
  * too (a quote's author, a passage's work). A second link, when there is
  * one, sits beside the first in the same row, drawn the same way, without
  * the arrow (it doesn't go to the typing page): a work's See More
- * (12.5i-2b: 3a). The row wraps where both don't fit.
+ * (12.5i-2b: 3a). The row wraps where both don't fit. A note can follow
+ * the title on its line (`titleAside`, a work's count: owner, after
+ * 12.5i-2b, "put it right after the title"), in the small line's look,
+ * outside the heading, so the card is still named by its title alone.
  *
  * @param props - The card's title, details, summary and links.
  * @returns The card.
  */
 export function ContentCard({
 	title,
+	titleAside,
 	details,
 	summary,
 	to,
@@ -74,7 +83,14 @@ export function ContentCard({
 
 	return (
 		<article className={CARD_CLASSES.card}>
-			<h3 className={CARD_CLASSES.title}>{title}</h3>
+			{/* the title's line: the title, then its note on the same baseline,
+			    under it where a long title leaves no room */}
+			<div className="flex flex-wrap items-baseline gap-x-3">
+				<h3 className={CARD_CLASSES.title}>{title}</h3>
+				{titleAside && (
+					<span className="text-sm text-muted-foreground">{titleAside}</span>
+				)}
+			</div>
 			<p className={cn(CARD_CLASSES.small, 'text-sm text-muted-foreground')}>
 				{details}
 			</p>
