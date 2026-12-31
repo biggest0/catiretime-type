@@ -4,7 +4,7 @@ import {
 } from '@/constants/articleCategories';
 import { BROWSE_QUERY } from '@/constants/routes';
 import { readQueryNumber } from '@/utils/queryNumber';
-import { cleanSearch } from '@/utils/typing/typingQuery';
+import { cleanSearch, isArticleId } from '@/utils/typing/typingQuery';
 
 /** How many articles a page of Browse's list shows (owner, 11f: 2a). */
 export const BROWSE_PAGE_SIZE = 10;
@@ -12,10 +12,10 @@ export const BROWSE_PAGE_SIZE = 10;
 /**
  * Browse's sections, in the navigator's order (plan 12.5i; owner: 1a, one
  * shown at a time, its name in the address): News first, the one shown
- * when the address names none. Prose, Poems and Drills join in 12.5i-2 and
- * 12.5i-3.
+ * when the address names none. Prose and Poems joined in 12.5i-2, Drills
+ * join in 12.5i-3.
  */
-export const BROWSE_SECTIONS = ['news', 'quotes'] as const;
+export const BROWSE_SECTIONS = ['news', 'quotes', 'prose', 'poems'] as const;
 
 /** One of Browse's sections, by its name in the address. */
 export type BrowseSectionName = (typeof BROWSE_SECTIONS)[number];
@@ -40,6 +40,11 @@ export interface BrowseQuery {
 	author: string | null;
 	/** The quotes' tag (12.5i: 2a), or `null` for every one's. */
 	tag: string | null;
+	/**
+	 * Prose's or Poems' work whose passages are shown (12.5i-2: 1a), by its
+	 * id, or `null` for the works.
+	 */
+	work: string | null;
 	/** The page of the list, from 1. */
 	page: number;
 }
@@ -48,8 +53,10 @@ export interface BrowseQuery {
  * Reads what Browse's query asks to list: the section (News for none, or
  * one that is none), its filters, the page. A category is News's only and
  * an author or a tag the quotes' (each tidied as a search is: `cleanSearch`;
- * an empty one is none). A category that isn't one gives all of them; a
- * page that isn't one, the first.
+ * an empty one is none), a work Prose's or Poems' (by its id: a lowercase
+ * UUID, every backend id's shape; another is none, so no request is built
+ * from it, K92). A category that isn't one gives all of them; a page that
+ * isn't one, the first.
  *
  * @param params - The address's query (`useSearchParams()`).
  * @returns E.g. `{ section: 'news', category: 'world', author: null, tag:
@@ -60,12 +67,15 @@ export function readBrowseQuery(params: URLSearchParams): BrowseQuery {
 	const section = isBrowseSection(named) ? named : 'news';
 	const category = params.get(BROWSE_QUERY.CATEGORY);
 	const quotes = section === 'quotes';
+	const library = section === 'prose' || section === 'poems';
+	const work = params.get(BROWSE_QUERY.WORK);
 	return {
 		section,
 		category:
 			section === 'news' && isArticleCategory(category) ? category : null,
 		author: quotes ? cleanSearch(params.get(BROWSE_QUERY.AUTHOR) ?? '') : null,
 		tag: quotes ? cleanSearch(params.get(BROWSE_QUERY.TAG) ?? '') : null,
+		work: library && work !== null && isArticleId(work) ? work : null,
 		page: readQueryNumber(params.get(BROWSE_QUERY.PAGE)),
 	};
 }
@@ -77,6 +87,7 @@ export function readBrowseQuery(params: URLSearchParams): BrowseQuery {
  *
  * @param query - The section, its filters and the page.
  * @returns The query, e.g. `'?section=quotes&author=Mara+Quill&page=2'`,
+ *   `'?section=poems&work=d0e1…'`,
  *   `'?category=world'`, or `''`.
  */
 export function browseQuery({
@@ -84,6 +95,7 @@ export function browseQuery({
 	category = null,
 	author = null,
 	tag = null,
+	work = null,
 	page = 1,
 }: Partial<BrowseQuery>): string {
 	const params = new URLSearchParams();
@@ -91,6 +103,7 @@ export function browseQuery({
 	if (category) params.set(BROWSE_QUERY.CATEGORY, category);
 	if (author) params.set(BROWSE_QUERY.AUTHOR, author);
 	if (tag) params.set(BROWSE_QUERY.TAG, tag);
+	if (work) params.set(BROWSE_QUERY.WORK, work);
 	if (page > 1) params.set(BROWSE_QUERY.PAGE, String(page));
 	const query = params.toString();
 	return query ? `?${query}` : '';

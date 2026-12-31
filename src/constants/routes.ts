@@ -112,6 +112,8 @@ export const BROWSE_QUERY = {
 	AUTHOR: 'author',
 	/** The quotes' tag (12.5i): every tag's when none. */
 	TAG: 'tag',
+	/** Prose's or Poems' work (12.5i-2): its passages; the works when none. */
+	WORK: 'work',
 	/** The page of the list, from 1. */
 	PAGE: 'page',
 } as const;

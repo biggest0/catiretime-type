@@ -22,8 +22,12 @@ const NEWS = {
 	category: null,
 	author: null,
 	tag: null,
+	work: null,
 	page: 1,
 } as const;
+
+/** A work's id, as the backend gives them all (a lowercase UUID). */
+const WORK = 'f1e2d3c4-b5a6-4978-8a6b-5c4d3e2f1a0b';
 
 describe('readBrowseQuery', () => {
 	it('gives every category, from the first page, on a bare address', () => {
@@ -77,6 +81,7 @@ describe('readBrowseQuery', () => {
 			category: null,
 			author: 'Mara Quill',
 			tag: 'time',
+			work: null,
 			page: 1,
 		});
 		expect(read('?section=quotes&author=%20&tag=').author).toBeNull();
@@ -84,6 +89,25 @@ describe('readBrowseQuery', () => {
 
 	it('reads no author or tag for News', () => {
 		expect(read('?author=Mara%20Quill&tag=time')).toEqual(NEWS);
+	});
+
+	it('reads Prose and Poems by their names, and a work for them only, by its id (plan 12.5i-2: 1a)', () => {
+		expect(read(`?section=prose&work=${WORK}&page=2`)).toEqual({
+			...NEWS,
+			section: 'prose',
+			work: WORK,
+			page: 2,
+		});
+		expect(read(`?section=poems&work=${WORK}`).work).toBe(WORK);
+		// an id of another shape is none (K92), and no other section has one
+		for (const query of [
+			'?section=poems&work=cats',
+			`?section=poems&work=${WORK.toUpperCase()}`,
+			`?section=quotes&work=${WORK}`,
+			`?work=${WORK}`,
+		]) {
+			expect(read(query).work).toBeNull();
+		}
 	});
 });
 
@@ -114,12 +138,19 @@ describe('browseQuery', () => {
 			category: null,
 			author: 'Mara Quill',
 			tag: 'time',
+			work: null,
 			page: 2,
 		} as const;
 		expect(browseQuery(query)).toBe(
 			'?section=quotes&author=Mara+Quill&tag=time&page=2'
 		);
 		expect(read(browseQuery(query))).toEqual(query);
+	});
+
+	it('writes a work after the section, the page last (plan 12.5i-2)', () => {
+		expect(browseQuery({ section: 'poems', work: WORK, page: 2 })).toBe(
+			`?section=poems&work=${WORK}&page=2`
+		);
 	});
 });
 
