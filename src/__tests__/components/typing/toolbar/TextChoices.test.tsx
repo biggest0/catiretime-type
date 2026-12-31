@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -56,12 +57,14 @@ function Address() {
  * @param kind - The kind of the text shown.
  * @param search - The search on, if any.
  * @param credits - The text's credits, if it has any (an article's).
+ * @param options - The kind's own choices, if it has any (a drill's).
  * @returns Testing Library's result.
  */
 const renderRow = (
 	kind: ShownKind = 'practice',
 	search: string | null = null,
-	credits?: readonly Credit[]
+	credits?: readonly Credit[],
+	options?: ReactNode
 ) => {
 	searched = 0;
 	return renderWithProviders(
@@ -73,6 +76,7 @@ const renderRow = (
 				addressOf={addressOf}
 				onSearch={() => (searched += 1)}
 				credits={credits}
+				options={options}
 			/>
 			<Address />
 		</>,
@@ -109,14 +113,16 @@ describe('TextChoices (plan 11g-3a)', () => {
 		expect(dropdown().tagName).toBe('BUTTON');
 	});
 
-	it('lists Practice, News, Quotes, Prose then Poems in its own list, each with what it is (owner, 11g: 1b; 0.7.1; 12.5b; 12.5c: 1b)', async () => {
+	it('lists Practice, News, Quotes, Prose, Poems then Drills in its own list, each with what it is (owner, 11g: 1b; 0.7.1; 12.5b; 12.5c: 1b; 12.5e)', async () => {
 		const user = userEvent.setup();
 		renderRow();
 
 		await user.click(dropdown());
 
 		const options = await screen.findAllByRole('option');
-		expect(options).toHaveLength(5);
+		expect(options).toHaveLength(6);
+		expect(options[5]).toHaveAccessibleName(en.TYPING.KIND_DRILL);
+		expect(options[5]).toHaveAccessibleDescription(en.TYPING.KIND_DRILL_HINT);
 		expect(options[2]).toHaveAccessibleName(en.TYPING.KIND_QUOTE);
 		expect(options[2]).toHaveAccessibleDescription(en.TYPING.KIND_QUOTE_HINT);
 		expect(options[3]).toHaveAccessibleName(en.TYPING.KIND_PROSE);
@@ -618,5 +624,57 @@ describe('TextChoices, Prose and Poems (plan 12.5c)', () => {
 			);
 			unmount();
 		}
+	});
+});
+
+describe('TextChoices, drills (plan 12.5e)', () => {
+	it("goes to Drills when chosen, as the page's own change", async () => {
+		const user = userEvent.setup();
+		renderRow('practice');
+
+		await chooseKind(user, en.TYPING.KIND_DRILL);
+
+		await waitFor(() =>
+			expect(screen.getByTestId('address')).toHaveTextContent('?kind=drill')
+		);
+		expect(screen.getByTestId('how')).toHaveTextContent('PUSH, in the page');
+	});
+
+	it("draws the kind's own choices in the search's place: no search, no 🔍 (owner, 12.5e: 1a)", () => {
+		renderRow(
+			'drill',
+			null,
+			undefined,
+			<button type="button">Lesson 7</button>
+		);
+
+		const bar = headerBar();
+		const lesson = within(bar).getByRole('button', { name: 'Lesson 7' });
+		expect(within(bar).queryByRole('search')).not.toBeInTheDocument();
+		expect(
+			within(bar).queryByRole('button', { name: en.TYPING.SEARCH })
+		).not.toBeInTheDocument();
+		// after the kind, before the gear
+		const gear = within(bar).getByRole('button', { name: en.TYPING.SETTINGS });
+		expect(
+			dropdown().compareDocumentPosition(lesson) &
+				Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(
+			lesson.compareDocumentPosition(gear) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+	});
+
+	it("says what Drills is in the text's line, as the dropdown's description", () => {
+		renderRow(
+			'drill',
+			null,
+			undefined,
+			<button type="button">Lesson 7</button>
+		);
+
+		expect(dropdown()).toHaveTextContent(en.TYPING.KIND_DRILL);
+		expect(dropdown()).toHaveAccessibleDescription(en.TYPING.KIND_DRILL_HINT);
+		expect(screen.getByText(en.TYPING.KIND_DRILL_HINT)).toBeVisible();
 	});
 });

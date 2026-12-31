@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuSearch } from 'react-icons/lu';
 import { type To, useNavigate } from 'react-router-dom';
@@ -24,10 +24,11 @@ import { cn } from '@/lib/utils';
 import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
 
 /**
- * The kinds of text the typing page offers so far (Phase 12 adds more):
- * Prose and Poems are two (owner, 12.5c: 1b).
+ * The kinds of text the typing page offers: Prose and Poems are two (owner,
+ * 12.5c: 1b), Drills the last (12.5e).
  */
-export type ShownKind = 'practice' | 'article' | 'quote' | 'prose' | 'poem';
+export type ShownKind =
+	'practice' | 'article' | 'quote' | 'prose' | 'poem' | 'drill';
 
 /** Each kind, in the order listed, with its name and description. */
 const KINDS = [
@@ -56,6 +57,11 @@ const KINDS = [
 		label: 'TYPING.KIND_POEM',
 		description: 'TYPING.KIND_POEM_HINT',
 	},
+	{
+		value: 'drill',
+		label: 'TYPING.KIND_DRILL',
+		description: 'TYPING.KIND_DRILL_HINT',
+	},
 ] as const;
 
 interface TextChoicesProps {
@@ -75,6 +81,11 @@ interface TextChoicesProps {
 	 * none: the kind's description there.
 	 */
 	credits?: readonly Credit[];
+	/**
+	 * The kind's own choices, drawn in the search's place: a kind with them
+	 * has no search (a drill's lesson, 12.5e: `DrillOptions`).
+	 */
+	options?: ReactNode;
 }
 
 /**
@@ -115,11 +126,18 @@ interface TextChoicesProps {
  * width). Opened, or with a search on, the field takes the row's place
  * (2a): the kind and the gear make room until it's closed or cleared.
  *
+ * **A kind's own choices** (`options`, 12.5e: a drill's lesson; owner, 1a)
+ * take the search's place, between the kind and the gear, on every
+ * screen: a drill has no search (its text is letter groups), so neither
+ * the field nor its 🔍 is drawn. On a phone they shrink to the room left,
+ * their text cut with "…".
+ *
  * @param props.kind - The kind of the text shown.
  * @param props.search - The search on.
  * @param props.addressOf - Each kind's address, with a search or none.
  * @param props.onSearch - Told when a search is sent.
  * @param props.credits - The text's credits, if it has any.
+ * @param props.options - The kind's own choices, if it has any.
  * @returns The row, drawn in the header's bar, and the text's line.
  */
 export default function TextChoices({
@@ -128,6 +146,7 @@ export default function TextChoices({
 	addressOf,
 	onSearch,
 	credits = [],
+	options,
 }: TextChoicesProps) {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
@@ -141,8 +160,10 @@ export default function TextChoices({
 	const [returnFocus, setReturnFocus] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const openRef = useRef<HTMLButtonElement>(null);
+	// a kind with its own choices has no search (12.5e)
+	const searchable = options === undefined;
 	// on a phone, the field takes the row while open or with a search on
-	const searchShown = open || search !== null;
+	const searchShown = searchable && (open || search !== null);
 
 	// opened: focus in the field
 	useEffect(() => {
@@ -234,19 +255,24 @@ export default function TextChoices({
 							</SelectContent>
 						</Select>
 					</div>
-					<TextSearch
-						id={searchId}
-						kind={shown.value}
-						search={search}
-						shownOnPhone={searchShown}
-						inputRef={inputRef}
-						onSubmit={submit}
-						onClear={clear}
-						onClose={() => {
-							setOpen(false);
-							setReturnFocus(true);
-						}}
-					/>
+					{shown.value !== 'drill' && searchable ? (
+						<TextSearch
+							id={searchId}
+							kind={shown.value}
+							search={search}
+							shownOnPhone={searchShown}
+							inputRef={inputRef}
+							onSubmit={submit}
+							onClear={clear}
+							onClose={() => {
+								setOpen(false);
+								setReturnFocus(true);
+							}}
+						/>
+					) : (
+						// the kind's own choices, shrinking with the row on a phone
+						<div className="flex min-w-0">{options}</div>
+					)}
 					<div
 						className={cn(
 							'ml-auto flex items-center gap-2',
@@ -254,20 +280,22 @@ export default function TextChoices({
 						)}
 					>
 						{/* the search's way in on a phone */}
-						<Button
-							ref={openRef}
-							type="button"
-							variant="ghost"
-							size="icon-sm"
-							aria-label={t('TYPING.SEARCH')}
-							title={t('TYPING.SEARCH')}
-							aria-expanded={searchShown}
-							aria-controls={searchId}
-							className="md:hidden"
-							onClick={() => setOpen(true)}
-						>
-							<LuSearch aria-hidden="true" />
-						</Button>
+						{searchable && (
+							<Button
+								ref={openRef}
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								aria-label={t('TYPING.SEARCH')}
+								title={t('TYPING.SEARCH')}
+								aria-expanded={searchShown}
+								aria-controls={searchId}
+								className="md:hidden"
+								onClick={() => setOpen(true)}
+							>
+								<LuSearch aria-hidden="true" />
+							</Button>
+						)}
 						<TypingSettingsDialog />
 					</div>
 				</div>

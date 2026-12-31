@@ -3,11 +3,13 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
+import { DRILL_LESSONS } from '@/constants/drillLessons';
 import { PRACTICE_TEXTS } from '@/constants/practiceTexts';
 import { type TypingContent, useTypingContent } from '@/hooks/useTypingContent';
 import i18n from '@/i18n/config';
 import type { LengthChoice, ParagraphCount } from '@/types/localStorageTypes';
 import type { ArticleDetailDTO } from '@/types/articleDto';
+import type { DrillDTO } from '@/types/drillDto';
 import type { PassageDetailDTO } from '@/types/passageDto';
 import type { QuoteDTO } from '@/types/quoteDto';
 import {
@@ -132,11 +134,14 @@ function AddressProbe({
 }) {
 	const [params] = useSearchParams();
 	const request = readTextRequest(params);
-	// a Practice text to pick isn't this file's: the first, here
+	// a Practice text to pick, or a lesson to choose, isn't this file's: the
+	// first, here
 	const chosen: ChosenRequest =
 		request.type === 'practice'
 			? { type: 'practice', id: request.id ?? 1 }
-			: request;
+			: request.type === 'drill'
+				? { ...request, id: request.id ?? '1' }
+				: request;
 	seen.push(
 		useTypingContent(chosen, {
 			paragraphs,
@@ -1011,5 +1016,197 @@ describe('useTypingContent, a length chosen (plan 12.5d)', () => {
 		await act(async () => {});
 		expect(nextOf(last())).toEqual({ type: 'prose', id: null });
 		expect(listRequests(received)).toHaveLength(0);
+	});
+});
+
+/** The backend's two lessons (plan 12.5e), in its order. */
+const DRILLS: DrillDTO[] = [
+	{
+		_id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+		title: 'Round brackets',
+		keys: 'asdfjkl;()',
+		new_keys: '()',
+		paragraphs: ['(a) (s) (df) (jk)', 'a(s) d(f) (l;)'],
+	},
+	{
+		_id: 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e',
+		title: 'Plus and equals',
+		keys: 'asdfjkl;+=',
+		new_keys: '+=',
+		paragraphs: ['a+s d=f j+k'],
+	},
+];
+
+/**
+ * Replaces fetch with the backend's drills route: its two lessons, a
+ * failure, or no answer yet.
+ *
+ * @param answer - `'ok'`, `'fail'` (a 500) or `'hold'` (never answers).
+ * @returns The requests, in order.
+ */
+function fakeDrillServer(answer: 'ok' | 'fail' | 'hold' = 'ok'): Request[] {
+	const received: Request[] = [];
+	vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+		const request = input instanceof Request ? input : new Request(input);
+		received.push(request);
+		if (answer === 'hold') return new Promise<Response>(() => {});
+		return new Response(
+			JSON.stringify(
+				answer === 'ok'
+					? {
+							drills: DRILLS.map((lesson, index) => ({
+								...lesson,
+								position: index + 1,
+							})),
+						}
+					: { error: 'Server error', code: 'INTERNAL_ERROR' }
+			),
+			{
+				status: answer === 'ok' ? 200 : 500,
+				headers: { 'Content-Type': 'application/json' },
+			}
+		);
+	});
+	return received;
+}
+
+/**
+ * A lesson's request, as written (no random test).
+ *
+ * @param id - The lesson's id.
+ * @returns The request.
+ */
+const lesson = (id: string): ChosenRequest => ({
+	type: 'drill',
+	id,
+	test: null,
+});
+
+describe('useTypingContent, a drill lesson (plan 12.5e)', () => {
+	it('types a built-in lesson as written: a paragraph break between its paragraphs, no credit, Next the next lesson', async () => {
+		fakeDrillServer();
+		const { last } = renderProbe(lesson('7'));
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+		const ready = last();
+		expect(textOf(ready)).toBe(DRILL_LESSONS[6].paragraphs.join(' | '));
+		expect(
+			ready.status === 'ready' &&
+				ready.segments.map(({ breakAfter }) => breakAfter)
+		).toEqual(['paragraph', 'paragraph', 'end']);
+		expect(creditedIds(ready)).toEqual([]);
+		expect(nextOf(ready)).toEqual({ type: 'drill', id: '8' });
+	});
+
+	it("types a built-in lesson without waiting for the backend's list", async () => {
+		fakeDrillServer('hold');
+		const { last } = renderProbe(lesson('1'));
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+		expect(textOf(last())).toBe(DRILL_LESSONS[0].paragraphs.join(' | '));
+	});
+
+	it('types a backend lesson once its list comes, by its id, Next the one after it', async () => {
+		fakeDrillServer();
+		const { last } = renderProbe(lesson(DRILLS[0]._id));
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+		expect(textOf(last())).toBe(DRILLS[0].paragraphs.join(' | '));
+		expect(nextOf(last())).toEqual({ type: 'drill', id: DRILLS[1]._id });
+	});
+
+	it("goes Next from lesson 20 to the backend's first, and after the last back to lesson 1 (owner, 12.5e: 4a)", async () => {
+		fakeDrillServer();
+		const twentieth = renderProbe(lesson('20'));
+		await waitFor(() =>
+			expect(nextOf(twentieth.last())).toEqual({
+				type: 'drill',
+				id: DRILLS[0]._id,
+			})
+		);
+		twentieth.unmount();
+
+		const lastOne = renderProbe(lesson(DRILLS[1]._id));
+		await waitFor(() => expect(lastOne.last().status).toBe('ready'));
+		expect(nextOf(lastOne.last())).toEqual({ type: 'drill', id: '1' });
+	});
+
+	it("knows no Next after lesson 20 while the backend's list is on its way, and lesson 1 once it has failed", async () => {
+		fakeDrillServer('hold');
+		const held = renderProbe(lesson('20'));
+		await waitFor(() => expect(held.last().status).toBe('ready'));
+		expect(nextOf(held.last())).toEqual({ type: 'drill', id: null });
+		held.unmount();
+
+		vi.restoreAllMocks();
+		fakeDrillServer('fail');
+		const failed = renderProbe(lesson('20'));
+		await waitFor(() =>
+			expect(nextOf(failed.last())).toEqual({ type: 'drill', id: '1' })
+		);
+	});
+
+	it("says a backend lesson is loading, then failed with its retry, while the backend's list does", async () => {
+		fakeDrillServer('hold');
+		const held = renderProbe(lesson(DRILLS[0]._id));
+		await act(async () => {});
+		expect(held.last()).toEqual({ status: 'loading' });
+		held.unmount();
+
+		vi.restoreAllMocks();
+		const received = fakeDrillServer('fail');
+		const failed = renderProbe(lesson(DRILLS[0]._id));
+		await waitFor(() => expect(failed.last().status).toBe('failed'));
+		const content = failed.last();
+		vi.restoreAllMocks();
+		fakeDrillServer();
+		act(() => {
+			if (content.status === 'failed') content.retry();
+		});
+		await waitFor(() => expect(failed.last().status).toBe('ready'));
+		expect(received).toHaveLength(1);
+	});
+
+	it('gives "not found" for a lesson no list has: a number past the twenty, an id the backend has not', async () => {
+		fakeDrillServer();
+		const number = renderProbe(lesson('21'));
+		await waitFor(() => expect(number.last()).toEqual({ status: 'notFound' }));
+		number.unmount();
+
+		const unknown = renderProbe(lesson(ID));
+		await waitFor(() => expect(unknown.last()).toEqual({ status: 'notFound' }));
+	});
+
+	it('keeps the lesson and its run through a language switch: the same text, the same array', async () => {
+		fakeDrillServer();
+		const builtIn = renderProbe(lesson('7'));
+		await waitFor(() => expect(builtIn.last().status).toBe('ready'));
+		const segments = segmentsOf(builtIn.last());
+		await act(() => i18n.changeLanguage('fr'));
+		expect(segmentsOf(builtIn.last())).toBe(segments);
+		builtIn.unmount();
+		await act(() => i18n.changeLanguage('en'));
+
+		// the backend's: its list asked again, for the titles, the text the same
+		const received = fakeDrillServer();
+		const backend = renderProbe(lesson(DRILLS[0]._id));
+		await waitFor(() => expect(backend.last().status).toBe('ready'));
+		const backendSegments = segmentsOf(backend.last());
+		await act(() => i18n.changeLanguage('fr'));
+		await waitFor(() => expect(received.length).toBeGreaterThan(1));
+		await act(async () => {});
+		expect(segmentsOf(backend.last())).toBe(backendSegments);
+	});
+
+	it('types the lesson as written for an address with a random test (12.5f and 12.5g build them)', async () => {
+		fakeDrillServer();
+		const { last } = renderProbe({
+			type: 'drill',
+			id: '7',
+			test: { length: { type: 'chunks', count: 25 }, seed: 5 },
+		});
+
+		await waitFor(() => expect(last().status).toBe('ready'));
+		expect(textOf(last())).toBe(DRILL_LESSONS[6].paragraphs.join(' | '));
 	});
 });

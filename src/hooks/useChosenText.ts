@@ -10,6 +10,8 @@ import { addSeen, pickUnseen } from '@/utils/typing/pickText';
 import { matchesSearch } from '@/utils/typing/textSearch';
 import {
 	type ChosenRequest,
+	drillQuery,
+	FIRST_DRILL_LESSON,
 	practiceQuery,
 	type TextRequest,
 } from '@/utils/typing/typingQuery';
@@ -69,6 +71,10 @@ function pickPractice(
  * holding it, in the page's language, and the search stays in the address
  * written; with none holding it, `noMatch` (the address left as it is).
  *
+ * A drill naming no lesson (Drills chosen) is lesson 1 (owner, 12.5e: 2a),
+ * written into the address the same way, a random test's length and seed
+ * kept; nothing is picked or remembered: the lessons go in order.
+ *
  * @param request - What the address asks for (`readTextRequest`).
  * @param search - The address's search (`readSearch`), or `null`.
  * @returns The request with its text chosen, e.g. `{ type: 'practice', id: 7 }`.
@@ -84,7 +90,17 @@ export function useChosenText(
 
 	let chosen: ChosenRequest;
 	let pickedId: number | null = null;
-	if (request.type !== 'practice') {
+	// lesson 1's address, for a drill naming no lesson (a string, so the
+	// effect below runs once for it, not for each render's new request)
+	let firstLesson: string | null = null;
+	if (request.type === 'drill') {
+		if (request.id === null) {
+			chosen = { ...request, id: FIRST_DRILL_LESSON };
+			firstLesson = drillQuery(FIRST_DRILL_LESSON, request.test);
+		} else {
+			chosen = { ...request, id: request.id };
+		}
+	} else if (request.type !== 'practice') {
 		chosen = request;
 	} else if (request.id !== null) {
 		chosen = { type: 'practice', id: request.id };
@@ -113,6 +129,15 @@ export function useChosenText(
 			{ replace: true, state: IN_PAGE_NAVIGATION }
 		);
 	}, [pickedId, search, navigate, location.hash]);
+
+	// lesson 1 goes into the address the same way (12.5e)
+	useEffect(() => {
+		if (firstLesson === null) return;
+		navigate(
+			{ search: firstLesson, hash: location.hash },
+			{ replace: true, state: IN_PAGE_NAVIGATION }
+		);
+	}, [firstLesson, navigate, location.hash]);
 
 	// each Practice text shown is seen, once per text
 	useEffect(() => {

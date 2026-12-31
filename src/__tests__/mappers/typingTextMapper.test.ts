@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PARENT_SITE } from '@/constants/site';
 import {
 	mapArticleDetailToTypingText,
+	mapDrillLessonToSegments,
 	mapPassageToTypingText,
 	mapQuoteToTypingText,
 } from '@/mappers/typingTextMapper';
@@ -345,5 +346,23 @@ describe('mapPassageToTypingText (plan 12.3d)', () => {
 		mapPassageToTypingText(givenPassage);
 
 		expect([givenQuote, givenPassage]).toEqual(before);
+	});
+});
+
+describe('mapDrillLessonToSegments (plan 12.5e)', () => {
+	it('gives a lesson as written: each paragraph a segment, a paragraph break between, the end after the last', () => {
+		expect(
+			mapDrillLessonToSegments({
+				id: '2',
+				title: 'The reach up',
+				keys: 'asdfjkl;ei',
+				newKeys: 'ei',
+				paragraphs: ['e i ei', 'de ki', 'eid ied'],
+			})
+		).toEqual([
+			{ text: 'e i ei', breakAfter: 'paragraph' },
+			{ text: 'de ki', breakAfter: 'paragraph' },
+			{ text: 'eid ied', breakAfter: 'end' },
+		]);
 	});
 });

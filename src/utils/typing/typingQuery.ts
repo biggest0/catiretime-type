@@ -70,19 +70,26 @@ export type TextRequest =
 	 * kind to write in (12.5c).
 	 */
 	| { type: PassageKind; id: string | null }
+	/**
+	 * A drill lesson by its id, or `null`: lesson 1 (12.5e), typed as
+	 * written; a random test of it read too, for 12.5f and 12.5g.
+	 */
+	| { type: 'drill'; id: string | null; test: DrillTest | null }
 	/** An id that can't be one of its kind's: "not found", asking nothing. */
 	| {
 			type: 'notFound';
-			kind: 'practice' | 'article' | 'quote' | PassageKind;
+			kind: 'practice' | 'article' | 'quote' | PassageKind | 'drill';
 	  };
 
 /**
  * A request with its text chosen (`useChosenText`): a Practice text always
- * by its number, or none matching the search.
+ * by its number, or none matching the search; a drill always by its lesson
+ * (12.5e).
  */
 export type ChosenRequest =
-	| Exclude<TextRequest, { type: 'practice' }>
+	| Exclude<TextRequest, { type: 'practice' } | { type: 'drill' }>
 	| { type: 'practice'; id: number }
+	| { type: 'drill'; id: string; test: DrillTest | null }
 	/** No Practice text holds the search (plan 11g-3b). */
 	| { type: 'noMatch'; kind: 'practice' };
 
@@ -95,6 +102,8 @@ export type ChosenRequest =
  * `MAX_RUN_ARTICLES`, each once; plan 11g-2), and with none, random ones
  * are asked for. A quote's names one quote, by its id; with none, a random
  * one is asked for (12.5b); a prose passage's or a poem's the same (12.5c).
+ * A drill's names its lesson, and perhaps a random test of it
+ * (`readDrillRequest`, 12.5e).
  * An id of the wrong shape gives "not found" (owner, 11d: 2a), so no
  * request is built from it. An article's `from` is the
  * paragraph the run starts from in the first (owner, 11e: 4a), the first
@@ -103,7 +112,8 @@ export type ChosenRequest =
  * @param params - The address's query (`useSearchParams()`).
  * @returns What to type, e.g. `{ type: 'practice', id: 7 }`,
  *   `{ type: 'article', ids: ['0ca44d28-…'], from: 2 }`, `{ type: 'quote',
- *   id: null }` or `{ type: 'poem', id: '0ca44d28-…' }`.
+ *   id: null }`, `{ type: 'poem', id: '0ca44d28-…' }` or `{ type: 'drill',
+ *   id: '7', test: null }`.
  */
 export function readTextRequest(params: URLSearchParams): TextRequest {
 	const kind = params.get(TYPING_QUERY.KIND);
@@ -138,6 +148,7 @@ export function readTextRequest(params: URLSearchParams): TextRequest {
 			? { type: kind, id }
 			: { type: 'notFound', kind };
 	}
+	if (kind === 'drill') return readDrillRequest(params);
 	return { type: 'practice', id: null };
 }
 
@@ -374,8 +385,7 @@ function readDrillTest(params: URLSearchParams): DrillTest | null {
  * no leading zero, as a Practice text's) or a backend one's lowercase
  * UUID (every backend id's shape, handoff §22); another id is "not found",
  * so no request is built from it (K92). The caller has read the kind:
- * `readTextRequest` will call this for `kind=drill` once the page types
- * drills (12.5).
+ * `readTextRequest` calls this for `kind=drill` (12.5e).
  *
  * @param params - The address's query (`useSearchParams()`).
  * @returns What to type, e.g. `{ type: 'drill', id: '7', test: { length:
@@ -390,6 +400,13 @@ export function readDrillRequest(params: URLSearchParams): DrillRequest {
 	}
 	return { type: 'drill', id, test: readDrillTest(params) };
 }
+
+/**
+ * The lesson Drills opens on when its address names none (owner, 12.5e:
+ * 2a): the first built into the app, which needs nothing loaded to be
+ * named.
+ */
+export const FIRST_DRILL_LESSON = '1';
 
 /**
  * The typing page's query for a drill (plan 12.4c), as `readDrillRequest`

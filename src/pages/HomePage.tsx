@@ -6,6 +6,7 @@ import { SectionErrorMessage } from '@/components/common/feedback/SectionErrorMe
 import { PageMeta } from '@/components/common/seo/PageMeta';
 import { TextStatus } from '@/components/typing/content/TextStatus';
 import TypingPractice from '@/components/typing/TypingPractice';
+import DrillOptions from '@/components/typing/toolbar/DrillOptions';
 import TextChoices, {
 	type ShownKind,
 } from '@/components/typing/toolbar/TextChoices';
@@ -16,6 +17,7 @@ import { PAGE_ROUTES } from '@/constants/routes';
 import { useAppSettings } from '@/hooks/useAppSettings';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useChosenText } from '@/hooks/useChosenText';
+import { useDrillLessons } from '@/hooks/useDrillLessons';
 import { useStableText } from '@/hooks/useStableText';
 import type { OneTextKind } from '@/hooks/useTextFill';
 import { type NextText, useTypingContent } from '@/hooks/useTypingContent';
@@ -23,6 +25,7 @@ import { localePath } from '@/i18n/languageAddress';
 import { focusPageStart } from '@/utils/a11y/pageFocus';
 import {
 	articleQuery,
+	drillQuery,
 	passageQuery,
 	practiceQuery,
 	quoteQuery,
@@ -32,8 +35,9 @@ import {
 
 /**
  * What the text's place says for each kind, in its own words (plan 11d,
- * 11g-3b; a quote's, 12.5b; a passage's and a poem's, 12.5c): on its way
- * (a Practice text never is), not found, no match for the search, failed.
+ * 11g-3b; a quote's, 12.5b; a passage's and a poem's, 12.5c; a drill
+ * lesson's, 12.5e, which has no search): on its way (a Practice text never
+ * is), not found, no match for the search, failed.
  */
 const STATUS_TEXT = {
 	practice: {
@@ -65,6 +69,11 @@ const STATUS_TEXT = {
 		notFound: 'TYPING.POEM_NOT_FOUND',
 		noMatch: 'TYPING.NO_MATCH_POEM',
 		failed: 'TYPING.POEM_LOAD_ERROR',
+	},
+	drill: {
+		loading: 'TYPING.DRILL_LOADING',
+		notFound: 'TYPING.DRILL_NOT_FOUND',
+		failed: 'TYPING.DRILL_LOAD_ERROR',
 	},
 } as const satisfies Record<ShownKind, Record<string, string>>;
 
@@ -123,6 +132,14 @@ const NO_LENGTH_TEXT = {
  * focus goes there (owner, 11g: 3a). With none matching, "No article matches
  * “C++”." and "Clear the search" (4a).
  *
+ * **Drills** (12.5e; owner, 2026-12-30: 1a, 2a, 3a, 4a): a lesson typed as
+ * written (`/?kind=drill&id=7`; none named: lesson 1, written in by
+ * `useChosenText`), chosen in its own dropdown in the search's place
+ * (`DrillOptions`: a drill has no search, so choosing Drills leaves the
+ * search behind); New Text and Next both go to the next lesson, and after
+ * the last back to lesson 1. The lessons come from `useDrillLessons`: the
+ * twenty built in, their file loaded only now, then the backend's.
+ *
  * @returns The home page.
  */
 export default function HomePage() {
@@ -152,6 +169,13 @@ export default function HomePage() {
 		font,
 	} = appSetting.typing;
 	const request = useChosenText(readTextRequest(params), search);
+	// the kind asked for: the row shows it, and "not found" uses its words
+	const kind: ShownKind =
+		request.type === 'notFound' || request.type === 'noMatch'
+			? request.kind
+			: request.type;
+	// the lessons, for Drills' dropdown (the content finds its own in them)
+	const drills = useDrillLessons(kind === 'drill');
 	const asked = useTypingContent(request, {
 		paragraphs: paragraphsPerRun,
 		search,
@@ -187,16 +211,21 @@ export default function HomePage() {
 	 * What Next does for what comes next: a link to its address (the run's
 	 * articles from where it stopped, none listed for random ones; Practice
 	 * with no number, where the page picks one not seen yet; a random
-	 * quote; the work's next passage, or a random one of the kind: 12.5c),
-	 * so Back returns.
+	 * quote; the work's next passage, or a random one of the kind: 12.5c;
+	 * a drill's next lesson, 12.5e), so Back returns.
 	 *
 	 * @param next - What comes next.
-	 * @returns Next's action.
+	 * @returns Next's action; none for a drill whose next lesson isn't
+	 *   known yet.
 	 */
-	const nextAction = (next: NextText): NextAction => {
+	const nextAction = (next: NextText): NextAction | undefined => {
 		// the search kept: another match
 		let query: string;
 		switch (next.type) {
+			case 'drill':
+				if (next.id === null) return undefined;
+				query = drillQuery(next.id);
+				break;
 			case 'article':
 				query = articleQuery(next.ids, next.from, search);
 				break;
@@ -215,16 +244,10 @@ export default function HomePage() {
 		};
 	};
 
-	// the kind asked for: the row shows it, and "not found" uses its words
-	const kind: ShownKind =
-		request.type === 'notFound' || request.type === 'noMatch'
-			? request.kind
-			: request.type;
-
 	/**
 	 * A kind's address: one of its texts, picked (Practice: one not seen
-	 * yet) or random (News, Quotes, Prose, Poems), in the page's language,
-	 * matching a search.
+	 * yet), random (News, Quotes, Prose, Poems) or lesson 1 (Drills, which
+	 * has no search), in the page's language, matching a search.
 	 *
 	 * @param shown - The kind.
 	 * @param withSearch - The search to keep, or `null` for none.
@@ -240,8 +263,27 @@ export default function HomePage() {
 					? quoteQuery(undefined, withSearch)
 					: shown === 'prose' || shown === 'poem'
 						? passageQuery(shown, undefined, withSearch)
-						: articleQuery([], 1, withSearch),
+						: shown === 'drill'
+							? drillQuery(null)
+							: articleQuery([], 1, withSearch),
 	});
+
+	/**
+	 * A drill lesson's address, as written (12.5e).
+	 *
+	 * @param id - The lesson's id.
+	 * @returns Its address, e.g. `{ pathname: '/', search: '?kind=drill&id=7' }`.
+	 */
+	const lessonAddress = (id: string) => ({
+		pathname: localePath(PAGE_ROUTES.HOME, language),
+		search: drillQuery(id),
+	});
+
+	// what comes after the text: Next's link, and on a drill New Text's too
+	// (owner, 12.5e: 3a, the next lesson)
+	const next =
+		content.status === 'ready' ? nextAction(content.next) : undefined;
+	const newText = kind === 'drill' ? next?.to : kindAddress(kind, search);
 
 	// a kind the length applies to (12.5d), its length not Any: the way back
 	// to Any is offered when nothing of that length comes
@@ -289,11 +331,22 @@ export default function HomePage() {
 				    then stays open (plan 11d) */}
 				<TextChoices
 					kind={kind}
-					search={search}
+					// a drill has none: another kind chosen leaves it behind
+					search={kind === 'drill' ? null : search}
 					addressOf={kindAddress}
 					onSearch={() => setFocusAfter({ from: location.key, target: 'text' })}
 					// the text's line: the run's articles' credits (0.7.1)
 					credits={content.status === 'ready' ? content.texts : []}
+					// a drill's lesson, in the search's place (12.5e)
+					options={
+						kind === 'drill' ? (
+							<DrillOptions
+								lessons={drills.lessons}
+								lesson={request.type === 'drill' ? request.id : null}
+								addressOf={lessonAddress}
+							/>
+						) : undefined
+					}
 				/>
 				{/* from md, the run in the middle of the room under the line */}
 				<div className="md:flex md:flex-1 md:flex-col md:justify-center">
@@ -310,8 +363,8 @@ export default function HomePage() {
 								fontSize,
 								font,
 							}}
-							next={nextAction(content.next)}
-							newText={kindAddress(kind, search)}
+							next={next}
+							newText={newText}
 							onNewText={() =>
 								setFocusAfter({ from: location.key, target: 'newText' })
 							}
@@ -333,7 +386,7 @@ export default function HomePage() {
 									</Link>
 								</p>
 							)}
-							{content.status === 'noMatch' && (
+							{content.status === 'noMatch' && kind !== 'drill' && (
 								<>
 									<p>
 										{t(STATUS_TEXT[kind].noMatch, { search: search ?? '' })}{' '}

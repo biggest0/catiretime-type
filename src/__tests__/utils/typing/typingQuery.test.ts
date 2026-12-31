@@ -106,7 +106,6 @@ describe('readTextRequest', () => {
 		['Practice with no number', '?kind=practice'],
 		['Practice with an empty number', '?kind=practice&id='],
 		['an id with no kind', `?id=${ID}`],
-		['a kind not built yet (Phase 12)', '?kind=drill&id=7'],
 		['a kind that is none', `?kind=novel&id=${ID}`],
 		['a kind in capitals', `?kind=Article&id=${ID}`],
 	])(
@@ -115,6 +114,28 @@ describe('readTextRequest', () => {
 			expect(requestFor(query)).toEqual({ type: 'practice', id: null });
 		}
 	);
+
+	it('asks for a drill lesson, as written or a random test; none for one to choose (plan 12.5e)', () => {
+		expect(requestFor('?kind=drill&id=7')).toEqual({
+			type: 'drill',
+			id: '7',
+			test: null,
+		});
+		expect(requestFor(`?kind=drill&id=${ID}&time=30&seed=482193`)).toEqual({
+			type: 'drill',
+			id: ID,
+			test: { length: { type: 'time', seconds: 30 }, seed: 482193 },
+		});
+		expect(requestFor('?kind=drill')).toEqual({
+			type: 'drill',
+			id: null,
+			test: null,
+		});
+		expect(requestFor('?kind=drill&id=07')).toEqual({
+			type: 'notFound',
+			kind: 'drill',
+		});
+	});
 
 	it.each(['0', '07', '-1', 'seven', '1.5', '7x', ' 7', '1000'])(
 		'gives "not found" for a Practice number of %j, which is none',

@@ -1,5 +1,6 @@
 import { PARENT_SITE } from '@/constants/site';
 import type { ArticleDetail } from '@/types/articleTypes';
+import type { DrillLesson } from '@/types/drillTypes';
 import type { PassageDetail } from '@/types/passageTypes';
 import type { Quote } from '@/types/quoteTypes';
 import type {
@@ -35,8 +36,8 @@ function parentArticleUrl(id: string): string {
 
 /**
  * Paragraphs as segments: a paragraph break between them, the end after
- * the last (an article's, a prose passage's). Kept as sent: `prepareText`
- * cleans every text, in one place.
+ * the last (an article's, a prose passage's, a drill lesson's). Kept as
+ * sent: `prepareText` cleans every text, in one place.
  *
  * @param paragraphs - The paragraphs.
  * @returns One segment each; none for none.
@@ -198,4 +199,17 @@ export function mapPassageToTypingText(passage: PassageDetail): TypingText {
 				: paragraphSegments(passage.paragraphs),
 		attribution,
 	};
+}
+
+/**
+ * A drill lesson as written, as segments (plan 12.5e): its paragraphs, as an
+ * article's, a paragraph break between them (typed with Enter: ↵), the end
+ * after the last. No typing text: a lesson has no credit, and the page's
+ * line says what Drills is.
+ *
+ * @param lesson - The lesson, built in or the backend's.
+ * @returns One segment per paragraph.
+ */
+export function mapDrillLessonToSegments(lesson: DrillLesson): TextSegment[] {
+	return paragraphSegments(lesson.paragraphs);
 }

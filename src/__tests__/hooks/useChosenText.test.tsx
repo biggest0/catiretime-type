@@ -221,3 +221,38 @@ describe('useChosenText', () => {
 		expect(chosen()).toEqual({ type: 'practice', id: 7 });
 	});
 });
+
+describe('useChosenText, drills (plan 12.5e)', () => {
+	it('gives lesson 1 when Drills names none, and writes it in, as the page own (owner, 12.5e: 2a)', async () => {
+		renderWithProviders(<Probe />, { route: '/?kind=drill' });
+
+		// at once: lesson 1 needs nothing loaded to be named
+		expect(chosen()).toEqual({ type: 'drill', id: '1', test: null });
+		await waitFor(() => expect(address()).toBe('?kind=drill&id=1'));
+		expect(screen.getByTestId('how')).toHaveTextContent('REPLACE, in the page');
+		expect(chosen()).toEqual({ type: 'drill', id: '1', test: null });
+	});
+
+	it("keeps a random test's length and seed as it writes lesson 1 in", async () => {
+		renderWithProviders(<Probe />, { route: '/?kind=drill&time=60&seed=5' });
+
+		await waitFor(() =>
+			expect(address()).toBe('?kind=drill&id=1&time=60&seed=5')
+		);
+		expect(chosen()).toEqual({
+			type: 'drill',
+			id: '1',
+			test: { length: { type: 'time', seconds: 60 }, seed: 5 },
+		});
+	});
+
+	it('leaves the lesson an address names as it is, remembering nothing', async () => {
+		renderWithProviders(<Probe />, { route: '/?kind=drill&id=7' });
+
+		expect(chosen()).toEqual({ type: 'drill', id: '7', test: null });
+		await act(async () => {});
+		expect(address()).toBe('?kind=drill&id=7');
+		expect(screen.getByTestId('how')).toHaveTextContent('POP');
+		expect(readSeen().practice).toEqual([]);
+	});
+});

@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { PageBarSlot } from '@/components/layout/header/PageBar';
+import { DRILL_LESSONS } from '@/constants/drillLessons';
 import { APP_SETTING } from '@/constants/keys';
 import { PRACTICE_TEXTS } from '@/constants/practiceTexts';
 import { PARENT_SITE } from '@/constants/site';
@@ -20,6 +21,7 @@ import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
 import HomePage from '@/pages/HomePage';
 import type { ArticleDetailDTO } from '@/types/articleDto';
+import type { DrillDTO } from '@/types/drillDto';
 import type { PassageDetailDTO } from '@/types/passageDto';
 import type { QuoteDTO } from '@/types/quoteDto';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
@@ -1591,5 +1593,210 @@ describe('HomePage, a length chosen in the settings (plan 12.5d)', () => {
 		expect(
 			screen.queryByRole('button', { name: en.TYPING.LENGTH_ANY_ACTION })
 		).toBeNull();
+	});
+});
+
+/** The backend's two lessons (plan 12.5e), in its order. */
+const BACKEND_DRILLS: DrillDTO[] = [
+	{
+		_id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+		title: 'Round brackets',
+		keys: 'asdfjkl;()',
+		new_keys: '()',
+		paragraphs: ['(a) (s) (df) (jk)', 'a(s) d(f) (l;)'],
+	},
+	{
+		_id: 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e',
+		title: 'Plus and equals',
+		keys: 'asdfjkl;+=',
+		new_keys: '+=',
+		paragraphs: ['a+s d=f j+k'],
+	},
+];
+
+/**
+ * Replaces fetch with the backend's drills route: its two lessons, a
+ * failure, or no answer yet.
+ *
+ * @param answer - `'ok'`, `'fail'` (a 500) or `'hold'` (never answers).
+ * @returns The requests, in order.
+ */
+function serveDrills(answer: 'ok' | 'fail' | 'hold' = 'ok'): Request[] {
+	const received: Request[] = [];
+	vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+		const request = input instanceof Request ? input : new Request(input);
+		received.push(request);
+		if (answer === 'hold') return new Promise<Response>(() => {});
+		return new Response(
+			JSON.stringify(
+				answer === 'ok'
+					? {
+							drills: BACKEND_DRILLS.map((lesson, index) => ({
+								...lesson,
+								position: index + 1,
+							})),
+						}
+					: { error: 'Internal server error', code: 'INTERNAL_ERROR' }
+			),
+			{
+				status: answer === 'ok' ? 200 : 500,
+				headers: { 'Content-Type': 'application/json' },
+			}
+		);
+	});
+	return received;
+}
+
+/**
+ * A lesson as the surface draws it: its paragraphs, a ↵ between them.
+ *
+ * @param paragraphs - The lesson's paragraphs.
+ * @returns The text drawn.
+ */
+const drawnLesson = (paragraphs: readonly string[]) => paragraphs.join('↵');
+
+/** The lesson's dropdown (plan 12.5e: owner, 1a). */
+const lessonDropdown = () =>
+	screen.getByRole('combobox', { name: en.TYPING.LESSON });
+
+describe('HomePage, drills (plan 12.5e)', () => {
+	it('types lesson 1 as written once Drills is chosen, its number written in, the lesson in its dropdown (owner, 12.5e: 1a, 2a)', async () => {
+		const user = userEvent.setup();
+		serveDrills();
+		const { drawnText, address } = renderAt('/?kind=practice&id=3');
+
+		await chooseKind(user, en.TYPING.KIND_DRILL);
+
+		await waitFor(() => expect(address()).toBe('?kind=drill&id=1'));
+		await waitFor(() =>
+			expect(drawnText()).toBe(drawnLesson(DRILL_LESSONS[0].paragraphs))
+		);
+		expect(lessonDropdown()).toHaveTextContent(
+			`1. ${DRILL_LESSONS[0].title.en}`
+		);
+		// the kind's description in the text's line (the list closing holds it
+		// too); no search for drills
+		expect(
+			screen.getByText(en.TYPING.KIND_DRILL_HINT, { selector: 'p' })
+		).toBeVisible();
+		expect(screen.queryByRole('search')).not.toBeInTheDocument();
+	});
+
+	it("types the lesson chosen in its dropdown, numbered after the twenty for the backend's", async () => {
+		const user = userEvent.setup();
+		serveDrills();
+		const { drawnText, address } = renderAt('/?kind=drill&id=1');
+		await screen.findByRole('textbox');
+
+		await user.click(lessonDropdown());
+		const options = await screen.findAllByRole('option');
+		expect(options).toHaveLength(22);
+		expect(options[20]).toHaveTextContent('21. Round brackets');
+		await user.click(
+			screen.getByRole('option', { name: `7. ${DRILL_LESSONS[6].title.en}` })
+		);
+
+		await waitFor(() => expect(address()).toBe('?kind=drill&id=7'));
+		expect(drawnText()).toBe(drawnLesson(DRILL_LESSONS[6].paragraphs));
+	});
+
+	it('goes to the next lesson with New Text mid-run, and with Next after the finish (owner, 12.5e: 3a)', async () => {
+		serveDrills();
+		const { container } = renderAt('/?kind=drill&id=7');
+		await screen.findByRole('textbox');
+
+		expect(
+			screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
+		).toHaveAttribute('href', '/?kind=drill&id=8');
+
+		typeToTheEnd(container);
+
+		expect(
+			await screen.findByRole('link', { name: en.TYPING.NEXT })
+		).toHaveAttribute('href', '/?kind=drill&id=8');
+	});
+
+	it("goes from lesson 20 to the backend's first, and from its last back to lesson 1 (owner, 12.5e: 4a)", async () => {
+		serveDrills();
+		const twentieth = renderAt('/?kind=drill&id=20');
+		await waitFor(() =>
+			expect(
+				screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
+			).toHaveAttribute('href', `/?kind=drill&id=${BACKEND_DRILLS[0]._id}`)
+		);
+		twentieth.unmount();
+
+		const { drawnText } = renderAt(`/?kind=drill&id=${BACKEND_DRILLS[1]._id}`);
+		await screen.findByRole('textbox');
+		expect(drawnText()).toBe(drawnLesson(BACKEND_DRILLS[1].paragraphs));
+		expect(lessonDropdown()).toHaveTextContent('22. Plus and equals');
+		expect(
+			screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
+		).toHaveAttribute('href', '/?kind=drill&id=1');
+	});
+
+	it("says a backend lesson is loading, in the text's place, the dropdown waiting for it", async () => {
+		serveDrills('hold');
+		const { status } = renderAt(`/?kind=drill&id=${BACKEND_DRILLS[0]._id}`);
+
+		await waitFor(() =>
+			expect(status()).toHaveTextContent(en.TYPING.DRILL_LOADING)
+		);
+		expect(lessonDropdown()).toHaveTextContent(en.TYPING.LESSON);
+	});
+
+	it('says a backend lesson failed to load, with Try Again and a Practice text', async () => {
+		serveDrills('fail');
+		const { status } = renderAt(`/?kind=drill&id=${BACKEND_DRILLS[0]._id}`);
+
+		await screen.findByRole('link', { name: en.TYPING.TYPE_PRACTICE });
+
+		expect(status()).toHaveTextContent(
+			`${en.TYPING.DRILL_LOAD_ERROR} ${en.TYPING.TYPE_PRACTICE}`
+		);
+		expect(
+			screen.getByRole('button', { name: en.COMMON.RETRY })
+		).toBeInTheDocument();
+	});
+
+	it("says a lesson that is none wasn't found, with a way out", async () => {
+		serveDrills();
+		const past = renderAt('/?kind=drill&id=21');
+		await waitFor(() =>
+			expect(past.status()).toHaveTextContent(
+				`${en.TYPING.DRILL_NOT_FOUND} ${en.TYPING.TYPE_SOMETHING_ELSE}`
+			)
+		);
+		past.unmount();
+
+		const malformed = renderAt('/?kind=drill&id=07');
+		expect(malformed.status()).toHaveTextContent(en.TYPING.DRILL_NOT_FOUND);
+	});
+
+	it('leaves the search behind for Drills, which has none', async () => {
+		const user = userEvent.setup();
+		serveDrills();
+		const { address } = renderAt('/?kind=practice&q=cat');
+		await screen.findByRole('textbox');
+
+		await chooseKind(user, en.TYPING.KIND_DRILL);
+
+		await waitFor(() => expect(address()).toBe('?kind=drill&id=1'));
+	});
+
+	it("keeps the run through a language switch mid-run: a lesson's keys are the same in every language", async () => {
+		serveDrills();
+		renderAt('/?kind=drill&id=7');
+		const field = await screen.findByRole('textbox');
+		insert(field, 'x');
+
+		await act(() => i18n.changeLanguage('fr'));
+
+		expect(document.querySelector('[data-index="0"]')).not.toHaveClass(
+			'text-typing-pending'
+		);
+		expect(
+			screen.getByRole('combobox', { name: fr.TYPING.LESSON })
+		).toHaveTextContent(`7. ${DRILL_LESSONS[6].title.fr}`);
 	});
 });

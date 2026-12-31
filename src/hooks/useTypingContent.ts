@@ -3,11 +3,13 @@ import { useMemo } from 'react';
 
 import { PRACTICE_TEXTS } from '@/constants/practiceTexts';
 import { useArticleFill } from '@/hooks/useArticleFill';
+import { useDrillLessons } from '@/hooks/useDrillLessons';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useTextFill } from '@/hooks/useTextFill';
 import type { Language } from '@/i18n/types';
 import {
 	mapArticleDetailToTypingText,
+	mapDrillLessonToSegments,
 	mapPassageToTypingText,
 	mapQuoteToTypingText,
 } from '@/mappers/typingTextMapper';
@@ -17,6 +19,7 @@ import {
 	useGetPassagesPageQuery,
 } from '@/store/api/passageEndpoints';
 import { useGetQuoteQuery } from '@/store/api/quoteEndpoints';
+import type { DrillLesson } from '@/types/drillTypes';
 import type { LengthChoice, ParagraphCount } from '@/types/localStorageTypes';
 import type { ArticleText, TextSegment, TypingText } from '@/types/typingTypes';
 import {
@@ -25,26 +28,32 @@ import {
 	workPageAfter,
 } from '@/utils/typing/passageOrder';
 import { paragraphRun } from '@/utils/typing/paragraphRun';
-import type { ChosenRequest, PassageKind } from '@/utils/typing/typingQuery';
+import {
+	type ChosenRequest,
+	isArticleId,
+	type PassageKind,
+} from '@/utils/typing/typingQuery';
 
 /**
  * What Next goes to after a run (plan 11e, 11g, 11g-2): the run's articles
  * from where it stopped (none left: random ones), a Practice text not seen
  * yet (on a Practice text), a random quote (on a quote, 12.5b), or the
  * work's next passage of a prose passage or a poem, `null` for a random
- * one of the kind (12.5c: after the work's last, or with a search).
+ * one of the kind (12.5c: after the work's last, or with a search), or a
+ * drill's next lesson, `null` while it isn't known yet (12.5e).
  */
 export type NextText =
 	| { type: 'article'; ids: readonly string[]; from: number }
 	| { type: 'practice' }
 	| { type: 'quote' }
-	| { type: PassageKind; id: string | null };
+	| { type: PassageKind; id: string | null }
+	| { type: 'drill'; id: string | null };
 
 /** What the typing page has to show in the text's place (plan 11d). */
 export type TypingContent =
 	/**
 	 * A text to type: its segments, the texts it's from (the run's articles,
-	 * or its quote or passage; none for Practice), what's next.
+	 * or its quote or passage; none for Practice or a drill), what's next.
 	 */
 	| {
 			status: 'ready';
@@ -52,11 +61,11 @@ export type TypingContent =
 			texts: readonly TypingText[];
 			next: NextText;
 	  }
-	/** An article, a quote or a passage on its way. */
+	/** An article, a quote, a passage or a drill lesson on its way. */
 	| { status: 'loading' }
 	/**
-	 * No such article, quote or passage (or one of the other kind: a poem
-	 * under Prose), or one with nothing to type.
+	 * No such article, quote, passage or lesson (or one of the other kind: a
+	 * poem under Prose), or one with nothing to type.
 	 */
 	| { status: 'notFound' }
 	/** No text of the kind holds the search (plan 11g-3b). */
@@ -91,6 +100,31 @@ type ListedArticles =
 
 /** No article listed: one array for every render. */
 const NO_IDS: readonly string[] = [];
+
+/**
+ * Each drill lesson's segments, by its text (plan 12.5e): one array per
+ * text, whatever language its list came in. A lesson's keys are the same
+ * in every language, only its title changes, so a language switch keeps
+ * its run (the run starts again on a new array), the backend's lessons
+ * included, which come in a new list.
+ */
+const LESSON_SEGMENTS = new Map<string, readonly TextSegment[]>();
+
+/**
+ * A drill lesson's segments, the same array for the same text.
+ *
+ * @param lesson - The lesson.
+ * @returns Its segments (`mapDrillLessonToSegments`).
+ */
+function lessonSegments(lesson: DrillLesson): readonly TextSegment[] {
+	const key = JSON.stringify(lesson.paragraphs);
+	let segments = LESSON_SEGMENTS.get(key);
+	if (!segments) {
+		segments = mapDrillLessonToSegments(lesson);
+		LESSON_SEGMENTS.set(key, segments);
+	}
+	return segments;
+}
 
 /**
  * Whether a failed request's answer was a 404 (the backend's
@@ -207,6 +241,17 @@ function useListedArticles(
  * (owner, 12.5d: 2b, from the next text: one the address names is typed
  * as it is); none of it is `noLength` (with a search, `noMatch`).
  *
+ * A drill lesson (12.5e, D23), typed as written (a random test of it is
+ * 12.5f's and 12.5g's: until then, the lesson as written): found in the
+ * lessons' list (`useDrillLessons`), the twenty built in, then the
+ * backend's. A built-in one waits only for the twenty's file; a backend
+ * one, for the backend's list too (loading, failed with its retry), and
+ * "not found" when it isn't there; a number past the twenty is "not
+ * found" at once. Next is the next lesson, and after the last, lesson 1
+ * (owner, 12.5e: 4a); after the twenty's last, none while the backend's
+ * list is on its way (its first comes next). No credit: the page's line
+ * says what Drills is. A language switch keeps its run (`lessonSegments`).
+ *
  * @param request - What the address asks for, its text chosen (`useChosenText`).
  * @param options - The paragraphs a run takes, and the search.
  * @returns What to show, e.g. `{ status: 'ready', segments, texts, next }`.
@@ -216,6 +261,8 @@ export function useTypingContent(
 	{ paragraphs, search, lengthBand }: TypingContentOptions
 ): TypingContent {
 	const language = useLanguage();
+	const drill = request.type === 'drill' ? request : null;
+	const drills = useDrillLessons(drill !== null);
 	const ids = request.type === 'article' ? request.ids : NO_IDS;
 	const from = request.type === 'article' ? request.from : 1;
 	const listed = useListedArticles(ids, language);
@@ -296,6 +343,38 @@ export function useTypingContent(
 	}
 	if (request.type === 'notFound') return { status: 'notFound' };
 	if (request.type === 'noMatch') return { status: 'noMatch' };
+
+	if (drill) {
+		if (drills.builtIn === 'failed') {
+			return { status: 'failed', retry: drills.retry };
+		}
+		if (drills.builtIn === 'loading') return { status: 'loading' };
+		const { lessons, backend } = drills;
+		const index = lessons.findIndex(({ id }) => id === drill.id);
+		if (index === -1) {
+			// a backend lesson's id (every one a UUID, handoff §22) waits for
+			// its list; a number past the twenty is none at once
+			if (isArticleId(drill.id) && backend === 'loading') {
+				return { status: 'loading' };
+			}
+			if (isArticleId(drill.id) && backend === 'failed') {
+				return { status: 'failed', retry: drills.retry };
+			}
+			return { status: 'notFound' };
+		}
+		const lesson = lessons[index];
+		if (lesson.paragraphs.length === 0) return { status: 'notFound' };
+		// the next lesson; after the last, lesson 1 (owner, 12.5e: 4a); none
+		// known yet while the backend's are on their way
+		const following =
+			lessons[index + 1]?.id ?? (backend === 'loading' ? null : lessons[0].id);
+		return {
+			status: 'ready',
+			segments: lessonSegments(lesson),
+			texts: [],
+			next: { type: 'drill', id: following },
+		};
+	}
 
 	if (one) {
 		// none named: a random one on its way into the address
