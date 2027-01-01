@@ -37,11 +37,11 @@ export interface TextSegment {
 }
 
 /**
- * Who published a text and where it can be read in full: the credit in the
- * text's line, above it (plan 11c; under it until 0.7.1). More fields join
- * with the kinds that need them (an author, a work, a translator: Phase 12).
+ * An article's credit (plan 11c): who published it and where it can be
+ * read in full, in the text's line above it (under it until 0.7.1).
  */
-export interface Attribution {
+export interface PublisherCredit {
+	type: 'publisher';
 	/** Who published it, e.g. `'Çatire Time'`. */
 	publisher: string;
 	/** Where it can be read in full, e.g. the article on Çatire Time. */
@@ -49,22 +49,64 @@ export interface Attribution {
 }
 
 /**
+ * A quote's or a passage's credit (plan 12.3d, §5.4): who wrote it, and
+ * from what; the credit line reads it (12.5a). A field the text has none
+ * of is left out.
+ */
+export interface WorkCredit {
+	type: 'work';
+	author: string;
+	/** A passage's own title, a poem's or a chapter's (12.5a). */
+	passageTitle?: string;
+	/** The work it's from (a passage's always, a quote's when known). */
+	workTitle?: string;
+	/** Its year: a translation's, for a translation (handoff §22). */
+	year?: number;
+	/** A translation's translator. */
+	translator?: string;
+	/**
+	 * Where the text was taken from, e.g. a digital library's page. Never
+	 * shown or linked (owner, 12.5a: 2c, no link out of the site).
+	 */
+	sourceUrl?: string;
+}
+
+/**
+ * What a text is credited with, one kind or the other (owner, 12.3d: 1a):
+ * `type` says which, so the credit line draws each its own way.
+ */
+export type Attribution = PublisherCredit | WorkCredit;
+
+/**
  * A text to type, whatever its kind (plan §3.3, 11c): each kind's mapper
  * gives one, so the typing page and the run never know where it came from.
  * No language field: every article is in English and French (owner, 11c),
- * so the text is in the language it was asked for. No satire flag: the
- * page shows no notice (owner, 11d: "it's just a typing app"); the credit
- * names Çatire Time.
+ * so the text is in the language it was asked for; a quote or a passage is
+ * in its own corpus's (`Quote.lang`), and whether the typing text needs to
+ * say so is 12.5's (a language switch). No satire flag: the page shows no
+ * notice (owner, 11d: "it's just a typing app"); the credit names Çatire
+ * Time.
  */
 export interface TypingText {
 	/** The item's id in its kind, e.g. an article's. */
 	id: string;
 	kind: TextKind;
+	/** What names it: an article's headline, a quote's opening words. */
 	title: string;
 	/** The text, as `prepareText` takes it. */
 	segments: readonly TextSegment[];
 	attribution: Attribution;
 }
+
+/**
+ * An article as a typing text: credited to its publisher. The typing page's
+ * runs are articles' so far, and the credit line draws only these until a
+ * work's credit has its look (12.5).
+ */
+export type ArticleText = TypingText & {
+	kind: 'article';
+	attribution: PublisherCredit;
+};
 
 /** A break in a prepared text: the position of its `\n` and its kind. */
 export interface TextBreak {
@@ -99,6 +141,11 @@ export type ErrorMode = 'lenient' | 'strict';
 /** The settings a run is made with; changing one restarts it (plan §3.3). */
 export interface RunOptions extends MatchOptions {
 	errorMode: ErrorMode;
+	/**
+	 * A timed run's length in milliseconds, from its first key (plan 12.2a: a
+	 * drill's random test); none for a run that ends with its text.
+	 */
+	timeLimitMs?: number;
 }
 
 /**
@@ -110,14 +157,16 @@ export type CharState = 'pending' | 'correct' | 'incorrect' | 'corrected';
 
 /**
  * What the input sends the engine: typed text, Backspace, or a word deleted
- * (Alt+Backspace on a Mac: the browser says which keys, Phase 9). `t` is when
+ * (Alt+Backspace on a Mac: the browser says which keys, Phase 9); and, from
+ * the page's clock, that a timed run's time is up (plan 12.2a). `t` is when
  * it happened, in milliseconds (`performance.now()` in the app): the engine
  * reads no clock.
  */
 export type EngineEvent =
 	| { type: 'insert'; text: string; t: number }
 	| { type: 'deleteBackward'; t: number }
-	| { type: 'deleteWordBackward'; t: number };
+	| { type: 'deleteWordBackward'; t: number }
+	| { type: 'timeUp'; t: number };
 
 /**
  * What `toEngineEvent` reads from a browser's `beforeinput` or
@@ -165,11 +214,20 @@ export interface DeletionKeystroke {
 }
 
 /**
+ * A timed run's end in the log (plan 12.2a): `t` is the time limit's mark,
+ * the first key's time plus the limit, whenever the page's clock said so.
+ */
+export interface TimeUpEntry {
+	type: 'timeUp';
+	t: number;
+}
+
+/**
  * One entry of a run's log: every event that changed the run, so the log
  * replays to the same run (owner, 8.7a: what the server will recompute a
  * result from, Phase 13). The `type` is the event's.
  */
-export type Keystroke = TypedKeystroke | DeletionKeystroke;
+export type Keystroke = TypedKeystroke | DeletionKeystroke | TimeUpEntry;
 
 /** Where a run stands: not started, being typed, or done. */
 export type RunStatus = 'idle' | 'running' | 'finished';

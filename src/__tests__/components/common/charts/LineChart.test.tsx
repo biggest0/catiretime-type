@@ -52,6 +52,25 @@ afterEach(async () => {
 });
 
 describe('LineChart', () => {
+	it("takes its plot's height from plotClassName, over its own (12.5j-5: the results' shorter chart)", () => {
+		const lines: ChartLine[] = [
+			{ label: 'Speed', values: [40, 50], look: 'main' },
+		];
+		const { container } = renderWithProviders(
+			<LineChart
+				label={NAME}
+				lines={lines}
+				yUnit="wpm"
+				xUnit="seconds"
+				plotClassName="md:h-32"
+			/>
+		);
+
+		// the plot: the box the lines' SVG fills
+		const plot = container.querySelector('svg.size-full')!.parentElement!;
+		expect(plot).toHaveClass('h-40', 'sm:h-48', 'md:h-32');
+	});
+
 	it('is one image, named for screen readers', () => {
 		renderChart([10, 20]);
 

@@ -7,6 +7,7 @@ import {
 	type Credit,
 } from '@/components/typing/content/AttributionLine';
 import { PARENT_SITE } from '@/constants/site';
+import type { WorkCredit } from '@/types/typingTypes';
 import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
@@ -21,6 +22,7 @@ import fr from '@/i18n/fr/common.json';
 const creditFor = (title: string, id: string): Credit => ({
 	title,
 	attribution: {
+		type: 'publisher',
 		publisher: PARENT_SITE.name,
 		sourceUrl: `${PARENT_SITE.url}/article/${id}`,
 	},
@@ -204,5 +206,185 @@ describe('AttributionLine, its place (owner, 0.7.1)', () => {
 			expect(margins).toEqual([]);
 			unmount();
 		}
+	});
+});
+
+// A quote's or a passage's credit (owner, 12.5a): a made-up author and work
+// (plan §5.4).
+
+/**
+ * A work's credit, as the mappers give it, with a quote's title.
+ *
+ * @param fields - What's known besides the author.
+ * @returns The credit.
+ */
+const workCredit = (
+	fields: Omit<Partial<WorkCredit>, 'type'> = {}
+): Credit => ({
+	title: 'The cat on the third floor keeps its own…',
+	attribution: { type: 'work', author: 'Mara Quill', ...fields },
+});
+
+/**
+ * The credit line's text, exactly as written (no-break spaces kept).
+ *
+ * @param container - What was rendered.
+ * @returns The line's text.
+ */
+const lineText = (container: HTMLElement) =>
+	container.querySelector('p')?.textContent ?? '';
+
+describe("AttributionLine, a work's credit (owner, 12.5a)", () => {
+	it("names the author first, then the work and its year, never a quote's opening words (1a)", () => {
+		const { container } = renderWithProviders(
+			<AttributionLine
+				credits={[
+					workCredit({ workTitle: 'Notes from the Third Floor', year: 1911 }),
+				]}
+			/>
+		);
+
+		expect(lineText(container)).toBe(
+			'Mara Quill, Notes from the Third Floor (1911)'
+		);
+	});
+
+	it("draws the work's title as a title, in italics (3a)", () => {
+		renderWithProviders(
+			<AttributionLine
+				credits={[workCredit({ workTitle: 'Notes from the Third Floor' })]}
+			/>
+		);
+
+		const work = screen.getByText('Notes from the Third Floor');
+		expect(work.tagName).toBe('CITE');
+		expect(work).toHaveClass('italic');
+	});
+
+	it("puts a passage's own title in quotation marks, before its work (3a)", () => {
+		const { container } = renderWithProviders(
+			<AttributionLine
+				credits={[
+					workCredit({
+						passageTitle: 'The Kettle',
+						workTitle: 'Small Hours',
+						year: 1908,
+					}),
+				]}
+			/>
+		);
+
+		expect(lineText(container)).toBe(
+			`Mara Quill, ${en.TYPING.CREDIT_PASSAGE_TITLE.replace('{{title}}', 'The Kettle')}, Small Hours (1908)`
+		);
+	});
+
+	it("names a translator, then the year, the translation's (4a)", () => {
+		const { container } = renderWithProviders(
+			<AttributionLine
+				credits={[
+					workCredit({
+						workTitle: 'Notes from the Third Floor',
+						translator: 'Jules Arden',
+						year: 1911,
+					}),
+				]}
+			/>
+		);
+
+		expect(lineText(container)).toBe(
+			`Mara Quill, Notes from the Third Floor, ${en.TYPING.CREDIT_TRANSLATOR.replace('{{translator}}', 'Jules Arden')} (1911)`
+		);
+	});
+
+	it('credits an author alone, or with a year, with nothing more', () => {
+		const { container, rerender } = renderWithProviders(
+			<AttributionLine credits={[workCredit()]} />
+		);
+		expect(lineText(container)).toBe('Mara Quill');
+
+		rerender(<AttributionLine credits={[workCredit({ year: 1911 })]} />);
+		expect(lineText(container)).toBe('Mara Quill (1911)');
+	});
+
+	it('links nowhere: nothing leads out of the site (2c)', () => {
+		const { container } = renderWithProviders(
+			<AttributionLine
+				credits={[
+					workCredit({
+						workTitle: 'Notes from the Third Floor',
+						sourceUrl: 'https://example.com/notes',
+					}),
+				]}
+			/>
+		);
+
+		expect(screen.queryByRole('link')).not.toBeInTheDocument();
+		expect(container).not.toHaveTextContent('example.com');
+	});
+
+	it('is written in French on a French page, spaced as the OQLF does', async () => {
+		await i18n.changeLanguage('fr');
+		const { container } = renderWithProviders(
+			<AttributionLine
+				credits={[
+					workCredit({
+						passageTitle: 'La Bouilloire',
+						workTitle: 'Petites Heures',
+						translator: 'Jules Arden',
+						year: 1908,
+					}),
+				]}
+			/>
+		);
+
+		expect(lineText(container)).toBe(
+			`Mara Quill, ${fr.TYPING.CREDIT_PASSAGE_TITLE.replace('{{title}}', 'La Bouilloire')}, Petites Heures, ${fr.TYPING.CREDIT_TRANSLATOR.replace('{{translator}}', 'Jules Arden')} (1908)`
+		);
+	});
+
+	it("keeps to one line, the work's title cut first, then the others (the year never)", () => {
+		const { container } = renderWithProviders(
+			<AttributionLine
+				credits={[
+					workCredit({
+						passageTitle: 'The Kettle',
+						workTitle: 'Small Hours',
+						translator: 'Jules Arden',
+						year: 1908,
+					}),
+				]}
+			/>
+		);
+
+		// jsdom draws nothing: the browser tests measure it once a quote shows
+		// (12.5b)
+		expect(container.querySelector('p')).toHaveClass(
+			'flex',
+			'whitespace-nowrap'
+		);
+		const work = screen.getByText('Small Hours');
+		// never down to nothing: a letter and "…" at least (12.5b); the room
+		// the others leave, up to its whole length, so it's cut first and
+		// alone (12.5c: a shared shrinking cut the others by a sliver)
+		expect(work).toHaveClass(
+			'truncate',
+			'min-w-[2em]',
+			'basis-0',
+			'grow',
+			'max-w-max'
+		);
+		expect(work).not.toHaveClass('shrink-[100]');
+		// the whole title, for a pointer resting on a cut one
+		expect(work).toHaveAttribute('title', 'Small Hours');
+		for (const text of ['Mara Quill', 'The Kettle']) {
+			expect(screen.getByText(text, { exact: false })).toHaveClass(
+				'truncate',
+				'min-w-[2em]'
+			);
+		}
+		expect(screen.getByText('(1908)', { exact: false })).toHaveClass(
+			'shrink-0'
+		);
 	});
 });

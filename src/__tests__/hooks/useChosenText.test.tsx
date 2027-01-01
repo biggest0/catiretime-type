@@ -16,6 +16,7 @@ import { readSeen, writeSeen } from '@/utils/storage/seenTexts';
 import i18n from '@/i18n/config';
 import { matchesSearch } from '@/utils/typing/textSearch';
 import {
+	MAX_SEED,
 	practiceQuery,
 	readSearch,
 	readTextRequest,
@@ -119,6 +120,9 @@ describe('useChosenText', () => {
 		writeSeen({
 			practice: PRACTICE_TEXTS.slice(1).map(({ id }) => id),
 			article: [],
+			quote: [],
+			prose: [],
+			poem: [],
 		});
 		vi.spyOn(Math, 'random').mockReturnValue(0.99);
 		renderWithProviders(<Probe />, { route: '/?kind=practice' });
@@ -180,7 +184,13 @@ describe('useChosenText', () => {
 	it('picks one of them not seen yet', () => {
 		const found = matching('the');
 		expect(found.length).toBeGreaterThan(1);
-		writeSeen({ practice: [found[0]], article: [] });
+		writeSeen({
+			practice: [found[0]],
+			article: [],
+			quote: [],
+			prose: [],
+			poem: [],
+		});
 		pickFirstUnseen();
 		renderWithProviders(<Probe />, { route: '/?kind=practice&q=the' });
 
@@ -210,5 +220,102 @@ describe('useChosenText', () => {
 		renderWithProviders(<Probe />, { route: '/?kind=practice&id=7&q=zzzz' });
 
 		expect(chosen()).toEqual({ type: 'practice', id: 7 });
+	});
+});
+
+describe('useChosenText, drills (plan 12.5e)', () => {
+	it('gives lesson 1 when Drills names none, and writes it in, as the page own (owner, 12.5e: 2a)', async () => {
+		renderWithProviders(<Probe />, { route: '/?kind=drill' });
+
+		// at once: lesson 1 needs nothing loaded to be named
+		expect(chosen()).toEqual({ type: 'drill', id: '1', test: null });
+		await waitFor(() => expect(address()).toBe('?kind=drill&id=1'));
+		expect(screen.getByTestId('how')).toHaveTextContent('REPLACE, in the page');
+		expect(chosen()).toEqual({ type: 'drill', id: '1', test: null });
+	});
+
+	it("keeps a random test's length and seed as it writes lesson 1 in", async () => {
+		renderWithProviders(<Probe />, { route: '/?kind=drill&time=60&seed=5' });
+
+		await waitFor(() =>
+			expect(address()).toBe('?kind=drill&id=1&time=60&seed=5')
+		);
+		expect(chosen()).toEqual({
+			type: 'drill',
+			id: '1',
+			test: { length: { type: 'time', seconds: 60 }, seed: 5 },
+		});
+	});
+
+	it('leaves the lesson an address names as it is, remembering nothing', async () => {
+		renderWithProviders(<Probe />, { route: '/?kind=drill&id=7' });
+
+		expect(chosen()).toEqual({ type: 'drill', id: '7', test: null });
+		await act(async () => {});
+		expect(address()).toBe('?kind=drill&id=7');
+		expect(screen.getByTestId('how')).toHaveTextContent('POP');
+		expect(readSeen().practice).toEqual([]);
+	});
+});
+
+describe('useChosenText, a random test (plan 12.5f)', () => {
+	it('picks a seed for a test with none and writes it in, as the page own (12.4c: 4a)', async () => {
+		renderWithProviders(<Probe />, { route: '/?kind=drill&id=7&chunks=25' });
+
+		// at once: the test is on screen before the address has it
+		const shown = chosen();
+		expect(shown).toMatchObject({
+			type: 'drill',
+			id: '7',
+			test: { length: { type: 'chunks', count: 25 } },
+		});
+		expect(shown.test.seed).toBeGreaterThanOrEqual(1);
+		expect(shown.test.seed).toBeLessThanOrEqual(MAX_SEED);
+		await waitFor(() =>
+			expect(address()).toBe(
+				`?kind=drill&id=7&chunks=25&seed=${shown.test.seed}`
+			)
+		);
+		expect(screen.getByTestId('how')).toHaveTextContent('REPLACE, in the page');
+		expect(chosen()).toEqual(shown);
+	});
+
+	it('writes the very seed it shows, under Strict Mode too', async () => {
+		// a new number at each call: two picks would show one, write another
+		let call = 0;
+		vi.spyOn(Math, 'random').mockImplementation(() => (call++ % 20) / 20);
+		renderWithProviders(<Probe />, {
+			route: '/?kind=drill&id=7&chunks=25',
+			reactStrictMode: true,
+		});
+
+		const seed = chosen().test.seed;
+
+		await waitFor(() =>
+			expect(address()).toBe(`?kind=drill&id=7&chunks=25&seed=${seed}`)
+		);
+		expect(chosen().test.seed).toBe(seed);
+	});
+
+	it('picks a seed for lesson 1 too when Drills names neither', async () => {
+		renderWithProviders(<Probe />, { route: '/?kind=drill&chunks=10' });
+
+		const { seed } = chosen().test;
+		await waitFor(() =>
+			expect(address()).toBe(`?kind=drill&id=1&chunks=10&seed=${seed}`)
+		);
+	});
+
+	it('keeps the seed an address names, writing nothing', async () => {
+		renderWithProviders(<Probe />, {
+			route: '/?kind=drill&id=7&chunks=25&seed=482193',
+		});
+
+		expect(chosen().test).toEqual({
+			length: { type: 'chunks', count: 25 },
+			seed: 482193,
+		});
+		await act(async () => {});
+		expect(screen.getByTestId('how')).toHaveTextContent('POP');
 	});
 });

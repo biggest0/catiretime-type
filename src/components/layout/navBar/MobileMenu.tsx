@@ -21,14 +21,16 @@ interface MobileMenuProps {
 
 /**
  * The menu, on the `Sheet` primitive (base-ui Dialog): focus trap, Escape,
- * page scroll lock and focus return come with it. On top: the theme toggle
- * and a close button; then the section links (the page's only place for
- * them since 0.7.1), the account link, the language row, the style, the
- * social links, and the app version at the bottom. A swipe to the right
- * closes it too, the panel following the finger. The whole screen on a
- * phone; from `md` a panel at the right edge, the page dimmed beside it
- * (owner, 0.7.1: "the phone's side menu" at every width; the name is from
- * when it was the phones' only).
+ * page scroll lock and focus return come with it. On top: a close button,
+ * where the menu button was, and the theme toggle; then the section links
+ * (the page's only place for them since 0.7.1), the account link, the
+ * language row, the style, the social links, and the app version at the
+ * bottom. A swipe to the left closes it too, the panel following the
+ * finger. The whole screen on a phone; from `md` a panel at the left edge,
+ * under its button, the page dimmed beside it (owner, 0.7.1: "the phone's
+ * side menu" at every width; the name is from when it was the phones'
+ * only; owner, Type 12.5j-1: "it should come from left side not right
+ * side", the right edge until then).
  *
  * @param props.isOpen - Whether the menu is showing.
  * @param props.onClose - Closes it (the close button, Escape, a swipe).
@@ -44,7 +46,7 @@ export function MobileMenu({ isOpen, onClose, menuButton }: MobileMenuProps) {
 	return (
 		<Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
 			<SheetContent
-				side="right"
+				side="left"
 				showCloseButton={false}
 				// When the menu closes, focus goes back to its button. Not after
 				// a navigation: RouteFocus has just put it on the new page's
@@ -54,11 +56,11 @@ export function MobileMenu({ isOpen, onClose, menuButton }: MobileMenuProps) {
 				// no visible title, so the label names the dialog
 				aria-label={t('NAVIGATION.MENU_LABEL')}
 				className={cn(
-					// Each override repeats the Sheet's own `data-[side=right]:`
-					// prefix: a plain class (border-l-0) loses to the prefixed one.
+					// Each override repeats the Sheet's own `data-[side=left]:`
+					// prefix: a plain class (border-r-0) loses to the prefixed one.
 					// The whole screen below md, with no edge line; from md the
 					// Sheet's own width (24rem) and line, the page dimmed beside it
-					'bg-background text-foreground-secondary data-[side=right]:w-full data-[side=right]:border-l-0 data-[side=right]:sm:max-w-none data-[side=right]:md:max-w-sm data-[side=right]:md:border-l',
+					'bg-background text-foreground-secondary data-[side=left]:w-full data-[side=left]:border-r-0 data-[side=left]:sm:max-w-none data-[side=left]:md:max-w-sm data-[side=left]:md:border-r',
 					// follow the finger without the slide animation's delay
 					isDragging && 'transition-none'
 				)}
@@ -69,9 +71,10 @@ export function MobileMenu({ isOpen, onClose, menuButton }: MobileMenuProps) {
 			>
 				<div className="flex h-full flex-col justify-between overflow-y-auto p-4">
 					<div>
-						{/* Top bar: theme toggle left, close button right */}
+						{/* Top bar: the close button left, where the menu button
+						    was, so one spot opens and closes it (owner, Type
+						    12.5j-1: 1a); the theme toggle right */}
 						<div className="mb-6 flex items-center justify-between">
-							<ThemeToggle />
 							<button
 								type="button"
 								onClick={onClose}
@@ -80,6 +83,7 @@ export function MobileMenu({ isOpen, onClose, menuButton }: MobileMenuProps) {
 							>
 								<LuX className="h-5 w-5 text-muted-foreground" />
 							</button>
+							<ThemeToggle />
 						</div>
 
 						{/* the page's one unnamed navigation landmark (M1): the

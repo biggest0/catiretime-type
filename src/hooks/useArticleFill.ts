@@ -12,7 +12,7 @@ import type { ArticleDetail } from '@/types/articleTypes';
 import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
 import { readSeen, writeSeen } from '@/utils/storage/seenTexts';
 import {
-	addSeenArticles,
+	addSeenIds,
 	type ExcludeLevel,
 	nextExcludeLevel,
 	randomExclude,
@@ -59,12 +59,13 @@ const FILLING: ArticleFill = { status: 'filling' };
 
 /**
  * Whether a failed request's answer was the backend's "none left" (a 404
- * with the code `NO_MATCH`).
+ * with the code `NO_MATCH`): every random route's (handoff §20, §22), so
+ * the quotes' fill reads it too (12.5b).
  *
  * @param error - RTK Query's error.
  * @returns `true` for `{ status: 404, data: { code: 'NO_MATCH' } }`.
  */
-function isNoMatch(error: unknown): boolean {
+export function isNoMatch(error: unknown): boolean {
 	if (typeof error !== 'object' || error === null) return false;
 	if (!('status' in error) || error.status !== 404) return false;
 	if (!('data' in error)) return false;
@@ -127,7 +128,7 @@ function takeArticles(
  * fewer, as `pickUnseen` does: a new round (only the last one shown left
  * out, and the tab forgets the others), then only the run's own; with no
  * other article at all, the run is typed as it is (owner, 11e: 3a). Every
- * article of a whole run is remembered (`addSeenArticles`).
+ * article of a whole run is remembered (`addSeenIds`).
  *
  * With a search (plan 11g-3b), the random ones must match it (`q`), and the
  * search stays in the address written. "None left" then may mean no match
@@ -250,7 +251,7 @@ export function useArticleFill(run: FillRequest | null): ArticleFill {
 		const seen = readSeen();
 		writeSeen({
 			...seen,
-			article: addSeenArticles(seen.article, remembered.split(',')),
+			article: addSeenIds(seen.article, remembered.split(',')),
 		});
 	}, [remembered]);
 

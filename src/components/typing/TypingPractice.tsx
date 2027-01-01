@@ -11,16 +11,19 @@ import type { To } from 'react-router-dom';
 
 import LiveStats from '@/components/typing/stats/LiveStats';
 import ProgressBar from '@/components/typing/stats/ProgressBar';
+import Countdown from '@/components/typing/stats/Countdown';
 import TextLength from '@/components/typing/stats/TextLength';
+import TimeProgressBar from '@/components/typing/stats/TimeProgressBar';
 import HiddenInput from '@/components/typing/surface/HiddenInput';
 import TypingSurface from '@/components/typing/surface/TypingSurface';
 import TypingToolbar, {
 	type NextAction,
 } from '@/components/typing/toolbar/TypingToolbar';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useTimeUp } from '@/hooks/useTimeUp';
 import { useTypeToFocus } from '@/hooks/useTypeToFocus';
 import { useTypingInput } from '@/hooks/useTypingInput';
-import { useTypingSession } from '@/hooks/useTypingSession';
+import { type GrowRun, useTypingSession } from '@/hooks/useTypingSession';
 import type { TypingDisplay } from '@/types/localStorageTypes';
 import type { RunOptions, TextSegment } from '@/types/typingTypes';
 import { progressFraction } from '@/utils/typing/liveFigures';
@@ -58,6 +61,16 @@ interface TypingPracticeProps {
 	 * focus goes to the text once it comes (owner, 11g: 3a).
 	 */
 	focusOnStart?: boolean;
+	/**
+	 * What the line under the text counts besides characters: words, or a
+	 * drill's chunks (12.5f). Words by default.
+	 */
+	lengthUnit?: 'words' | 'chunks';
+	/**
+	 * How the text grows after each key, for a run that does (a timed
+	 * test, 12.5g: `growTimedDrill`); taken when the text starts.
+	 */
+	grow?: GrowRun;
 }
 
 /**
@@ -71,8 +84,9 @@ interface TypingPracticeProps {
  * address, 11e, 11g). The row of choices is the page's (11d), drawn in the
  * header's bar (0.7.1), and so is the text's credit, in the text's line at
  * the top of the page (0.7.1). Once the run is finished, its results take
- * the text's place (`ResultsPanel`; owner, 9.3k: 1a), above the bar, full;
- * the field stays, so focus keeps its place and Esc still restarts. Esc or
+ * the text's place (`ResultsPanel`; owner, 9.3k: 1a) and the bar goes
+ * (owner, 12.5j-5: the typing is done), Restart 40 px under them; the
+ * field stays, so focus keeps its place and Esc still restarts. Esc or
  * Restart starts again; after Restart, focus goes back to the field so the
  * next key types.
  *
@@ -88,8 +102,9 @@ interface TypingPracticeProps {
  *
  * @param props - The text, the run's settings, the display settings, what
  *   Next does, where New Text goes, who to tell when
- *   New Text is pressed and when the run finishes, and where focus goes as
- *   it's shown (the field, or New Text).
+ *   New Text is pressed and when the run finishes, where focus goes as
+ *   it's shown (the field, or New Text), what the line under the text
+ *   counts (words, or a drill's chunks), and how a timed test's text grows.
  * @returns The run on screen.
  */
 export default function TypingPractice({
@@ -102,13 +117,19 @@ export default function TypingPractice({
 	focusNewText = false,
 	onFinishedChange,
 	focusOnStart = false,
+	lengthUnit = 'words',
+	grow,
 }: TypingPracticeProps) {
 	const { t } = useTranslation();
 	const language = useLanguage();
 	const { run, metrics, onEvent, restart } = useTypingSession(
 		segments,
-		options
+		options,
+		grow
 	);
+	// a timed run (12.5g): the page's clock ends it at its mark
+	useTimeUp(run, onEvent);
+	const timed = options.timeLimitMs !== undefined;
 	const inputProps = useTypingInput({ onEvent, onRestart: restart });
 	const finished = run.status === 'finished';
 
@@ -173,10 +194,23 @@ export default function TypingPractice({
 			)}
 			{/* outside the text's area: their words can be selected; the
 			    figures go under the length when the row is too narrow */}
-			<ProgressBar fraction={progressFraction(run)} />
+			{/* a timed run's bar and line show its time, its text growing
+			    (owner, 12.5g: 1a); no bar once finished (owner, 12.5j-5:
+			    "we don't need to show the progress bar since typing is
+			    finished") */}
+			{!finished &&
+				(timed ? (
+					<TimeProgressBar run={run} />
+				) : (
+					<ProgressBar fraction={progressFraction(run)} />
+				))}
 			{!finished && (
 				<div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-					<TextLength prepared={run.prepared} />
+					{timed ? (
+						<Countdown run={run} />
+					) : (
+						<TextLength prepared={run.prepared} unit={lengthUnit} />
+					)}
 					<LiveStats
 						run={run}
 						showWpm={display.showLiveWpm}
@@ -193,6 +227,7 @@ export default function TypingPractice({
 				newText={newTextAction}
 				onNewText={onNewText}
 				focusNewText={focusNewText && !finished}
+				finished={finished}
 			/>
 		</div>
 	);

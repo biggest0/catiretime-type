@@ -3,7 +3,8 @@ import { useLayoutEffect } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { useTypingSession } from '@/hooks/useTypingSession';
-import type { RunOptions, TextSegment } from '@/types/typingTypes';
+import type { RunOptions, RunState, TextSegment } from '@/types/typingTypes';
+import { extendRun } from '@/utils/typing/engine';
 
 const OPTIONS: RunOptions = {
 	errorMode: 'lenient',
@@ -242,5 +243,50 @@ describe('useTypingSession', () => {
 
 		expect(result.current.run.index).toBe(1);
 		expect(result.current.run.keystrokes).toHaveLength(1);
+	});
+});
+
+/**
+ * Grows a text once its first character is typed, as a timed test grows
+ * near its end (plan 12.5g): `cd` after a space, once.
+ *
+ * @param run - The run after an event.
+ * @returns The run with more text, or the same run.
+ */
+const growAfterFirst = (run: RunState) =>
+	run.index >= 1 && run.prepared.graphemes.length === 2
+		? extendRun(run, 'cd')
+		: run;
+
+describe('useTypingSession, a text that grows (plan 12.5g)', () => {
+	it('grows the run after each event, as the caller says', () => {
+		const { result } = renderHook(() =>
+			useTypingSession(AB, OPTIONS, growAfterFirst)
+		);
+
+		act(() => result.current.onEvent({ type: 'insert', text: 'a', t: 0 }));
+
+		expect(result.current.run.prepared.graphemes.join('')).toBe('ab cd');
+		expect(result.current.run.index).toBe(1);
+	});
+
+	it('restarts from the text as it began, not the grown one (12.4c: 5a)', () => {
+		const { result } = renderHook(() =>
+			useTypingSession(AB, OPTIONS, growAfterFirst)
+		);
+		act(() => result.current.onEvent({ type: 'insert', text: 'a', t: 0 }));
+
+		act(() => result.current.restart());
+
+		expect(result.current.run.prepared.graphemes.join('')).toBe('ab');
+		expect(result.current.run.status).toBe('idle');
+	});
+
+	it('adds nothing without a way to grow', () => {
+		const { result } = renderSession(AB);
+
+		act(() => result.current.onEvent({ type: 'insert', text: 'a', t: 0 }));
+
+		expect(result.current.run.prepared.graphemes.join('')).toBe('ab');
 	});
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { TextSegment, Typography } from '@/types/typingTypes';
 import { prepareText } from '@/utils/typing/prepareText';
-import { textLength } from '@/utils/typing/textLength';
+import { chunkCount, textLength } from '@/utils/typing/textLength';
 
 /**
  * The length of a one-paragraph text.
@@ -70,5 +70,34 @@ describe('textLength', () => {
 			words: 0,
 			characters: 0,
 		});
+	});
+});
+
+describe('chunkCount (plan 12.5f)', () => {
+	it("counts a drill's chunks: every group between spaces, one of marks alone included", () => {
+		const prepared = prepareText(
+			[{ text: '(a) () d[f] +=', breakAfter: 'end' }],
+			'exact'
+		);
+
+		expect(chunkCount(prepared)).toBe(4);
+		// words hold a letter or a digit: two of them
+		expect(textLength(prepared).words).toBe(2);
+	});
+
+	it('counts the groups on each side of a line break apart', () => {
+		const prepared = prepareText(
+			[
+				{ text: 'as df', breakAfter: 'paragraph' },
+				{ text: 'jk', breakAfter: 'end' },
+			],
+			'exact'
+		);
+
+		expect(chunkCount(prepared)).toBe(3);
+	});
+
+	it('gives 0 for no text', () => {
+		expect(chunkCount(prepareText([], 'exact'))).toBe(0);
 	});
 });

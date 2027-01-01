@@ -140,4 +140,34 @@ describe('SegmentedChoice', () => {
 				Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
 	});
+
+	it('draws its options two by two, wrapping between pairs where a row is too narrow (owner, 12.5d)', async () => {
+		const four = ['Any', 'Short', 'Medium', 'Long'].map((label) => ({
+			value: label.toLowerCase(),
+			label,
+			description: `${label} texts.`,
+		}));
+		renderWithProviders(
+			<SegmentedChoice
+				label="Length"
+				options={four}
+				value="any"
+				onChange={() => {}}
+			/>
+		);
+
+		const group = screen.getByRole('radiogroup');
+		// jsdom draws nothing: e2e/language.spec.ts measures the wrap at 320 px
+		expect(group).toHaveClass('flex-wrap');
+		const pairs = [...group.children];
+		expect(pairs.map((pair) => pair.textContent)).toEqual([
+			'AnyShort',
+			'MediumLong',
+		]);
+		for (const pair of pairs) expect(pair).toHaveClass('whitespace-nowrap');
+		// still one radio group: the arrows go on across the pairs
+		option('Short').focus();
+		await userEvent.keyboard('{ArrowRight}');
+		expect(option('Medium')).toHaveFocus();
+	});
 });

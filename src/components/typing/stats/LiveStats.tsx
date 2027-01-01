@@ -76,6 +76,9 @@ export default function LiveStats({
 	const language = useLanguage();
 	const progress = percentText(progressPercent(run), language);
 	const accuracy = liveAccuracy(run);
+	// a timed test's text grows (12.5g): its share typed says nothing, and
+	// the countdown beside it gives the time left
+	const timed = run.options.timeLimitMs !== undefined;
 
 	return (
 		// tabular figures: each digit as wide, so the row doesn't jiggle; the
@@ -103,10 +106,12 @@ export default function LiveStats({
 				</div>
 			)}
 			{/* the bar (ProgressBar) is its drawing, hidden from screen readers */}
-			<div className="sr-only">
-				<dt>{t('TYPING.LIVE_PROGRESS')}</dt>
-				<dd>{progress}</dd>
-			</div>
+			{!timed && (
+				<div className="sr-only">
+					<dt>{t('TYPING.LIVE_PROGRESS')}</dt>
+					<dd>{progress}</dd>
+				</div>
+			)}
 		</dl>
 	);
 }

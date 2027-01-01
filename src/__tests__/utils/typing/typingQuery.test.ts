@@ -4,8 +4,16 @@ import { TYPING_QUERY } from '@/constants/routes';
 import {
 	articleQuery,
 	cleanSearch,
+	DRILL_CHUNKS,
+	DRILL_SECONDS,
+	drillQuery,
 	isArticleId,
+	MAX_SEED,
+	passageQuery,
+	pickSeed,
 	practiceQuery,
+	quoteQuery,
+	readDrillRequest,
 	readSearch,
 	readTextRequest,
 	SEARCH_MAX_LENGTH,
@@ -98,8 +106,7 @@ describe('readTextRequest', () => {
 		['Practice with no number', '?kind=practice'],
 		['Practice with an empty number', '?kind=practice&id='],
 		['an id with no kind', `?id=${ID}`],
-		['a kind not built yet (Phase 12)', `?kind=quote&id=${ID}`],
-		['a kind that is none', `?kind=poem&id=${ID}`],
+		['a kind that is none', `?kind=novel&id=${ID}`],
 		['a kind in capitals', `?kind=Article&id=${ID}`],
 	])(
 		'asks for a Practice text to pick for %s (owner, 11d: 4a; 11g)',
@@ -107,6 +114,28 @@ describe('readTextRequest', () => {
 			expect(requestFor(query)).toEqual({ type: 'practice', id: null });
 		}
 	);
+
+	it('asks for a drill lesson, as written or a random test; none for one to choose (plan 12.5e)', () => {
+		expect(requestFor('?kind=drill&id=7')).toEqual({
+			type: 'drill',
+			id: '7',
+			test: null,
+		});
+		expect(requestFor(`?kind=drill&id=${ID}&time=30&seed=482193`)).toEqual({
+			type: 'drill',
+			id: ID,
+			test: { length: { type: 'time', seconds: 30 }, seed: 482193 },
+		});
+		expect(requestFor('?kind=drill')).toEqual({
+			type: 'drill',
+			id: null,
+			test: null,
+		});
+		expect(requestFor('?kind=drill&id=07')).toEqual({
+			type: 'notFound',
+			kind: 'drill',
+		});
+	});
 
 	it.each(['0', '07', '-1', 'seven', '1.5', '7x', ' 7', '1000'])(
 		'gives "not found" for a Practice number of %j, which is none',
@@ -250,5 +279,285 @@ describe('the search in the address (plan 11g-3b)', () => {
 		expect(
 			readTextRequest(new URLSearchParams('?kind=practice&id=7&q=cat'))
 		).toEqual({ type: 'practice', id: 7 });
+	});
+});
+
+/**
+ * What a drill's address asks for.
+ *
+ * @param query - The address's query, e.g. `'?kind=drill&id=7&time=30'`.
+ * @returns What `readDrillRequest` makes of it.
+ */
+const drillFor = (query: string) =>
+	readDrillRequest(new URLSearchParams(query));
+
+/** A timed random test of 30 seconds, seed 482193: the default's length. */
+const THIRTY = {
+	length: { type: 'time', seconds: 30 },
+	seed: 482193,
+} as const;
+
+describe('readDrillRequest (plan 12.4c)', () => {
+	it('reads a built-in lesson by its number, as written with no length', () => {
+		expect(drillFor('?kind=drill&id=7')).toEqual({
+			type: 'drill',
+			id: '7',
+			test: null,
+		});
+	});
+
+	it('reads a backend lesson by its UUID, and none as one to choose', () => {
+		expect(drillFor(`?kind=drill&id=${ID}`)).toEqual({
+			type: 'drill',
+			id: ID,
+			test: null,
+		});
+		for (const query of ['?kind=drill', '?kind=drill&id=']) {
+			expect(drillFor(query)).toEqual({ type: 'drill', id: null, test: null });
+		}
+	});
+
+	it('says not found for an id no lesson can have, asking nothing (K92)', () => {
+		for (const id of ['0', '07', '1000', 'abc', ID.toUpperCase(), '../x']) {
+			expect({ id, request: drillFor(`?kind=drill&id=${id}`) }).toEqual({
+				id,
+				request: { type: 'notFound', kind: 'drill' },
+			});
+		}
+	});
+
+	it('reads a length as a random test, timed or so many chunks (owner, 12.4c: 1a)', () => {
+		expect(drillFor('?kind=drill&id=7&time=30&seed=482193')).toEqual({
+			type: 'drill',
+			id: '7',
+			test: THIRTY,
+		});
+		expect(drillFor('?kind=drill&id=7&chunks=25&seed=5')).toEqual({
+			type: 'drill',
+			id: '7',
+			test: { length: { type: 'chunks', count: 25 }, seed: 5 },
+		});
+	});
+
+	it('reads every length offered as itself (2a: 15 to 120 seconds, 10 to 100 chunks)', () => {
+		for (const seconds of DRILL_SECONDS) {
+			expect(drillFor(`?kind=drill&id=7&time=${seconds}&seed=1`)).toEqual({
+				type: 'drill',
+				id: '7',
+				test: { length: { type: 'time', seconds }, seed: 1 },
+			});
+		}
+		for (const count of DRILL_CHUNKS) {
+			expect(drillFor(`?kind=drill&id=7&chunks=${count}&seed=1`)).toEqual({
+				type: 'drill',
+				id: '7',
+				test: { length: { type: 'chunks', count }, seed: 1 },
+			});
+		}
+	});
+
+	it('reads a length not offered as its kind’s default: 30 seconds (3a), 25 chunks', () => {
+		for (const time of ['45', '', 'abc', '30.5', '030']) {
+			expect(drillFor(`?kind=drill&id=7&time=${time}&seed=1`)).toEqual({
+				type: 'drill',
+				id: '7',
+				test: { length: { type: 'time', seconds: 30 }, seed: 1 },
+			});
+		}
+		for (const chunks of ['33', '-5', '', '1e2']) {
+			expect(drillFor(`?kind=drill&id=7&chunks=${chunks}&seed=1`)).toEqual({
+				type: 'drill',
+				id: '7',
+				test: { length: { type: 'chunks', count: 25 }, seed: 1 },
+			});
+		}
+	});
+
+	it('takes the time when an address has both (the page never writes both)', () => {
+		expect(drillFor('?kind=drill&id=7&chunks=50&time=30&seed=482193')).toEqual({
+			type: 'drill',
+			id: '7',
+			test: THIRTY,
+		});
+	});
+
+	it('reads a seed of 1 to 999999 (4a); anything else as none, to pick', () => {
+		expect(drillFor(`?kind=drill&id=7&time=30&seed=${MAX_SEED}`)).toEqual({
+			type: 'drill',
+			id: '7',
+			test: { length: THIRTY.length, seed: MAX_SEED },
+		});
+		for (const seed of ['0', '1000000', '012', 'abc', '1.5', '-3', ' 5', '']) {
+			expect(drillFor(`?kind=drill&id=7&time=30&seed=${seed}`)).toEqual({
+				type: 'drill',
+				id: '7',
+				test: { length: THIRTY.length, seed: null },
+			});
+		}
+		expect(drillFor('?kind=drill&id=7&time=30')).toEqual({
+			type: 'drill',
+			id: '7',
+			test: { length: THIRTY.length, seed: null },
+		});
+	});
+
+	it('keeps a lesson as written with a seed but no length', () => {
+		expect(drillFor('?kind=drill&id=7&seed=482193')).toEqual({
+			type: 'drill',
+			id: '7',
+			test: null,
+		});
+	});
+
+	it('reads the parameters by their names in TYPING_QUERY', () => {
+		const params = new URLSearchParams({
+			[TYPING_QUERY.KIND]: 'drill',
+			[TYPING_QUERY.ID]: '7',
+			[TYPING_QUERY.CHUNKS]: '10',
+			[TYPING_QUERY.SEED]: '9',
+		});
+
+		expect(readDrillRequest(params)).toEqual({
+			type: 'drill',
+			id: '7',
+			test: { length: { type: 'chunks', count: 10 }, seed: 9 },
+		});
+	});
+});
+
+describe('drillQuery (plan 12.4c)', () => {
+	it('writes a lesson as written, a random test, and one to choose', () => {
+		expect(drillQuery('7')).toBe('?kind=drill&id=7');
+		expect(drillQuery('7', THIRTY)).toBe(
+			'?kind=drill&id=7&time=30&seed=482193'
+		);
+		expect(
+			drillQuery(ID, { length: { type: 'chunks', count: 50 }, seed: 12 })
+		).toBe(`?kind=drill&id=${ID}&chunks=50&seed=12`);
+		expect(drillQuery(null)).toBe('?kind=drill');
+	});
+
+	it('leaves the seed out when there is none yet, for the page to pick', () => {
+		expect(drillQuery('7', { length: THIRTY.length, seed: null })).toBe(
+			'?kind=drill&id=7&time=30'
+		);
+	});
+
+	it('writes what readDrillRequest reads back', () => {
+		const tests = [
+			null,
+			THIRTY,
+			{ length: { type: 'chunks', count: 100 }, seed: 1 },
+			{ length: { type: 'time', seconds: 120 }, seed: null },
+		] as const;
+		for (const test of tests) {
+			for (const id of ['7', ID, null]) {
+				expect(drillFor(drillQuery(id, test))).toEqual({
+					type: 'drill',
+					id,
+					test,
+				});
+			}
+		}
+	});
+});
+
+describe('pickSeed (plan 12.4c: 4a)', () => {
+	it('picks a whole seed from 1 to 999999', () => {
+		expect(pickSeed(() => 0)).toBe(1);
+		expect(pickSeed(() => 0.9999999999)).toBe(MAX_SEED);
+		expect(pickSeed(() => 0.5)).toBe(500_000);
+	});
+
+	it('picks a seed the address reads back', () => {
+		for (let n = 0; n < 50; n += 1) {
+			const seed = pickSeed();
+			const test = { length: THIRTY.length, seed };
+
+			expect(drillFor(drillQuery('7', test))).toEqual({
+				type: 'drill',
+				id: '7',
+				test,
+			});
+		}
+	});
+});
+
+describe('a quote in the address (plan 12.5b)', () => {
+	it('reads a quote by its id', () => {
+		expect(requestFor(`?kind=quote&id=${ID}`)).toEqual({
+			type: 'quote',
+			id: ID,
+		});
+	});
+
+	it('reads none named as a random one to write in', () => {
+		for (const query of ['?kind=quote', '?kind=quote&id=']) {
+			expect(requestFor(query)).toEqual({ type: 'quote', id: null });
+		}
+	});
+
+	it('says not found for an id no quote can have, asking nothing (K92)', () => {
+		for (const id of ['7', ID.toUpperCase(), '../x', `${ID},${SECOND}`]) {
+			expect({ id, request: requestFor(`?kind=quote&id=${id}`) }).toEqual({
+				id,
+				request: { type: 'notFound', kind: 'quote' },
+			});
+		}
+	});
+
+	it("writes a quote's query, and one to pick, the search last, as read back", () => {
+		expect(quoteQuery(ID)).toBe(`?kind=quote&id=${ID}`);
+		expect(quoteQuery()).toBe('?kind=quote');
+		expect(quoteQuery(ID, 'cat')).toBe(`?kind=quote&id=${ID}&q=cat`);
+		expect(quoteQuery(undefined, 'cat')).toBe('?kind=quote&q=cat');
+
+		const params = new URLSearchParams(quoteQuery(ID, 'cat'));
+		expect(readTextRequest(params)).toEqual({ type: 'quote', id: ID });
+		expect(readSearch(params)).toBe('cat');
+	});
+});
+
+describe('a passage in the address: Prose and Poems (plan 12.5c)', () => {
+	it('reads a passage by its id, under its kind', () => {
+		for (const kind of ['prose', 'poem'] as const) {
+			expect(requestFor(`?kind=${kind}&id=${ID}`)).toEqual({
+				type: kind,
+				id: ID,
+			});
+		}
+	});
+
+	it('reads none named as a random one to write in', () => {
+		for (const query of ['?kind=prose', '?kind=poem&id=']) {
+			expect(requestFor(query)).toEqual({
+				type: query.includes('poem') ? 'poem' : 'prose',
+				id: null,
+			});
+		}
+	});
+
+	it('says not found for an id no passage can have, in its kind (K92)', () => {
+		for (const id of ['7', ID.toUpperCase(), '../x', `${ID},${SECOND}`]) {
+			expect({ id, request: requestFor(`?kind=poem&id=${id}`) }).toEqual({
+				id,
+				request: { type: 'notFound', kind: 'poem' },
+			});
+		}
+		expect(requestFor('?kind=prose&id=7')).toEqual({
+			type: 'notFound',
+			kind: 'prose',
+		});
+	});
+
+	it("writes a passage's query, and one to pick, the search last, as read back", () => {
+		expect(passageQuery('poem', ID)).toBe(`?kind=poem&id=${ID}`);
+		expect(passageQuery('prose')).toBe('?kind=prose');
+		expect(passageQuery('prose', ID, 'cat')).toBe(`?kind=prose&id=${ID}&q=cat`);
+		expect(passageQuery('poem', undefined, 'cat')).toBe('?kind=poem&q=cat');
+
+		const params = new URLSearchParams(passageQuery('poem', ID, 'cat'));
+		expect(readTextRequest(params)).toEqual({ type: 'poem', id: ID });
+		expect(readSearch(params)).toBe('cat');
 	});
 });

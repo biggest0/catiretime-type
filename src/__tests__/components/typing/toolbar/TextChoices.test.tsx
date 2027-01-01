@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -56,12 +57,17 @@ function Address() {
  * @param kind - The kind of the text shown.
  * @param search - The search on, if any.
  * @param credits - The text's credits, if it has any (an article's).
+ * @param options - The kind's own choices, if it has any (a drill's).
+ * @param lineStart - What starts the text's line, if anything (a drill's
+ *   test).
  * @returns Testing Library's result.
  */
 const renderRow = (
 	kind: ShownKind = 'practice',
 	search: string | null = null,
-	credits?: readonly Credit[]
+	credits?: readonly Credit[],
+	options?: ReactNode,
+	lineStart?: ReactNode
 ) => {
 	searched = 0;
 	return renderWithProviders(
@@ -73,6 +79,8 @@ const renderRow = (
 				addressOf={addressOf}
 				onSearch={() => (searched += 1)}
 				credits={credits}
+				options={options}
+				lineStart={lineStart}
 			/>
 			<Address />
 		</>,
@@ -109,14 +117,22 @@ describe('TextChoices (plan 11g-3a)', () => {
 		expect(dropdown().tagName).toBe('BUTTON');
 	});
 
-	it('lists Practice then News in its own list, each with what it is (owner, 11g: 1b; 0.7.1)', async () => {
+	it('lists Practice, News, Quotes, Prose, Poems then Drills in its own list, each with what it is (owner, 11g: 1b; 0.7.1; 12.5b; 12.5c: 1b; 12.5e)', async () => {
 		const user = userEvent.setup();
 		renderRow();
 
 		await user.click(dropdown());
 
 		const options = await screen.findAllByRole('option');
-		expect(options).toHaveLength(2);
+		expect(options).toHaveLength(6);
+		expect(options[5]).toHaveAccessibleName(en.TYPING.KIND_DRILL);
+		expect(options[5]).toHaveAccessibleDescription(en.TYPING.KIND_DRILL_HINT);
+		expect(options[2]).toHaveAccessibleName(en.TYPING.KIND_QUOTE);
+		expect(options[2]).toHaveAccessibleDescription(en.TYPING.KIND_QUOTE_HINT);
+		expect(options[3]).toHaveAccessibleName(en.TYPING.KIND_PROSE);
+		expect(options[3]).toHaveAccessibleDescription(en.TYPING.KIND_PROSE_HINT);
+		expect(options[4]).toHaveAccessibleName(en.TYPING.KIND_POEM);
+		expect(options[4]).toHaveAccessibleDescription(en.TYPING.KIND_POEM_HINT);
 		expect(options[0]).toHaveAccessibleName(en.TYPING.KIND_PRACTICE);
 		expect(options[0]).toHaveAccessibleDescription(
 			en.TYPING.KIND_PRACTICE_HINT
@@ -402,6 +418,7 @@ describe('TextChoices, the search (plan 11g-3b)', () => {
 const creditFor = (title: string, id: string): Credit => ({
 	title,
 	attribution: {
+		type: 'publisher',
 		publisher: PARENT_SITE.name,
 		sourceUrl: `${PARENT_SITE.url}/article/${id}`,
 	},
@@ -506,5 +523,188 @@ describe("TextChoices, the text's line (owner, 0.7.1)", () => {
 		expect(
 			screen.getAllByRole('link').map((link) => link.getAttribute('href'))
 		).toEqual([CAT.attribution.sourceUrl, DOG.attribution.sourceUrl]);
+	});
+});
+
+describe('TextChoices, quotes (plan 12.5b)', () => {
+	it("goes to Quotes when chosen, the search kept, as the page's own change", async () => {
+		const user = userEvent.setup();
+		renderRow('practice', 'cat');
+
+		await chooseKind(user, en.TYPING.KIND_QUOTE);
+
+		await waitFor(() =>
+			expect(screen.getByTestId('address')).toHaveTextContent(
+				'?kind=quote&q=cat'
+			)
+		);
+		expect(screen.getByTestId('how')).toHaveTextContent('PUSH, in the page');
+	});
+
+	it('names the search for quotes, its hint the same words', () => {
+		renderRow('quote');
+
+		const search = screen.getByRole('searchbox', {
+			name: en.TYPING.SEARCH_QUOTE,
+		});
+		expect(search).toHaveAttribute('placeholder', en.TYPING.SEARCH_QUOTE);
+	});
+
+	it('keeps what the kind is to one line, cut with "…" where it doesn\'t fit (owner\'s wording, 12.5b)', () => {
+		renderRow('quote');
+
+		// jsdom draws nothing: e2e/language.spec.ts measures it at 320 px
+		const line = screen.getByText(en.TYPING.KIND_QUOTE_HINT);
+		expect(line).toHaveClass('truncate');
+		expect(dropdown()).toHaveAccessibleDescription(en.TYPING.KIND_QUOTE_HINT);
+	});
+
+	it("shows a quote's credit in the text's line, in place of what the kind is", () => {
+		renderRow('quote', null, [
+			{
+				title: 'The cat on the third floor keeps its own…',
+				attribution: {
+					type: 'work',
+					author: 'Mara Quill',
+					workTitle: 'Notes from the Third Floor',
+					year: 1911,
+				},
+			},
+		]);
+
+		expect(
+			screen.getByText('Notes from the Third Floor').closest('p')
+		).toHaveTextContent('Mara Quill, Notes from the Third Floor (1911)');
+		expect(screen.getByText(en.TYPING.KIND_QUOTE_HINT)).not.toBeVisible();
+	});
+});
+
+describe('TextChoices, Prose and Poems (plan 12.5c)', () => {
+	it("goes to Prose or Poems when chosen, the search kept, as the page's own change", async () => {
+		const user = userEvent.setup();
+		renderRow('quote', 'cat');
+
+		await chooseKind(user, en.TYPING.KIND_POEM);
+
+		await waitFor(() =>
+			expect(screen.getByTestId('address')).toHaveTextContent(
+				'?kind=poem&q=cat'
+			)
+		);
+		expect(screen.getByTestId('how')).toHaveTextContent('PUSH, in the page');
+
+		await chooseKind(user, en.TYPING.KIND_PROSE);
+
+		await waitFor(() =>
+			expect(screen.getByTestId('address')).toHaveTextContent(
+				'?kind=prose&q=cat'
+			)
+		);
+	});
+
+	it('shows each one in the dropdown, says what it is, and names the search for it', () => {
+		for (const [kind, name, hint, search] of [
+			[
+				'prose',
+				en.TYPING.KIND_PROSE,
+				en.TYPING.KIND_PROSE_HINT,
+				en.TYPING.SEARCH_PROSE,
+			],
+			[
+				'poem',
+				en.TYPING.KIND_POEM,
+				en.TYPING.KIND_POEM_HINT,
+				en.TYPING.SEARCH_POEM,
+			],
+		] as const) {
+			const { unmount } = renderRow(kind);
+
+			expect(dropdown()).toHaveTextContent(name);
+			expect(dropdown()).toHaveAccessibleDescription(hint);
+			expect(screen.getByText(hint)).toBeVisible();
+			expect(screen.getByRole('searchbox', { name: search })).toHaveAttribute(
+				'placeholder',
+				search
+			);
+			unmount();
+		}
+	});
+});
+
+describe('TextChoices, drills (plan 12.5e)', () => {
+	it("goes to Drills when chosen, as the page's own change", async () => {
+		const user = userEvent.setup();
+		renderRow('practice');
+
+		await chooseKind(user, en.TYPING.KIND_DRILL);
+
+		await waitFor(() =>
+			expect(screen.getByTestId('address')).toHaveTextContent('?kind=drill')
+		);
+		expect(screen.getByTestId('how')).toHaveTextContent('PUSH, in the page');
+	});
+
+	it("draws the kind's own choices in the search's place: no search, no 🔍 (owner, 12.5e: 1a)", () => {
+		renderRow(
+			'drill',
+			null,
+			undefined,
+			<button type="button">Lesson 7</button>
+		);
+
+		const bar = headerBar();
+		const lesson = within(bar).getByRole('button', { name: 'Lesson 7' });
+		expect(within(bar).queryByRole('search')).not.toBeInTheDocument();
+		expect(
+			within(bar).queryByRole('button', { name: en.TYPING.SEARCH })
+		).not.toBeInTheDocument();
+		// after the kind, before the gear
+		const gear = within(bar).getByRole('button', { name: en.TYPING.SETTINGS });
+		expect(
+			dropdown().compareDocumentPosition(lesson) &
+				Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(
+			lesson.compareDocumentPosition(gear) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+	});
+
+	it("says what Drills is in the text's line, as the dropdown's description", () => {
+		renderRow(
+			'drill',
+			null,
+			undefined,
+			<button type="button">Lesson 7</button>
+		);
+
+		expect(dropdown()).toHaveTextContent(en.TYPING.KIND_DRILL);
+		expect(dropdown()).toHaveAccessibleDescription(en.TYPING.KIND_DRILL_HINT);
+		expect(screen.getByText(en.TYPING.KIND_DRILL_HINT)).toBeVisible();
+	});
+});
+
+describe("TextChoices, the text's line with a choice at its start (plan 12.5f)", () => {
+	it("draws it in the page, before what the kind is, on the line's one line (owner, 12.5f: 1a)", () => {
+		renderRow(
+			'drill',
+			null,
+			undefined,
+			<button type="button">Lesson 7</button>,
+			<button type="button">25 chunks</button>
+		);
+
+		const test = screen.getByRole('button', { name: '25 chunks' });
+		expect(headerBar()).not.toContainElement(test);
+		const line = screen.getByText(en.TYPING.KIND_DRILL_HINT);
+		expect(
+			test.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		// one row: the choice, then the description, cut with "…" as before
+		// (its hidden overflow lets it shrink in the row)
+		expect(test.parentElement).toBe(line.parentElement);
+		expect(line.parentElement).toHaveClass('flex', 'items-center');
+		expect(line).toHaveClass('truncate');
+		// still the kind's description, for screen readers
+		expect(dropdown()).toHaveAccessibleDescription(en.TYPING.KIND_DRILL_HINT);
 	});
 });

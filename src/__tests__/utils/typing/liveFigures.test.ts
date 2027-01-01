@@ -4,11 +4,14 @@ import type { RunState } from '@/types/typingTypes';
 import { applyEvent, createRun } from '@/utils/typing/engine';
 import {
 	clockText,
+	countdownText,
 	liveAccuracy,
 	LIVE_WPM_AFTER_MS,
 	liveWpm,
 	progressFraction,
 	progressPercent,
+	timeFraction,
+	timeLeftMs,
 } from '@/utils/typing/liveFigures';
 import { runMetrics } from '@/utils/typing/metrics';
 import { prepareText } from '@/utils/typing/prepareText';
@@ -169,5 +172,48 @@ describe('clockText', () => {
 		[3_600_000, '60:00'],
 	])('writes %i ms as %s', (ms, text) => {
 		expect(clockText(ms)).toBe(text);
+	});
+});
+
+/**
+ * A run of a timed test (plan 12.5g), nothing typed.
+ *
+ * @param limitMs - Its time limit.
+ * @returns The run.
+ */
+const timedRun = (limitMs: number) =>
+	createRun(prepareText([{ text: 'as df', breakAfter: 'end' }], 'exact'), {
+		errorMode: 'lenient',
+		typography: 'exact',
+		lineBreaks: 'enter',
+		timeLimitMs: limitMs,
+	});
+
+describe('time left (plan 12.5g)', () => {
+	it("gives a timed run's time left: its limit less the time so far, never below 0", () => {
+		const run = timedRun(30_000);
+
+		expect(timeLeftMs(run, 0)).toBe(30_000);
+		expect(timeLeftMs(run, 10_200)).toBe(19_800);
+		expect(timeLeftMs(run, 31_000)).toBe(0);
+		expect(timeLeftMs(runOf('as df'), 0)).toBeNull();
+	});
+
+	it('writes it rounded up to the second: 0:30 at the start, 0:00 only at the end', () => {
+		expect(countdownText(30_000)).toBe('0:30');
+		expect(countdownText(29_800)).toBe('0:30');
+		expect(countdownText(19_800)).toBe('0:20');
+		expect(countdownText(1)).toBe('0:01');
+		expect(countdownText(0)).toBe('0:00');
+		expect(countdownText(120_000)).toBe('2:00');
+	});
+
+	it('gives the share of the time used, for the bar: 0 to 1', () => {
+		const run = timedRun(30_000);
+
+		expect(timeFraction(run, 0)).toBe(0);
+		expect(timeFraction(run, 15_000)).toBe(0.5);
+		expect(timeFraction(run, 40_000)).toBe(1);
+		expect(timeFraction(runOf('as df'), 0)).toBeNull();
 	});
 });

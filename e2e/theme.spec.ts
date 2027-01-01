@@ -152,24 +152,38 @@ test.describe('the visual style (plan 3.3)', () => {
 		expect(fonts.filter((url) => /\/(tinos|cardo)-/.test(url))).toEqual([]);
 	});
 
-	test('the style picked in the menu survives a reload (owner, plan 3.4)', async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 375, height: 800 });
-		await page.goto('/');
+	// at a desktop's width too: the footer's style picker, which a
+	// signed-out desktop visitor used before the menu was at every width
+	// (0.7.1), is gone since 12.5j-3
+	for (const width of [375, 1280]) {
+		test(`the style picked in the menu survives a reload, at ${width} px (owner, plan 3.4)`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 800 });
+			await page.goto('/');
 
-		await page.getByRole('button', { name: en.NAVIGATION.MENU }).click();
-		await page
-			.getByRole('dialog')
-			.getByRole('group', { name: en.THEME.STYLE })
-			.getByRole('button', { name: en.THEME.MODERN })
-			.click();
-		await expect(page.locator('html')).toHaveAttribute('data-style', 'modern');
+			await page
+				.getByRole('banner')
+				.getByRole('button', { name: en.NAVIGATION.MENU })
+				.click();
+			await page
+				.getByRole('dialog')
+				.getByRole('group', { name: en.THEME.STYLE })
+				.getByRole('button', { name: en.THEME.MODERN })
+				.click();
+			await expect(page.locator('html')).toHaveAttribute(
+				'data-style',
+				'modern'
+			);
 
-		await page.reload();
+			await page.reload();
 
-		await expect(page.locator('html')).toHaveAttribute('data-style', 'modern');
-	});
+			await expect(page.locator('html')).toHaveAttribute(
+				'data-style',
+				'modern'
+			);
+		});
+	}
 
 	test('the desktop header has no style control (owner, plan 3.4)', async ({
 		page,
@@ -181,24 +195,6 @@ test.describe('the visual style (plan 3.3)', () => {
 		await expect(
 			page.getByRole('banner').getByRole('group', { name: en.THEME.STYLE })
 		).toHaveCount(0);
-	});
-
-	test('a signed-out desktop visitor picks the style in the footer, kept after a reload (owner, plan 3.4)', async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width: 1280, height: 800 });
-		await page.goto('/');
-
-		await page
-			.getByRole('contentinfo')
-			.getByRole('group', { name: en.THEME.STYLE })
-			.getByRole('button', { name: en.THEME.MODERN })
-			.click();
-		await expect(page.locator('html')).toHaveAttribute('data-style', 'modern');
-
-		await page.reload();
-
-		await expect(page.locator('html')).toHaveAttribute('data-style', 'modern');
 	});
 
 	test('the account page offers the style, applied at once', async ({

@@ -44,6 +44,12 @@ interface SegmentedChoiceProps<Value extends string> {
  * page's colour behind text, and the highlight's text vanished on it (seen
  * in Chromium, plan 10b).
  *
+ * The options are drawn two by two, and the row wraps only
+ * between pairs (owner, 12.5d): where one line is too narrow (the four
+ * lengths in French at 320 px, 11 px short in Classic and 33 in Modern,
+ * measured), the second pair goes under the first; where it fits, it's
+ * one line as before. Still one radio group: the arrows go on across.
+ *
  * @param props - The name, the options, the chosen value and what to tell.
  * @returns The row.
  */
@@ -56,6 +62,10 @@ export function SegmentedChoice<Value extends string>({
 	const id = useId();
 	const labelId = `${id}-label`;
 	const chosen = options.find((option) => option.value === value);
+	// two by two: a pair never breaks, the row wraps between pairs
+	const pairs = Array.from({ length: Math.ceil(options.length / 2) }, (_, n) =>
+		options.slice(2 * n, 2 * n + 2)
+	);
 
 	return (
 		<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
@@ -73,17 +83,24 @@ export function SegmentedChoice<Value extends string>({
 				aria-labelledby={labelId}
 				value={value}
 				onValueChange={(next) => onChange(next as Value)}
-				className="flex shrink-0 items-center gap-1 self-start rounded-lg bg-muted p-1 font-medium sm:self-auto"
+				className="flex shrink-0 flex-wrap items-center gap-1 self-start rounded-lg bg-muted p-1 font-medium sm:self-auto"
 			>
-				{options.map((option) => (
-					<Radio.Root
-						key={option.value}
-						value={option.value}
-						aria-describedby={`${id}-${option.value}`}
-						className="rounded-md px-3 py-1.5 text-sm whitespace-nowrap transition-colors data-checked:current-item data-checked:bg-control-active data-checked:text-foreground data-checked:shadow-sm data-unchecked:cursor-pointer data-unchecked:text-foreground-secondary data-unchecked:hover:text-foreground forced-colors:data-checked:bg-[Highlight] forced-colors:data-checked:text-[HighlightText] forced-colors:data-checked:forced-color-adjust-none"
+				{pairs.map((pair) => (
+					<span
+						key={pair[0].value}
+						className="flex items-center gap-1 whitespace-nowrap"
 					>
-						{option.label}
-					</Radio.Root>
+						{pair.map((option) => (
+							<Radio.Root
+								key={option.value}
+								value={option.value}
+								aria-describedby={`${id}-${option.value}`}
+								className="rounded-md px-3 py-1.5 text-sm whitespace-nowrap transition-colors data-checked:current-item data-checked:bg-control-active data-checked:text-foreground data-checked:shadow-sm data-unchecked:cursor-pointer data-unchecked:text-foreground-secondary data-unchecked:hover:text-foreground forced-colors:data-checked:bg-[Highlight] forced-colors:data-checked:text-[HighlightText] forced-colors:data-checked:forced-color-adjust-none"
+							>
+								{option.label}
+							</Radio.Root>
+						))}
+					</span>
 				))}
 			</RadioGroup>
 			{/* each option's explanation, for screen readers (hidden text can

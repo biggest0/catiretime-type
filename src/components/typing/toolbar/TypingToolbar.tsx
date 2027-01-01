@@ -5,6 +5,7 @@ import { Link, type To } from 'react-router-dom';
 
 import { Button } from '@/components/ui/Button';
 import { buttonVariants } from '@/components/ui/buttonVariants';
+import { cn } from '@/lib/utils';
 import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
 
 /**
@@ -26,6 +27,12 @@ interface TypingToolbarProps {
 	onNewText?: () => void;
 	/** Puts focus on New Text as it's shown: the text it asked for came. */
 	focusNewText?: boolean;
+	/**
+	 * The run is finished: under its results, 40 px above on every screen
+	 * (owner, 12.5j-5: "doesn't need to be so spaced apart"), so they fit
+	 * the room the text had.
+	 */
+	finished?: boolean;
 }
 
 /**
@@ -54,7 +61,8 @@ interface TypingToolbarProps {
  * 10h).
  *
  * @param props - What Restart calls, what Next does, where New Text goes,
- *   who to tell when it's pressed, and whether to focus it.
+ *   who to tell when it's pressed, whether to focus it, and whether the
+ *   run is finished.
  * @returns The controls.
  */
 export default function TypingToolbar({
@@ -63,6 +71,7 @@ export default function TypingToolbar({
 	newText,
 	onNewText,
 	focusNewText = false,
+	finished = false,
 }: TypingToolbarProps) {
 	const { t } = useTranslation();
 	const look = buttonVariants({ variant: 'outline', size: 'sm' });
@@ -74,7 +83,12 @@ export default function TypingToolbar({
 	}, [focusNewText]);
 
 	return (
-		<div className="mt-10 flex flex-wrap justify-center gap-3 md:mt-30">
+		<div
+			className={cn(
+				'mt-10 flex flex-wrap justify-center gap-3',
+				!finished && 'md:mt-30'
+			)}
+		>
 			<Button type="button" variant="outline" size="sm" onClick={onRestart}>
 				<LuRotateCcw aria-hidden="true" data-icon="inline-start" />
 				{t('TYPING.RESTART')}

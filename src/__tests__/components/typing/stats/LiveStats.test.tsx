@@ -222,3 +222,20 @@ describe('LiveStats', () => {
 		expect(container.querySelector('[aria-live]')).toBeNull();
 	});
 });
+
+describe('LiveStats, a timed test (plan 12.5g)', () => {
+	it("tells screen readers no share of the text: a timed test's text grows, the time left is the countdown's", () => {
+		const timed = {
+			...runTypedNow('abc'),
+			options: {
+				errorMode: 'lenient' as const,
+				typography: 'exact' as const,
+				lineBreaks: 'enter' as const,
+				timeLimitMs: 30_000,
+			},
+		};
+		renderWithProviders(<LiveStats run={timed} showWpm showAccuracy={false} />);
+
+		expect(screen.queryByText(en.TYPING.LIVE_PROGRESS)).not.toBeInTheDocument();
+	});
+});

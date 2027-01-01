@@ -5,13 +5,16 @@ import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { SectionHeader } from '@/components/common/layout/SectionHeader';
 
 describe('SectionHeader', () => {
-	it('is a level-2 heading by default, capitalised by CSS as the style says', () => {
+	it('is a level-2 heading by default, in capitals by CSS in every style (owner, Type 12.5i-2c, after it)', () => {
 		renderWithProviders(<SectionHeader title="Account" />);
 
-		// the page holds the real text; label-case shows it in capitals in
-		// Classic, as written in Modern (e2e/styles.spec.ts checks both)
+		// the page holds the real text; CSS shows it in capitals, Modern too
+		// ("lets uppercase the various page labels"; label-case, Classic's
+		// capitals only, until then: e2e/styles.spec.ts checks both styles)
 		const heading = screen.getByRole('heading', { level: 2, name: 'Account' });
-		expect(heading).toHaveClass('label-case');
+		expect(heading).toHaveTextContent(/^Account$/);
+		expect(heading).toHaveClass('uppercase');
+		expect(heading).not.toHaveClass('label-case');
 	});
 
 	it('is the page heading with as="h1"', () => {

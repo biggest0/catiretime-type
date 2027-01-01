@@ -1,13 +1,17 @@
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 
-import { TEXT_LINK } from '@/components/ui/textLink';
+import { cn } from '@/lib/utils';
 import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
+import {
+	type BrowseSectionName,
+	browseQuery,
+} from '@/utils/browse/browseQuery';
 
-/** One of Browse's sections, as the navigator links to it. */
+/** One of Browse's sections, as the navigator names it. */
 export interface BrowseSection {
-	/** The section heading's `id`: the link's `#place`. */
-	id: string;
+	/** Its name in the address (`?section=quotes`), and its heading's `id`. */
+	id: BrowseSectionName;
 	/** Its heading's words. */
 	title: string;
 }
@@ -15,38 +19,55 @@ export interface BrowseSection {
 interface BrowseNavProps {
 	/** The sections with texts in them (owner, 11f: Aa), in the page's order. */
 	sections: readonly BrowseSection[];
+	/** The section shown. */
+	current: BrowseSectionName;
 }
 
 /**
- * The row of links at the top of Browse that takes visitors to a section
- * (owner, 11f): News now, each other kind as it's built (Phase 12). A
- * navigation landmark of its own, named apart from the menu's section links
- * (only one `<nav>` may go unnamed). Each link keeps the list's category and
- * page, and carries `IN_PAGE_NAVIGATION`: the page then puts focus on the
- * section's heading, which scrolls it into view (`RouteFocus` would have
- * put it on the page's own heading).
+ * The row of links at the top of Browse that switches between its sections
+ * (owner, 11f: "at the top there should be a navigator that takes users to
+ * that section"; 12.5i: 1a, one shown at a time): News, Quotes, each other
+ * kind as it's built. A navigation landmark of its own, named apart from
+ * the menu's section links (only one `<nav>` may go unnamed).
  *
- * @param props.sections - The sections to link to.
+ * Each link goes to its section's address, from its first page and with
+ * no filter (another section's category or page means nothing there), as
+ * the page's own change (`IN_PAGE_NAVIGATION`): the link keeps focus and
+ * the page stays where it is, as a category's link does. **The section
+ * shown is underlined, and only it** (owner, after 12.5i-2: "just the one
+ * that is currently displaying will have underline"), amber, in both
+ * styles (`aria-current` for screen readers). Not `current-item`: Modern
+ * marks a current item bold, with no underline.
+ *
+ * @param props.sections - The sections to switch between.
+ * @param props.current - The section shown.
  * @returns The navigator.
  */
-export function BrowseNav({ sections }: BrowseNavProps) {
+export function BrowseNav({ sections, current }: BrowseNavProps) {
 	const { t } = useTranslation();
-	const { search } = useLocation();
 
 	return (
 		<nav aria-label={t('PAGES.BROWSE.SECTIONS')} className="mt-6">
 			<ul className="flex flex-wrap gap-x-6 gap-y-2">
-				{sections.map(({ id, title }) => (
-					<li key={id}>
-						<Link
-							to={{ search, hash: `#${id}` }}
-							state={IN_PAGE_NAVIGATION}
-							className={TEXT_LINK}
-						>
-							{title}
-						</Link>
-					</li>
-				))}
+				{sections.map(({ id, title }) => {
+					const isCurrent = id === current;
+					return (
+						<li key={id}>
+							<Link
+								to={{ search: browseQuery({ section: id }) }}
+								state={IN_PAGE_NAVIGATION}
+								aria-current={isCurrent ? 'true' : undefined}
+								className={cn(
+									'text-foreground-secondary hover:text-foreground',
+									isCurrent &&
+										'text-brand underline underline-offset-4 hover:text-brand'
+								)}
+							>
+								{title}
+							</Link>
+						</li>
+					);
+				})}
 			</ul>
 		</nav>
 	);

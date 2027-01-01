@@ -2,7 +2,9 @@ import { APP_SETTING } from '@/constants/keys';
 import type {
 	AppSetting,
 	CaretStyle,
+	DrillMode,
 	FontSize,
+	LengthChoice,
 	ParagraphCount,
 	ThemeMode,
 	TypingFont,
@@ -11,6 +13,12 @@ import type {
 	VisualStyle,
 } from '@/types/localStorageTypes';
 import type { ErrorMode, LineBreaks, Typography } from '@/types/typingTypes';
+import {
+	DRILL_CHUNKS,
+	DRILL_SECONDS,
+	type DrillChunks,
+	type DrillSeconds,
+} from '@/utils/typing/typingQuery';
 
 /** The typing settings a first-time visitor gets (plan §3.5). */
 const DEFAULT_TYPING: TypingSetting = {
@@ -18,6 +26,12 @@ const DEFAULT_TYPING: TypingSetting = {
 	typography: 'relaxed',
 	lineBreaks: 'enter',
 	paragraphsPerRun: 1,
+	lengthBand: 'any',
+	// a lesson as written (Drills' first visit); its tests' last lengths the
+	// address's defaults (12.4c: 25 chunks, 30 seconds)
+	drillMode: 'written',
+	drillChunks: 25,
+	drillSeconds: 30,
 	caretStyle: 'line',
 	smoothCaret: true,
 	showLiveWpm: true,
@@ -130,6 +144,55 @@ function isParagraphCount(value: unknown): value is ParagraphCount {
 }
 
 /**
+ * Checks that a stored value is one of the lengths offered for quotes and
+ * passages (plan 12.5d), by its value.
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `'any'`, `'short'`, `'medium'` or `'long'`.
+ */
+function isLengthChoice(value: unknown): value is LengthChoice {
+	return (
+		value === 'any' ||
+		value === 'short' ||
+		value === 'medium' ||
+		value === 'long'
+	);
+}
+
+/**
+ * Checks that a stored value is one of the ways a drill lesson is typed
+ * (plan 12.5h).
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `'written'`, `'chunks'` or `'time'`.
+ */
+function isDrillMode(value: unknown): value is DrillMode {
+	return value === 'written' || value === 'chunks' || value === 'time';
+}
+
+/**
+ * Checks that a stored value is one of the chunk counts offered (plan
+ * 12.5h, `DRILL_CHUNKS`), as a number.
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `10`, `25`, `50` or `100`.
+ */
+function isDrillChunks(value: unknown): value is DrillChunks {
+	return DRILL_CHUNKS.some((count) => count === value);
+}
+
+/**
+ * Checks that a stored value is one of the durations offered (plan 12.5h,
+ * `DRILL_SECONDS`), as a number.
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `15`, `30`, `60` or `120`.
+ */
+function isDrillSeconds(value: unknown): value is DrillSeconds {
+	return DRILL_SECONDS.some((seconds) => seconds === value);
+}
+
+/**
  * Checks that a stored value is one of the text sizes (plan 10f).
  *
  * @param value - Whatever was found in storage.
@@ -178,6 +241,10 @@ function readTyping(stored: unknown): TypingSetting {
 		typography,
 		lineBreaks,
 		paragraphsPerRun,
+		lengthBand,
+		drillMode,
+		drillChunks,
+		drillSeconds,
 		caretStyle,
 		smoothCaret,
 		showLiveWpm,
@@ -197,6 +264,16 @@ function readTyping(stored: unknown): TypingSetting {
 		paragraphsPerRun: isParagraphCount(paragraphsPerRun)
 			? paragraphsPerRun
 			: DEFAULT_TYPING.paragraphsPerRun,
+		lengthBand: isLengthChoice(lengthBand)
+			? lengthBand
+			: DEFAULT_TYPING.lengthBand,
+		drillMode: isDrillMode(drillMode) ? drillMode : DEFAULT_TYPING.drillMode,
+		drillChunks: isDrillChunks(drillChunks)
+			? drillChunks
+			: DEFAULT_TYPING.drillChunks,
+		drillSeconds: isDrillSeconds(drillSeconds)
+			? drillSeconds
+			: DEFAULT_TYPING.drillSeconds,
 		caretStyle: isCaretStyle(caretStyle)
 			? caretStyle
 			: DEFAULT_TYPING.caretStyle,

@@ -56,6 +56,11 @@ interface LineChartProps {
 	xUnit: string;
 	/** Classes for where it goes (a margin), merged last. */
 	className?: string;
+	/**
+	 * Classes for the plot's height, after its own (`h-40 sm:h-48`): the
+	 * results' shorter one from tablet width, `md:h-32` (12.5j-5).
+	 */
+	plotClassName?: string;
 }
 
 /**
@@ -76,7 +81,8 @@ interface LineChartProps {
  * SVGs are `aria-hidden`: Playwright read each as another image inside it
  * (measured, 9.3l), and a screen reader may too.
  *
- * @param props - The name, the lines, the units and a class.
+ * @param props - The name, the lines, the units, a class, and the plot's
+ *   height.
  * @returns The chart, or nothing.
  */
 export function LineChart({
@@ -85,6 +91,7 @@ export function LineChart({
 	yUnit,
 	xUnit,
 	className,
+	plotClassName,
 }: LineChartProps) {
 	const language = useLanguage();
 	const count = Math.max(0, ...lines.map(({ values }) => values.length));
@@ -129,7 +136,7 @@ export function LineChart({
 						</span>
 					))}
 				</div>
-				<div className="relative h-40 sm:h-48">
+				<div className={cn('relative h-40 sm:h-48', plotClassName)}>
 					{/* overflow-visible: a line on the top or bottom edge keeps
 					    its whole stroke */}
 					<svg

@@ -16,9 +16,10 @@ import { cn } from '@/lib/utils';
  * `outline-hidden` removed; items draw it inside their row,
  * `-outline-offset-2`, as the panel would clip it); an item can carry a
  * description under its name, read as its description. Only the parts the
- * app uses: no group, label, separator or scroll arrows yet (a list of a
- * few options never scrolls). First user: the typing page's kind (plan
- * 0.7.1; owner: "the app's own list").
+ * app uses: no group, label, separator or scroll arrows yet (a long list,
+ * the drill lessons', 12.5e, scrolls in its panel, held to the room under
+ * the trigger). First users: the typing page's kind (plan 0.7.1; owner:
+ * "the app's own list") and a drill's lesson (12.5e).
  */
 
 /**

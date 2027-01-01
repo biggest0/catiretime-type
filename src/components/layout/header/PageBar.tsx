@@ -26,8 +26,10 @@ export function PageBar({ children }: PageBarProps) {
 
 /**
  * The header's bar itself, under the brand row (`Header`): empty, and
- * hidden, until a page fills it with `PageBar`. Its line under it is the
- * header's bottom edge then, as the brand row's is above it.
+ * hidden, until a page fills it with `PageBar`. No line under it (owner,
+ * Type 12.5j-2: a line there set the typing page's choices apart from the
+ * typing they belong to): the brand row's line is above it, and the bar
+ * runs into the page.
  *
  * `data-page-bar` is how index.css knows the header is taller (its
  * clearance, `:has`) and how tests find the bar.
@@ -36,12 +38,6 @@ export function PageBar({ children }: PageBarProps) {
  */
 export function PageBarSlot() {
 	const { setBar } = usePageBar();
-	// py-1.5: the typing page's 36 px row in a 48 px bar, 50 px with its line
-	return (
-		<div
-			ref={setBar}
-			data-page-bar=""
-			className="border-b-2 border-border-subtle py-1.5 transition-colors duration-200 empty:hidden"
-		/>
-	);
+	// py-1.5: the typing page's 36 px row in a 48 px bar
+	return <div ref={setBar} data-page-bar="" className="py-1.5 empty:hidden" />;
 }

@@ -8,6 +8,7 @@ import {
 	stubAnonymousVisitor,
 	stubArticle,
 	stubArticleList,
+	stubDrillLessons,
 	stubResendVerification,
 	stubSignedInVisitor,
 	TEST_ARTICLE,
@@ -391,11 +392,23 @@ test(`the menu's links fit at ${NARROWEST} px in French Classic`, async ({
 		.getByRole('banner')
 		.getByRole('button', { name: fr.NAVIGATION.MENU })
 		.click();
-	const sections = page.getByRole('dialog').getByRole('navigation');
+	const menu = page.getByRole('dialog');
+	const sections = menu.getByRole('navigation');
 	// its last link: once it shows, the menu holds every section
 	await expect(
 		sections.getByRole('link', { name: fr.NAVIGATION.STATS })
 	).toBeVisible();
+	// measured once the menu has stopped sliding in: on the way, WebKit can
+	// read the list's box up to half a pixel ahead of its links (1 run in 8
+	// failed, before 12.5b). The slide starts as base-ui removes its
+	// starting style, on the frame after the menu appears, with nothing
+	// moving before it; then wait for everything in it to stop
+	await expect(menu).not.toHaveAttribute('data-starting-style');
+	await expect
+		.poll(() =>
+			menu.evaluate((panel) => panel.getAnimations({ subtree: true }).length)
+		)
+		.toBe(0);
 	// measured in the page's own fonts: the fallbacks have other widths
 	await page.evaluate(() => document.fonts.ready);
 
@@ -595,14 +608,16 @@ for (const visualStyle of ['classic', 'modern'] as const) {
 	});
 }
 
-for (const kind of ['practice', 'article'] as const) {
+for (const kind of ['practice', 'article', 'quote', 'prose', 'poem'] as const) {
 	test(`the row above the text keeps to one line at ${NARROWEST} px in French Classic: ${kind} (plan 11g-3a; owner, 11g-3: 2b)`, async ({
 		page,
 	}) => {
-		// the article held: the line under the row says what News is while
+		// the text held: the line under the row says what the kind is while
 		// it loads (its credit takes that place once it comes, 0.7.1)
 		await page.route(
-			(url) => url.pathname.startsWith('/api/articles/'),
+			(url) =>
+				url.pathname.startsWith('/api/articles/') ||
+				url.pathname.startsWith('/api/typing/'),
 			() => {}
 		);
 		await page.addInitScript(
@@ -619,7 +634,9 @@ for (const kind of ['practice', 'article'] as const) {
 		await page.goto(
 			kind === 'practice'
 				? '/fr/?kind=practice&id=1'
-				: `/fr/?kind=article&id=${TEST_ARTICLE.id}`
+				: kind === 'article'
+					? `/fr/?kind=article&id=${TEST_ARTICLE.id}`
+					: `/fr/?kind=${kind}`
 		);
 		await expect(
 			page.getByRole('combobox', { name: fr.TYPING.KIND })
@@ -647,16 +664,204 @@ for (const kind of ['practice', 'article'] as const) {
 
 		// what the kind is, on one line too
 		const description = page.getByText(
-			(kind === 'practice'
-				? fr.TYPING.KIND_PRACTICE_HINT
-				: fr.TYPING.KIND_ARTICLE_HINT
-			).replace('{{parentSite}}', PARENT_SITE.name)
+			{
+				practice: fr.TYPING.KIND_PRACTICE_HINT,
+				article: fr.TYPING.KIND_ARTICLE_HINT,
+				quote: fr.TYPING.KIND_QUOTE_HINT,
+				prose: fr.TYPING.KIND_PROSE_HINT,
+				poem: fr.TYPING.KIND_POEM_HINT,
+			}[kind].replace('{{parentSite}}', PARENT_SITE.name)
 		);
 		const height = (await description.boundingBox())!.height;
 		const lineHeight = await description.evaluate((p) =>
 			parseFloat(getComputedStyle(p).lineHeight)
 		);
 		expect(height).toBeLessThanOrEqual(lineHeight + 1);
+		// whole for Practice, News, Prose and Poems; the quotes' (the owner's
+		// longer wording, 12.5b) cut with "…", the whole in the dropdown's list
+		const cut = await description.evaluate(
+			(p) => p.scrollWidth > p.clientWidth
+		);
+		expect(cut).toBe(kind === 'quote');
+	});
+}
+
+// Drills' row (plan 12.5e; owner, 1a): the lesson's dropdown in the
+// search's place, between the kind and the gear, the row on one line; a
+// lesson's title cut with "…" where the phone hasn't the room, whole where
+// it has (measured as the credit is: the text against its box).
+for (const visualStyle of ['classic', 'modern'] as const) {
+	test(`Drills' row keeps to one line at ${NARROWEST} px in French, a long lesson title cut to fit, the test's choice whole in the text's line (${visualStyle}; plan 12.5e, 12.5f, 12.5g)`, async ({
+		page,
+	}) => {
+		await stubDrillLessons(page);
+		await page.addInitScript(
+			([languageKey, settingKey, style]) => {
+				localStorage.setItem(languageKey, 'fr');
+				localStorage.setItem(
+					settingKey,
+					JSON.stringify({ themeMode: 'light', visualStyle: style })
+				);
+			},
+			[UI_LANGUAGE, APP_SETTING, visualStyle]
+		);
+		await page.setViewportSize({ width: NARROWEST, height: 760 });
+		const lesson = page.getByRole('combobox', { name: fr.TYPING.LESSON });
+
+		for (const [id, cut] of [
+			['15', true],
+			['7', false],
+		] as const) {
+			await page.goto(`/fr/?kind=drill&id=${id}`);
+			await expect(lesson).toHaveText(new RegExp(`^${id}\\. `));
+			await page.evaluate(() => document.fonts.ready);
+
+			const row = [
+				page.getByRole('combobox', { name: fr.TYPING.KIND }),
+				lesson,
+				page.getByRole('button', { name: fr.TYPING.SETTINGS }),
+			];
+			const boxes = await Promise.all(
+				row.map((control) => control.boundingBox())
+			);
+			// one line: each control's middle at the same height
+			const middles = boxes.map((box) => box!.y + box!.height / 2);
+			expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(1);
+			// inside the page's 16 px gutters, none over another
+			expect(boxes[0]!.x).toBeGreaterThanOrEqual(16);
+			expect(boxes[2]!.x + boxes[2]!.width).toBeLessThanOrEqual(
+				NARROWEST - 16 + 0.5
+			);
+			expect(boxes[0]!.x + boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x);
+			expect(boxes[1]!.x + boxes[1]!.width).toBeLessThanOrEqual(boxes[2]!.x);
+
+			// the title's text against its box: "…" drawn where it's wider
+			const drawnCut = await lesson
+				.locator('[data-slot="select-value"]')
+				.evaluate((value) => {
+					const text = document.createRange();
+					text.selectNodeContents(value);
+					return (
+						text.getBoundingClientRect().width >
+						value.getBoundingClientRect().width + 0.01
+					);
+				});
+			expect(drawnCut, `lesson ${id}`).toBe(cut);
+		}
+
+		// what Drills is, on one line, cut with "…" here as the quotes' is
+		// (the whole in the kind's list and for screen readers)
+		const description = page.getByText(fr.TYPING.KIND_DRILL_HINT);
+		const height = (await description.boundingBox())!.height;
+		const lineHeight = await description.evaluate((p) =>
+			parseFloat(getComputedStyle(p).lineHeight)
+		);
+		expect(height).toBeLessThanOrEqual(lineHeight + 1);
+		expect(
+			await description.evaluate((p) => p.scrollWidth > p.clientWidth)
+		).toBe(true);
+
+		// the test's dropdown before it, on the same line (12.5f; owner, 1a):
+		// its longest choices whole, chunks and seconds (12.5g), inside the
+		// gutters
+		for (const [query, choice] of [
+			['chunks=100', fr.TYPING.CHUNKS_RANDOM_other.replace('{{count}}', '100')],
+			['time=120', fr.TYPING.CHUNKS_SECONDS_other.replace('{{count}}', '120')],
+		] as const) {
+			await page.goto(`/fr/?kind=drill&id=15&${query}&seed=1`);
+			const testChoice = page.getByRole('combobox', {
+				name: fr.TYPING.CHUNKS,
+			});
+			await expect(testChoice).toHaveText(choice);
+			await page.evaluate(() => document.fonts.ready);
+			const [choiceBox, lineBox] = await Promise.all([
+				testChoice.boundingBox(),
+				description.boundingBox(),
+			]);
+			expect(choiceBox!.x).toBeGreaterThanOrEqual(16);
+			expect(choiceBox!.x + choiceBox!.width).toBeLessThanOrEqual(lineBox!.x);
+			expect(lineBox!.x + lineBox!.width).toBeLessThanOrEqual(
+				NARROWEST - 16 + 0.5
+			);
+			expect(
+				Math.abs(
+					choiceBox!.y +
+						choiceBox!.height / 2 -
+						(lineBox!.y + lineBox!.height / 2)
+				)
+			).toBeLessThan(1);
+			const choiceCut = await testChoice
+				.locator('[data-slot="select-value"]')
+				.evaluate((value) => {
+					const text = document.createRange();
+					text.selectNodeContents(value);
+					return (
+						text.getBoundingClientRect().width >
+						value.getBoundingClientRect().width + 0.01
+					);
+				});
+			expect(choiceCut, choice).toBe(false);
+			expect(
+				await description.evaluate((p) => p.scrollWidth > p.clientWidth)
+			).toBe(true);
+		}
+	});
+}
+
+// The length of quotes and passages (plan 12.5d): four options, too wide
+// for one line in French at 320 px (11 px in Classic, 33 in Modern,
+// measured), so they wrap two by two there (owner, 12.5d); in English they
+// keep to one line.
+for (const visualStyle of ['classic', 'modern'] as const) {
+	test(`the lengths wrap two by two at ${NARROWEST} px in French, one line in English (${visualStyle}; plan 12.5d)`, async ({
+		page,
+	}) => {
+		await page.addInitScript(
+			([settingKey, style]) => {
+				localStorage.setItem(
+					settingKey,
+					JSON.stringify({ themeMode: 'light', visualStyle: style })
+				);
+			},
+			[APP_SETTING, visualStyle]
+		);
+		await page.setViewportSize({ width: NARROWEST, height: 760 });
+
+		for (const [path, words] of [
+			['/fr/', fr],
+			['/', en],
+		] as const) {
+			await page.goto(path);
+			await page.evaluate(() => document.fonts.ready);
+			await page.getByRole('button', { name: words.TYPING.SETTINGS }).click();
+			const dialog = page.getByRole('dialog', { name: words.TYPING.SETTINGS });
+			await expect(dialog).toBeVisible();
+
+			const { rows, past } = await dialog
+				.getByRole('radiogroup', { name: words.TYPING.SETTING_LENGTH })
+				.evaluate((group) => {
+					const panel = group.closest('[role="dialog"]')!;
+					const inner = panel.getBoundingClientRect().right - 24;
+					const radios = [...group.querySelectorAll('[role="radio"]')];
+					const tops = radios.map((radio) =>
+						Math.round(radio.getBoundingClientRect().top)
+					);
+					return {
+						// each option's line, from the first
+						rows: tops.map((top) => (tops.indexOf(top) === 0 ? 0 : 1)),
+						past: radios
+							.filter(
+								(radio) => radio.getBoundingClientRect().right > inner + 0.5
+							)
+							.map((radio) => radio.textContent),
+					};
+				});
+
+			expect(past, path).toEqual([]);
+			expect(rows, path).toEqual(path === '/' ? [0, 0, 0, 0] : [0, 0, 1, 1]);
+			await page.keyboard.press('Escape');
+			await expect(dialog).toBeHidden();
+		}
 	});
 }
 

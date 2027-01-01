@@ -17,7 +17,10 @@ const LENIENT: RunOptions = {
 };
 const STRICT: RunOptions = { ...LENIENT, errorMode: 'strict' };
 
-/** A key and when it's pressed, in ms: a character, Backspace or Alt+Backspace. */
+/**
+ * A key and when it's pressed, in ms: a character, Backspace or
+ * Alt+Backspace.
+ */
 type Key = [string, number];
 
 /**
@@ -144,7 +147,8 @@ describe('runMetrics: the numbers', () => {
 		});
 		expect(metrics.accuracy).toBeCloseTo((4 / 6) * 100);
 		expect(metrics.wpmSeries.raw).toEqual([12, 12, 24, 0, 0, 12]);
-		// the raw WPM's average is 10, its spread (population) the square root of 68
+		// the raw WPM's average is 10, its spread (population) the square
+		// root of 68
 		expect(metrics.consistency).toBeCloseTo(100 * (1 - Math.sqrt(68) / 10));
 		expect(metrics.wpmSeries.net).toEqual([12, 12, 12, 9, 7.2, 8]);
 	});
@@ -313,6 +317,66 @@ describe('runMetrics: the slowest words (owner, 8.5)', () => {
 			'c',
 			'e',
 			'b',
+		]);
+	});
+});
+
+/**
+ * Types a timed run and ends it at its limit, as the page's clock will.
+ *
+ * @param text - The text, one segment.
+ * @param keys - Each key and its time, the first at 0.
+ * @param limitMs - The time limit.
+ * @returns The run, finished at the limit.
+ */
+function timed(text: string, keys: Key[], limitMs: number): RunState {
+	const typed = play(text, keys, { ...LENIENT, timeLimitMs: limitMs });
+	return applyEvent(typed, { type: 'timeUp', t: limitMs });
+}
+
+describe('runMetrics: a timed run (plan 12.2a)', () => {
+	it('runs to the limit: its duration, its points and its net line', () => {
+		// 8 keys in 3 s, the text longer than what was typed
+		const metrics = metricsOf(
+			timed('abcdefghijklmnop', steady('abcdefgh', 400), 3000)
+		);
+
+		expect(metrics.durationMs).toBe(3000);
+		expect(metrics.netWpm).toBeCloseTo((8 * 60_000) / (5 * 3000));
+		expect(metrics.chars.keystrokes).toBe(8);
+		expect(metrics.wpmSeries.raw).toHaveLength(3);
+		expect(metrics.wpmSeries.net).toHaveLength(3);
+		expect(metrics.wpmSeries.net.at(-1)).toBe(metrics.netWpm);
+	});
+
+	it('leaves the word it ended in out of the slowest words', () => {
+		// "cat" half typed when the time is up
+		const metrics = metricsOf(
+			timed(
+				'the cat sat',
+				[
+					['t', 0],
+					['h', 200],
+					['e', 400],
+					[' ', 600],
+					['c', 800],
+					['a', 1000],
+				],
+				2000
+			)
+		);
+
+		expect(metrics.slowestWords.map(({ text }) => text)).toEqual(['the']);
+	});
+
+	it('keeps a word typed to its end, without the space after it', () => {
+		const metrics = metricsOf(
+			timed('the cat sat', steady('the cat', 200), 2000)
+		);
+
+		expect(metrics.slowestWords.map(({ text }) => text)).toEqual([
+			'cat',
+			'the',
 		]);
 	});
 });

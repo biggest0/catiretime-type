@@ -18,7 +18,8 @@ import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import TypingPractice from '@/components/typing/TypingPractice';
 import en from '@/i18n/en/common.json';
 import type { TypingDisplay } from '@/types/localStorageTypes';
-import type { RunOptions, TextSegment } from '@/types/typingTypes';
+import type { RunOptions, RunState, TextSegment } from '@/types/typingTypes';
+import { extendRun } from '@/utils/typing/engine';
 
 /** "é" first, so a composition can type it. */
 const TEXT: TextSegment[] = [{ text: 'éa bc', breakAfter: 'end' }];
@@ -276,6 +277,16 @@ describe('TypingPractice', () => {
 		expect(field).toBeInTheDocument();
 	});
 
+	it('draws no progress bar once the run is finished: the typing is done (owner, 12.5j-5)', async () => {
+		const { field, container } = renderPractice();
+		expect(container.querySelector('[data-progress]')).toBeInTheDocument();
+
+		typeAllRight(field);
+		await findResults();
+
+		expect(container.querySelector('[data-progress]')).toBeNull();
+	});
+
 	it('shows 100% for a run without a mistake', async () => {
 		const { field } = renderPractice();
 		typeAllRight(field);
@@ -376,8 +387,12 @@ describe('TypingPractice', () => {
 		type(field, 'insertText', 'a');
 		expect(bar.dataset.progress).toBe('0.4');
 
-		for (const key of [' ', 'b', 'c']) type(field, 'insertText', key);
-		expect(bar.dataset.progress).toBe('1');
+		for (const key of [' ', 'b']) type(field, 'insertText', key);
+		expect(bar.dataset.progress).toBe('0.8');
+
+		// the last key finishes the run: no bar then (owner, 12.5j-5)
+		type(field, 'insertText', 'c');
+		expect(container.querySelector('[data-progress]')).toBeNull();
 	});
 
 	it('keeps the typing field out of what screen readers skip', () => {
@@ -522,5 +537,87 @@ describe('TypingPractice', () => {
 		);
 		expect(onFinishedChange).toHaveBeenLastCalledWith(false);
 		result.unmount();
+	});
+});
+
+/** A timed test's settings (plan 12.5g): 30 seconds. */
+const TIMED: RunOptions = { ...OPTIONS, timeLimitMs: 30_000 };
+
+/**
+ * Renders a timed run of the text.
+ *
+ * @param grow - How it grows after each event, if it does.
+ * @returns The typing field, the text drawn, and Testing Library's result.
+ */
+function renderTimed(grow?: (run: RunState) => RunState) {
+	const result = renderWithProviders(
+		<TypingPractice
+			segments={TEXT}
+			options={TIMED}
+			display={DISPLAY}
+			grow={grow}
+		/>
+	);
+	const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
+		name: en.TYPING.INPUT_LABEL,
+	});
+	const drawn = () =>
+		[...result.container.querySelectorAll('[data-index]')]
+			.map((char) => char.textContent)
+			.join('');
+	return { field, drawn, ...result };
+}
+
+describe('TypingPractice, a timed test (plan 12.5g)', () => {
+	it("shows the time left in the length's place, and the bar the time used (owner, 12.5g: 1a, 2a)", () => {
+		renderTimed();
+
+		expect(
+			screen.getByText(en.TYPING.TIME_LEFT).parentElement
+		).toHaveTextContent(`${en.TYPING.TIME_LEFT} 0:30`);
+		// a text that grows has no length to give
+		expect(
+			screen.queryByText(
+				en.TYPING.CHARACTERS_other.replace('{{count, number}}', '5'),
+				{ exact: false }
+			)
+		).not.toBeInTheDocument();
+		expect(document.querySelector('[data-progress]')).toHaveAttribute(
+			'data-progress',
+			'0'
+		);
+	});
+
+	it('finishes the run when the time is up, with no key after it, and shows its results', async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		try {
+			const { field } = renderTimed();
+			type(field, 'insertText', 'é', performance.now());
+
+			await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+			expect(await findResults()).toBeInTheDocument();
+			// nor the time's bar once it's over (owner, 12.5j-5)
+			expect(document.querySelector('[data-progress]')).toBeNull();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('grows the text as it is typed, and Restart starts again from its start (12.4c: 5a)', async () => {
+		const user = userEvent.setup();
+		const { field, drawn } = renderTimed((run) =>
+			run.index >= 2 && run.prepared.graphemes.length === 5
+				? extendRun(run, 'gh')
+				: run
+		);
+		expect(drawn()).toBe('éa bc');
+
+		type(field, 'insertText', 'é', 0);
+		type(field, 'insertText', 'a', 100);
+		expect(drawn()).toBe('éa bc gh');
+
+		await user.click(screen.getByRole('button', { name: en.TYPING.RESTART }));
+		expect(drawn()).toBe('éa bc');
 	});
 });

@@ -6,7 +6,8 @@
  *
  * @param ids - Every text's id.
  * @param seen - The ids this tab has shown, oldest first.
- * @param random - A number from 0 up to 1 (`Math.random`; tests give their own).
+ * @param random - A number from 0 up to 1 (`Math.random`; tests give
+ *   their own).
  * @returns One of `ids`, e.g. `7`.
  */
 export function pickUnseen<Id>(
@@ -52,7 +53,8 @@ export const MAX_EXCLUDED = 100;
  * random articles (plan 11g-2). Matches the exclusion levels in `pickUnseen`.
  *
  * - 0: Exclude all previously seen articles.
- * - 1: Exclude only the most recently seen article to prevent consecutive repeats.
+ * - 1: Exclude only the most recently seen article to prevent consecutive
+ *   repeats.
  * - 2: Allow all previously seen articles.
  *
  * Articles in the current run are always excluded, regardless of level.
@@ -105,15 +107,16 @@ export function nextExcludeLevel(
 }
 
 /**
- * The seen articles once a run's have been shown (plan 11g-2): added after
- * the others (moved there when seen before, so they're the latest), only
- * the latest `MAX_EXCLUDED` kept, as many as a request can leave out.
+ * A kind's seen texts once some more have been shown (plan 11g-2: a run's
+ * articles; 12.5b: a quote): added after the others (moved there when
+ * seen before, so they're the latest), only the latest `MAX_EXCLUDED`
+ * kept, as many as a request can leave out.
  *
- * @param seen - The articles shown so far, oldest first.
- * @param ids - The run's articles, shown now.
+ * @param seen - The kind's texts shown so far, oldest first.
+ * @param ids - The texts shown now, e.g. a run's articles.
  * @returns A new list, e.g. `['S1', 'A', 'B']`.
  */
-export function addSeenArticles(
+export function addSeenIds(
 	seen: readonly string[],
 	ids: readonly string[]
 ): string[] {

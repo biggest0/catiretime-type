@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuSearch } from 'react-icons/lu';
 import { type To, useNavigate } from 'react-router-dom';
@@ -23,8 +23,12 @@ import { typesCharacter } from '@/hooks/useTypeToFocus';
 import { cn } from '@/lib/utils';
 import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
 
-/** The kinds of text the typing page offers so far (Phase 12 adds more). */
-export type ShownKind = 'practice' | 'article';
+/**
+ * The kinds of text the typing page offers: Prose and Poems are two (owner,
+ * 12.5c: 1b), Drills the last (12.5e).
+ */
+export type ShownKind =
+	'practice' | 'article' | 'quote' | 'prose' | 'poem' | 'drill';
 
 /** Each kind, in the order listed, with its name and description. */
 const KINDS = [
@@ -37,6 +41,26 @@ const KINDS = [
 		value: 'article',
 		label: 'TYPING.KIND_ARTICLE',
 		description: 'TYPING.KIND_ARTICLE_HINT',
+	},
+	{
+		value: 'quote',
+		label: 'TYPING.KIND_QUOTE',
+		description: 'TYPING.KIND_QUOTE_HINT',
+	},
+	{
+		value: 'prose',
+		label: 'TYPING.KIND_PROSE',
+		description: 'TYPING.KIND_PROSE_HINT',
+	},
+	{
+		value: 'poem',
+		label: 'TYPING.KIND_POEM',
+		description: 'TYPING.KIND_POEM_HINT',
+	},
+	{
+		value: 'drill',
+		label: 'TYPING.KIND_DRILL',
+		description: 'TYPING.KIND_DRILL_HINT',
 	},
 ] as const;
 
@@ -57,6 +81,16 @@ interface TextChoicesProps {
 	 * none: the kind's description there.
 	 */
 	credits?: readonly Credit[];
+	/**
+	 * The kind's own choices, drawn in the search's place: a kind with them
+	 * has no search (a drill's lesson, 12.5e: `DrillOptions`).
+	 */
+	options?: ReactNode;
+	/**
+	 * A choice at the start of the text's line, before what the kind is (a
+	 * drill's test, 12.5f: `DrillChunksChoice`).
+	 */
+	lineStart?: ReactNode;
 }
 
 /**
@@ -97,11 +131,26 @@ interface TextChoicesProps {
  * width). Opened, or with a search on, the field takes the row's place
  * (2a): the kind and the gear make room until it's closed or cleared.
  *
+ * **A kind's own choices** (`options`, 12.5e: a drill's lesson; owner, 1a)
+ * take the search's place, between the kind and the gear, on every
+ * screen: a drill has no search (its text is letter groups), so neither
+ * the field nor its 🔍 is drawn. On a phone they shrink to the room left,
+ * their text cut with "…".
+ *
+ * **A choice at the start of the text's line** (`lineStart`, 12.5f: a
+ * drill's test; owner, 1a) comes before what the kind is, on the line's
+ * one line: the page's whole width on every screen, which the row hasn't
+ * on a phone (a third dropdown there left the lesson's 19 to 43 px at
+ * 320 px, measured). The description after it is cut with "…" where it
+ * doesn't fit.
+ *
  * @param props.kind - The kind of the text shown.
  * @param props.search - The search on.
  * @param props.addressOf - Each kind's address, with a search or none.
  * @param props.onSearch - Told when a search is sent.
  * @param props.credits - The text's credits, if it has any.
+ * @param props.options - The kind's own choices, if it has any.
+ * @param props.lineStart - A choice at the start of the text's line.
  * @returns The row, drawn in the header's bar, and the text's line.
  */
 export default function TextChoices({
@@ -110,6 +159,8 @@ export default function TextChoices({
 	addressOf,
 	onSearch,
 	credits = [],
+	options,
+	lineStart,
 }: TextChoicesProps) {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
@@ -123,8 +174,10 @@ export default function TextChoices({
 	const [returnFocus, setReturnFocus] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const openRef = useRef<HTMLButtonElement>(null);
+	// a kind with its own choices has no search (12.5e)
+	const searchable = options === undefined;
 	// on a phone, the field takes the row while open or with a search on
-	const searchShown = open || search !== null;
+	const searchShown = searchable && (open || search !== null);
 
 	// opened: focus in the field
 	useEffect(() => {
@@ -171,6 +224,16 @@ export default function TextChoices({
 		setOpen(false);
 	};
 
+	// one line, as the credit in its place: cut with "…" where it doesn't fit
+	// (a quote's, the owner's wording, 12.5b), so the text doesn't move when a
+	// credit takes its place; the whole in the dropdown's list and for screen
+	// readers
+	const descriptionLine = (
+		<p id={descriptionId} className="truncate text-sm text-muted-foreground">
+			{description}
+		</p>
+	);
+
 	return (
 		<>
 			<PageBar>
@@ -216,19 +279,24 @@ export default function TextChoices({
 							</SelectContent>
 						</Select>
 					</div>
-					<TextSearch
-						id={searchId}
-						kind={shown.value}
-						search={search}
-						shownOnPhone={searchShown}
-						inputRef={inputRef}
-						onSubmit={submit}
-						onClear={clear}
-						onClose={() => {
-							setOpen(false);
-							setReturnFocus(true);
-						}}
-					/>
+					{shown.value !== 'drill' && searchable ? (
+						<TextSearch
+							id={searchId}
+							kind={shown.value}
+							search={search}
+							shownOnPhone={searchShown}
+							inputRef={inputRef}
+							onSubmit={submit}
+							onClear={clear}
+							onClose={() => {
+								setOpen(false);
+								setReturnFocus(true);
+							}}
+						/>
+					) : (
+						// the kind's own choices, shrinking with the row on a phone
+						<div className="flex min-w-0">{options}</div>
+					)}
 					<div
 						className={cn(
 							'ml-auto flex items-center gap-2',
@@ -236,20 +304,22 @@ export default function TextChoices({
 						)}
 					>
 						{/* the search's way in on a phone */}
-						<Button
-							ref={openRef}
-							type="button"
-							variant="ghost"
-							size="icon-sm"
-							aria-label={t('TYPING.SEARCH')}
-							title={t('TYPING.SEARCH')}
-							aria-expanded={searchShown}
-							aria-controls={searchId}
-							className="md:hidden"
-							onClick={() => setOpen(true)}
-						>
-							<LuSearch aria-hidden="true" />
-						</Button>
+						{searchable && (
+							<Button
+								ref={openRef}
+								type="button"
+								variant="ghost"
+								size="icon-sm"
+								aria-label={t('TYPING.SEARCH')}
+								title={t('TYPING.SEARCH')}
+								aria-expanded={searchShown}
+								aria-controls={searchId}
+								className="md:hidden"
+								onClick={() => setOpen(true)}
+							>
+								<LuSearch aria-hidden="true" />
+							</Button>
+						)}
 						<TypingSettingsDialog />
 					</div>
 				</div>
@@ -267,10 +337,14 @@ export default function TextChoices({
 						</span>
 						<AttributionLine credits={credits} />
 					</>
+				) : lineStart ? (
+					// a choice before it (a drill's test, 12.5f), on the same line
+					<div className="flex items-center gap-3">
+						{lineStart}
+						{descriptionLine}
+					</div>
 				) : (
-					<p id={descriptionId} className="text-sm text-muted-foreground">
-						{description}
-					</p>
+					descriptionLine
 				)}
 			</div>
 		</>

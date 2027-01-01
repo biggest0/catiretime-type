@@ -2,7 +2,9 @@
 // visitor's browser, so it's read through the checks in
 // utils/storage/localStorageUtils.ts, never trusted as it is.
 
+import type { LengthBand } from '@/types/contentTypes';
 import type { ErrorMode, LineBreaks, Typography } from '@/types/typingTypes';
+import type { DrillChunks, DrillSeconds } from '@/utils/typing/typingQuery';
 
 /** The theme the visitor picked. `system` follows the OS setting. */
 export type ThemeMode = 'light' | 'dark' | 'system';
@@ -29,6 +31,19 @@ export type VisibleLines = 3 | 5;
  * or 4 go on into the next one once the backend can give one (11g).
  */
 export type ParagraphCount = 1 | 2 | 3 | 4;
+
+/**
+ * The length of the quotes and passages to type (plan 12.5d; owner: 1a, in
+ * the settings): one of the backend's lengths, each kind by its own limits
+ * (`LengthBand`), or any.
+ */
+export type LengthChoice = 'any' | LengthBand;
+
+/**
+ * How a drill lesson was last typed (plan 12.5h; owner: 1a): as written, a
+ * random test of so many chunks, or a timed one. Drills opens with it.
+ */
+export type DrillMode = 'written' | 'chunks' | 'time';
 
 /**
  * The typing text's size (plan 10f)
@@ -62,6 +77,20 @@ export interface TypingSetting {
 	 * the text, so a change starts a new run.
 	 */
 	paragraphsPerRun: ParagraphCount;
+	/**
+	 * The length of the random quotes and passages (plan 12.5d): it chooses
+	 * the next text, never the one on screen (owner: 2b).
+	 */
+	lengthBand: LengthChoice;
+	/**
+	 * How a drill lesson was last typed (plan 12.5h; owner: 1a, saved when
+	 * chosen in Drills' dropdown, 2a): Drills opens on lesson 1 with it.
+	 */
+	drillMode: DrillMode;
+	/** The last random test's chunks (12.5h): kept while another kind is used. */
+	drillChunks: DrillChunks;
+	/** The last timed test's seconds (12.5h): kept the same way. */
+	drillSeconds: DrillSeconds;
 	/** The caret's look (display). */
 	caretStyle: CaretStyle;
 	/**
@@ -97,9 +126,9 @@ export type TypingDisplay = Pick<
 >;
 
 /**
- * Display and typing settings, saved under `APP_SETTING`. A new field needs a default
- * and a check in `getAppSetting()`, so a visitor who saved before the field
- * existed still gets a complete object.
+ * Display and typing settings, saved under `APP_SETTING`. A new field
+ * needs a default and a check in `getAppSetting()`, so a visitor who saved
+ * before the field existed still gets a complete object.
  */
 export interface AppSetting {
 	themeMode: ThemeMode;

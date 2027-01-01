@@ -10,7 +10,12 @@ import { addSeen, pickUnseen } from '@/utils/typing/pickText';
 import { matchesSearch } from '@/utils/typing/textSearch';
 import {
 	type ChosenRequest,
+	type DrillTest,
+	drillQuery,
+	FIRST_DRILL_LESSON,
+	pickSeed,
 	practiceQuery,
+	type SeededTest,
 	type TextRequest,
 } from '@/utils/typing/typingQuery';
 
@@ -23,6 +28,14 @@ interface Pick {
 	key: string;
 	/** The text's number; `null` when none holds the search. */
 	id: number | null;
+}
+
+/** A random test's seed picked for one entry of the history (12.5f). */
+interface SeedPick {
+	/** The entry's `location.key`. */
+	key: string;
+	/** The seed (`pickSeed`). */
+	seed: number;
 }
 
 /**
@@ -69,9 +82,17 @@ function pickPractice(
  * holding it, in the page's language, and the search stays in the address
  * written; with none holding it, `noMatch` (the address left as it is).
  *
+ * A drill naming no lesson (Drills chosen) is lesson 1 (owner, 12.5e: 2a),
+ * written into the address the same way; nothing is remembered: the
+ * lessons go in order. A random test naming no seed (chosen in its
+ * dropdown, New Text, Next) gets one (`pickSeed`; plan 12.4c: 4a, 12.5f),
+ * picked while rendering and kept for its entry, as a Practice text is, and
+ * written in the same way, so a reload or a shared link gives the same test.
+ *
  * @param request - What the address asks for (`readTextRequest`).
  * @param search - The address's search (`readSearch`), or `null`.
- * @returns The request with its text chosen, e.g. `{ type: 'practice', id: 7 }`.
+ * @returns The request with its text chosen, e.g.
+ *   `{ type: 'practice', id: 7 }`.
  */
 export function useChosenText(
 	request: TextRequest,
@@ -81,10 +102,39 @@ export function useChosenText(
 	const navigate = useNavigate();
 	const language = useLanguage();
 	const [pick, setPick] = useState<Pick | null>(null);
+	const [seedPick, setSeedPick] = useState<SeedPick | null>(null);
+
+	/**
+	 * A drill's test with its seed: the address's, or one picked for this
+	 * entry (kept for it, a new one for a new entry).
+	 *
+	 * @param test - The address's test.
+	 * @returns The test, its seed known.
+	 */
+	const seeded = (test: DrillTest): SeededTest => {
+		if (test.seed !== null) return { ...test, seed: test.seed };
+		const current =
+			seedPick?.key === location.key
+				? seedPick
+				: { key: location.key, seed: pickSeed() };
+		if (current !== seedPick) setSeedPick(current);
+		return { ...test, seed: current.seed };
+	};
 
 	let chosen: ChosenRequest;
 	let pickedId: number | null = null;
-	if (request.type !== 'practice') {
+	// the drill's address with what was chosen for it: lesson 1, a seed (a
+	// string, so the effect below runs once for it, not for each render's
+	// new request)
+	let drillChosen: string | null = null;
+	if (request.type === 'drill') {
+		const id = request.id ?? FIRST_DRILL_LESSON;
+		const test = request.test === null ? null : seeded(request.test);
+		chosen = { type: 'drill', id, test };
+		if (request.id === null || request.test?.seed === null) {
+			drillChosen = drillQuery(id, test);
+		}
+	} else if (request.type !== 'practice') {
 		chosen = request;
 	} else if (request.id !== null) {
 		chosen = { type: 'practice', id: request.id };
@@ -113,6 +163,16 @@ export function useChosenText(
 			{ replace: true, state: IN_PAGE_NAVIGATION }
 		);
 	}, [pickedId, search, navigate, location.hash]);
+
+	// lesson 1 and a test's seed go into the address the same way (12.5e,
+	// 12.5f)
+	useEffect(() => {
+		if (drillChosen === null) return;
+		navigate(
+			{ search: drillChosen, hash: location.hash },
+			{ replace: true, state: IN_PAGE_NAVIGATION }
+		);
+	}, [drillChosen, navigate, location.hash]);
 
 	// each Practice text shown is seen, once per text
 	useEffect(() => {

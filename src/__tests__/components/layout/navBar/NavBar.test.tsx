@@ -161,6 +161,23 @@ describe('NavBar menu', () => {
 		expect(within(menu).getByText(APP_VERSION)).toBeInTheDocument();
 	});
 
+	it('starts the menu with its close button, where the menu button was, the theme toggle at the other end (owner, 12.5j-1: 1a)', async () => {
+		mockScreen(false);
+		const menu = await openMenu();
+
+		// the panel comes in from the left, under the menu button, so the
+		// close button takes that place: one spot opens and closes it
+		const close = within(menu).getByRole('button', {
+			name: en.COMMON.CLOSE,
+		});
+		const theme = within(menu).getByRole('button', {
+			name: en.THEME.SWITCH_TO_DARK,
+		});
+		expect(isBefore(close, theme)).toBe(true);
+		// the menu's first control, in the keyboard's order too
+		expect(within(menu).getAllByRole('button')[0]).toBe(close);
+	});
+
 	it("opens the same menu from the desktop row's button", async () => {
 		mockScreen(true);
 		const menu = await openMenu('wide');

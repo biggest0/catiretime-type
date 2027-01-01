@@ -1,8 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { APP_SETTING } from '../src/constants/keys';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
 import fr from '../src/i18n/fr/common.json' with { type: 'json' };
+import { spaceBetween } from './support/layout';
 import { stubAnonymousVisitor } from './support/stubApi';
 
 // A whole run on the home page (plan 9.3k, 9.3l, 9.6): the sample typed to
@@ -18,8 +19,9 @@ const BREAK_MARK = '\u21b5';
 
 /**
  * Reads the text to type off the page (every drawn character in order), so
- * the sample can change without this test: `sampleText.ts` imports with
- * `@/`, which the e2e type check can't resolve.
+ * the text can change without this test: `practiceTexts.ts` (the Practice
+ * texts, since 11g) imports with `@/`, which the e2e type check can't
+ * resolve.
  *
  * @param page - The home page.
  * @returns The text, one string per line (split where Enter is typed).
@@ -66,6 +68,15 @@ test('a whole run: the sample typed to its end, its results, then Restart', asyn
 	for (const [i, line] of lines.entries()) {
 		if (i > 0) await page.keyboard.press('Enter');
 		await page.keyboard.type(line, { delay: 10 });
+		// the bar in its own colour (9.4a: the deep amber, not the link
+		// amber it once shared), read mid-run: it's gone once finished
+		// (12.5j-5)
+		if (i === 0) {
+			await expect(page.locator('[data-progress] > div')).toHaveCSS(
+				'background-color',
+				await computedColour(page, 'var(--typing-progress)')
+			);
+		}
 	}
 
 	const results = page.getByRole('region', { name: en.TYPING.RESULTS });
@@ -83,15 +94,11 @@ test('a whole run: the sample typed to its end, its results, then Restart', asyn
 	await expect(results.getByRole('img')).toHaveCount(1);
 	const chartLines = chart.locator('polyline');
 	await expect(chartLines).toHaveCount(2);
-	// the speed line and the bar in their own colours (9.4a: the green and
-	// the deep amber), not the link amber they once shared
+	// the speed line in its own colour (9.4a: the green), not the link
+	// amber it once shared
 	await expect(chartLines.first()).toHaveCSS(
 		'stroke',
 		await computedColour(page, 'var(--chart-main)')
-	);
-	await expect(page.locator('[data-progress] > div')).toHaveCSS(
-		'background-color',
-		await computedColour(page, 'var(--typing-progress)')
 	);
 	await page.emulateMedia({ forcedColors: 'active' });
 	const textColour = await computedColour(page, 'CanvasText');
@@ -240,6 +247,95 @@ test('the settings in forced colours: the chosen option readable on the highligh
 	if (browserName !== 'webkit') {
 		await expect(chosen).toHaveCSS('forced-color-adjust', 'none');
 	}
+});
+
+/**
+ * A figure's label in the results, its whole text: the chart's legend
+ * names two of them too ("Speed", "Raw speed").
+ *
+ * @param results - The results' section.
+ * @param label - The label.
+ * @returns The label's term.
+ */
+function figureLabel(results: Locator, label: string) {
+	return results.locator('dt').filter({ hasText: new RegExp(`^${label}$`) });
+}
+
+/**
+ * Types the text shown to its end, a key every 10 ms (the run lasts over a
+ * second, so its results have a chart), then waits for the results.
+ *
+ * @param page - The test's page, on the typing page.
+ * @returns The results' section.
+ */
+async function finishRun(page: Page) {
+	await expect(page.locator('main [data-index]').first()).toBeVisible();
+	const lines = await textToType(page);
+	for (const [i, line] of lines.entries()) {
+		if (i > 0) await page.keyboard.press('Enter');
+		await page.keyboard.type(line, { delay: 10 });
+	}
+	const results = page.getByRole('region', { name: en.TYPING.RESULTS });
+	await expect(
+		results.getByRole('img', { name: en.TYPING.CHART_LABEL })
+	).toBeVisible();
+	return results;
+}
+
+// the results in the room the text had: header, text's line and footer
+// where they were while typing (owner, 12.5j-5: "the visual layout of the
+// header text content and footer will be identical for both"); at 631 px,
+// the least the typing page needs at 1280 (12.5j-4)
+for (const height of [631, 900]) {
+	test(`the results fit the typing page's 1280 × ${height} window: the figures left of the chart, no bar, 40 px above Restart (owner, 12.5j-5)`, async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1280, height });
+		await page.goto('/?kind=practice&id=1');
+		const results = await finishRun(page);
+
+		await expect
+			.poll(() =>
+				page.evaluate(
+					() => document.documentElement.scrollHeight - window.innerHeight
+				)
+			)
+			.toBe(0);
+		const footer = await page.getByRole('contentinfo').boundingBox();
+		expect(footer!.y + footer!.height).toBeCloseTo(height, 0);
+		// "WPM and accuracy ... next to the other metrics ... on the left"
+		const [speed, raw, chart] = await Promise.all([
+			figureLabel(results, en.TYPING.RESULT_SPEED).boundingBox(),
+			figureLabel(results, en.TYPING.RESULT_RAW).boundingBox(),
+			results.getByRole('img', { name: en.TYPING.CHART_LABEL }).boundingBox(),
+		]);
+		expect(chart!.x).toBeGreaterThan(speed!.x + speed!.width);
+		expect(chart!.x).toBeGreaterThan(raw!.x + raw!.width);
+		// "we don't need to show the progress bar since typing is finished"
+		await expect(page.locator('[data-progress]')).toHaveCount(0);
+		const restart = page.getByRole('button', { name: en.TYPING.RESTART });
+		expect(await spaceBetween(results, restart)).toBe(40);
+	});
+}
+
+test('on a phone the results stay one column, the chart under the figures, no bar, 40 px above Restart (owner, 12.5j-5)', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 375, height: 667 });
+	await page.goto('/?kind=practice&id=1');
+	const results = await finishRun(page);
+
+	// the chart under the speed and accuracy, then the details (9.3l: 3a)
+	const [accuracy, chart, raw] = await Promise.all([
+		figureLabel(results, en.TYPING.RESULT_ACCURACY).boundingBox(),
+		results.getByRole('img', { name: en.TYPING.CHART_LABEL }).boundingBox(),
+		figureLabel(results, en.TYPING.RESULT_RAW).boundingBox(),
+	]);
+	expect(chart!.y).toBeGreaterThan(accuracy!.y + accuracy!.height);
+	expect(raw!.y).toBeGreaterThan(chart!.y + chart!.height);
+	await expect(page.locator('[data-progress]')).toHaveCount(0);
+	const restart = page.getByRole('button', { name: en.TYPING.RESTART });
+	expect(await spaceBetween(results, restart)).toBe(40);
 });
 
 test('a setting changed after the finish: the results stay, the next run takes it', async ({

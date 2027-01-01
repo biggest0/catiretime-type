@@ -2,9 +2,11 @@
  * The typing engine (plan 8.4): a run, and what each event does to it. Pure
  * functions: no DOM, no React, no clock (each event carries its time). Two
  * modes: lenient moves on after a wrong key (8.4a), strict waits for the
- * right one (8.4c); deleting works the same in both (8.4b, owner 8.4c).
- * Every event that changes the run is logged, so the log replays to the same
- * run (owner, 8.7a).
+ * right one (8.4c); deleting works the same in both (8.4b, owner 8.4c). A
+ * run can have a time limit (12.2a): the page's clock says when it's up;
+ * its text can grow as it's typed (12.2b). Every event that changes the run
+ * is logged, so the log replays to the same run (owner, 8.7a): a run whose
+ * text grew replays from its whole text.
  */
 
 import type {
@@ -17,7 +19,11 @@ import type {
 	RunState,
 } from '@/types/typingTypes';
 import { matches } from '@/utils/typing/match';
-import { isSeparator, splitGraphemes } from '@/utils/typing/prepareText';
+import {
+	isSeparator,
+	prepareText,
+	splitGraphemes,
+} from '@/utils/typing/prepareText';
 
 /**
  * Starts a run of a prepared text: idle, every character pending, the
@@ -41,6 +47,52 @@ export function createRun(
 		progress: [],
 		startedAt: null,
 		endedAt: null,
+	};
+}
+
+/**
+ * Adds text at the end of a run (plan 12.2b): a timed drill's random test is
+ * made a little at a time, so it never runs out. The text is prepared with
+ * the run's own typography, as the rest was, and follows it after a space;
+ * it's one line (a line break in it is a space). Nothing already there
+ * moves: every character keeps its index and its state, the log and the
+ * cursor stay. A finished run takes no more, and a text with nothing to type
+ * adds nothing: the same run comes back.
+ *
+ * @param state - The run.
+ * @param text - What to add, e.g. `'fd sa'`.
+ * @returns The run, its text longer: a new object, the one given unchanged.
+ */
+export function extendRun(state: RunState, text: string): RunState {
+	if (state.status === 'finished') return state;
+	const more = prepareText(
+		[{ text, breakAfter: 'end' }],
+		state.options.typography
+	);
+	if (more.graphemes.length === 0) return state;
+
+	const { graphemes, breaks, words } = state.prepared;
+	// a space keeps the last word and the new first one apart (none before
+	// an empty text)
+	const joint = graphemes.length > 0 ? [' '] : [];
+	const offset = graphemes.length + joint.length;
+	const added = [...joint, ...more.graphemes];
+	const prepared: PreparedText = {
+		graphemes: [...graphemes, ...added],
+		// one line has no breaks: the run's own stay where they are
+		breaks,
+		words: [
+			...words,
+			...more.words.map(({ start, end }) => ({
+				start: start + offset,
+				end: end + offset,
+			})),
+		],
+	};
+	return {
+		...state,
+		prepared,
+		states: [...state.states, ...added.map((): CharState => 'pending')],
 	};
 }
 
@@ -197,17 +249,58 @@ function noteProgress(state: RunState, t: number): RunState {
 }
 
 /**
- * Applies one event to a run. A finished run, and a text with nothing to
- * type, take no more events: the same run comes back.
+ * When a timed run's time is up: its first key's time plus its limit (plan
+ * 12.2a). The clock starts at the first key, as the run does.
  *
  * @param state - The run.
- * @param event - What the input sent, with its time.
+ * @returns The mark, in milliseconds; `null` for a run with no limit, or
+ *   one not started yet.
+ */
+function timeLimitMark(state: RunState): number | null {
+	const { timeLimitMs } = state.options;
+	if (timeLimitMs === undefined || state.startedAt === null) return null;
+	return state.startedAt + timeLimitMs;
+}
+
+/**
+ * Finishes a timed run at its mark (plan 12.2a): whenever the page's clock
+ * said so, the run lasts exactly its limit, and the seconds are noted up to
+ * the mark. The end is logged (owner, 8.7a: the log replays to the same run).
+ * Characters stand as they are: the one under the cursor, and the rest,
+ * pending; strict mode's waiting mistake, incorrect.
+ *
+ * @param state - The run, running.
+ * @param mark - When its time was up (`timeLimitMark`).
+ * @returns The run, finished.
+ */
+function finishAtMark(state: RunState, mark: number): RunState {
+	const noted = noteProgress(state, mark);
+	return {
+		...noted,
+		status: 'finished',
+		keystrokes: [...noted.keystrokes, { type: 'timeUp', t: mark }],
+		endedAt: mark,
+	};
+}
+
+/**
+ * Applies one event to a run. A finished run, and a text with nothing to
+ * type, take no more events: the same run comes back. **A timed run** (plan
+ * 12.2a) finishes at its mark on the first event at or after it, the page's
+ * time-up or a key; that key is dropped (its time was up). A time-up before
+ * the mark, or for a run with no limit, changes nothing.
+ *
+ * @param state - The run.
+ * @param event - What the input sent, or the page's clock, with its time.
  * @returns The run afterwards: a new object, the one given unchanged.
  */
 export function applyEvent(state: RunState, event: EngineEvent): RunState {
 	if (state.status === 'finished' || state.prepared.graphemes.length === 0) {
 		return state;
 	}
+	const mark = timeLimitMark(state);
+	if (mark !== null && event.t >= mark) return finishAtMark(state, mark);
+	if (event.type === 'timeUp') return state;
 	// the seconds that went by before this event, as things stood
 	const noted = noteProgress(state, event.t);
 	switch (event.type) {

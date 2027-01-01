@@ -8,6 +8,7 @@ import { findTabKey } from './support/keyboard';
 import {
 	stubAnonymousVisitor,
 	stubForgotPassword,
+	stubQuoteList,
 	stubSignedInVisitor,
 	TEST_USER,
 } from './support/stubApi';
@@ -155,7 +156,9 @@ const EXPECTED = {
 	},
 	modern: {
 		button: { case: 'none', size: '14px', spacing: 'normal' },
-		title: { case: 'none' },
+		// a page's title in capitals in every style (owner, Type 12.5i-2c,
+		// after it: "lets uppercase the various page labels")
+		title: { case: 'uppercase' },
 		current: { line: 'none', weight: '700' },
 		wordmark: { case: 'uppercase' },
 	},
@@ -274,6 +277,31 @@ for (const style of ['classic', 'modern'] as const) {
 			};
 			expect(await typeOf(home)).toMatchObject(current);
 			expect(await typeOf(english)).toMatchObject(current);
+		});
+
+		test("Browse's navigator: the section shown underlined, and only it (owner, after 12.5i-2)", async ({
+			page,
+		}) => {
+			await stubQuoteList(page);
+			await useStyle(page, style);
+			await page.goto('/browse/?section=quotes');
+			const links = page
+				.getByRole('navigation', { name: en.PAGES.BROWSE.SECTIONS })
+				.getByRole('link');
+			// News, Quotes, Prose, Poems and Drills (Drills the fifth since
+			// 12.5i-3, whose commits left this at four)
+			await expect(links).toHaveCount(5);
+
+			for (const link of await links.all()) {
+				const shown = (await link.getAttribute('aria-current')) === 'true';
+				expect(await typeOf(link)).toMatchObject({
+					line: shown ? 'underline' : 'none',
+					weight: '400',
+				});
+			}
+			await expect(
+				links.filter({ hasText: en.TYPING.KIND_QUOTE })
+			).toHaveAttribute('aria-current', 'true');
 		});
 
 		test('the chosen style on the account page', async ({ page }) => {

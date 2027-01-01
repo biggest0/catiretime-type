@@ -1,5 +1,7 @@
 import { TYPING_QUERY } from '@/constants/routes';
+import type { WorkForm } from '@/types/passageTypes';
 import { readQueryNumber } from '@/utils/queryNumber';
+import { randomIndex, type Random } from '@/utils/typing/random';
 
 /**
  * An article's id: a lowercase UUID, as every article's is (53 of 53,
@@ -36,6 +38,22 @@ export function isArticleId(id: string): boolean {
 	return ARTICLE_ID.test(id);
 }
 
+/**
+ * The library's two kinds on the typing page, Prose and Poems (plan 12.5c;
+ * owner: 1b): each the form of its works, by the same name, so the
+ * address names the form (`/?kind=poem`).
+ */
+export type PassageKind = WorkForm;
+
+/**
+ * Whether an address's kind is one of the library's (plan 12.5c).
+ *
+ * @param kind - The address's `kind`, or `null`.
+ * @returns `true` for `'prose'` and `'poem'`.
+ */
+const isPassageKind = (kind: string | null): kind is PassageKind =>
+	kind === 'prose' || kind === 'poem';
+
 /** What the typing page's address asks to type (plan D21, 11d, 11g). */
 export type TextRequest =
 	/** A Practice text by its number, or `null`: one to pick (a bare address). */
@@ -45,16 +63,33 @@ export type TextRequest =
 	 * `from` (1+) of the first; none: random ones, to be written in (11g-2).
 	 */
 	| { type: 'article'; ids: readonly string[]; from: number }
+	/** A quote by its id, or `null`: a random one to write in (12.5b). */
+	| { type: 'quote'; id: string | null }
+	/**
+	 * A prose passage or a poem by its id, or `null`: a random one of the
+	 * kind to write in (12.5c).
+	 */
+	| { type: PassageKind; id: string | null }
+	/**
+	 * A drill lesson by its id, or `null`: lesson 1 (12.5e), typed as
+	 * written; a random test of it read too, for 12.5f and 12.5g.
+	 */
+	| { type: 'drill'; id: string | null; test: DrillTest | null }
 	/** An id that can't be one of its kind's: "not found", asking nothing. */
-	| { type: 'notFound'; kind: 'practice' | 'article' };
+	| {
+			type: 'notFound';
+			kind: 'practice' | 'article' | 'quote' | PassageKind | 'drill';
+	  };
 
 /**
  * A request with its text chosen (`useChosenText`): a Practice text always
- * by its number, or none matching the search.
+ * by its number, or none matching the search; a drill always by its lesson
+ * (12.5e), a random test of it always with its seed (12.5f).
  */
 export type ChosenRequest =
-	| Exclude<TextRequest, { type: 'practice' }>
+	| Exclude<TextRequest, { type: 'practice' } | { type: 'drill' }>
 	| { type: 'practice'; id: number }
+	| { type: 'drill'; id: string; test: SeededTest | null }
 	/** No Practice text holds the search (plan 11g-3b). */
 	| { type: 'noMatch'; kind: 'practice' };
 
@@ -65,14 +100,20 @@ export type ChosenRequest =
  * 11d: 4a; 11g): no kind, a kind that isn't one, a kind built in Phase 12.
  * An article's `id` lists the run's articles (`id=A,B`, at most
  * `MAX_RUN_ARTICLES`, each once; plan 11g-2), and with none, random ones
- * are asked for. An id of the wrong shape gives "not found" (owner, 11d:
- * 2a), so no request is built from it. An article's `from` is the
+ * are asked for. A quote's names one quote, by its id; with none, a random
+ * one is asked for (12.5b); a prose passage's or a poem's the same (12.5c).
+ * A drill's names its lesson, and perhaps a random test of it
+ * (`readDrillRequest`, 12.5e).
+ * An id of the wrong shape gives "not found" (owner, 11d: 2a), so no
+ * request is built from it. An article's `from` is the
  * paragraph the run starts from in the first (owner, 11e: 4a), the first
  * when it names none.
  *
  * @param params - The address's query (`useSearchParams()`).
- * @returns What to type, e.g. `{ type: 'practice', id: 7 }` or
- *   `{ type: 'article', ids: ['0ca44d28-…'], from: 2 }`.
+ * @returns What to type, e.g. `{ type: 'practice', id: 7 }`,
+ *   `{ type: 'article', ids: ['0ca44d28-…'], from: 2 }`, `{ type: 'quote',
+ *   id: null }`, `{ type: 'poem', id: '0ca44d28-…' }` or `{ type: 'drill',
+ *   id: '7', test: null }`.
  */
 export function readTextRequest(params: URLSearchParams): TextRequest {
 	const kind = params.get(TYPING_QUERY.KIND);
@@ -99,6 +140,15 @@ export function readTextRequest(params: URLSearchParams): TextRequest {
 			from: readQueryNumber(params.get(TYPING_QUERY.FROM)),
 		};
 	}
+	if (kind === 'quote' || isPassageKind(kind)) {
+		// none named: a random one, written in once it comes (12.5b, 12.5c);
+		// an id of another shape asks nothing (K92: every backend id is a UUID)
+		if (!id) return { type: kind, id: null };
+		return ARTICLE_ID.test(id)
+			? { type: kind, id }
+			: { type: 'notFound', kind };
+	}
+	if (kind === 'drill') return readDrillRequest(params);
 	return { type: 'practice', id: null };
 }
 
@@ -150,6 +200,44 @@ export function practiceQuery(
 }
 
 /**
+ * The typing page's query for a quote (plan 12.5b): by its id, or, with
+ * none, a random one to write in (New Text and Next on a quote, the kind
+ * chosen), as `readTextRequest` reads it back.
+ *
+ * @param id - The quote's id; none for a random one.
+ * @param search - The search, kept last (11g-3b); none by default.
+ * @returns The query, e.g. `'?kind=quote&id=a1b2…'` or `'?kind=quote&q=cat'`.
+ */
+export function quoteQuery(id?: string, search: string | null = null): string {
+	const params = new URLSearchParams({ [TYPING_QUERY.KIND]: 'quote' });
+	if (id !== undefined) params.set(TYPING_QUERY.ID, id);
+	if (search !== null) params.set(TYPING_QUERY.SEARCH, search);
+	return `?${params}`;
+}
+
+/**
+ * The typing page's query for a prose passage or a poem (plan 12.5c): by
+ * its id, or, with none, a random one of the kind to write in (New Text,
+ * the kind chosen, Next after a work's last passage or with a search), as
+ * `readTextRequest` reads it back.
+ *
+ * @param kind - Prose or Poems.
+ * @param id - The passage's id; none for a random one.
+ * @param search - The search, kept last (11g-3b); none by default.
+ * @returns The query, e.g. `'?kind=poem&id=a1b2…'` or `'?kind=prose&q=cat'`.
+ */
+export function passageQuery(
+	kind: PassageKind,
+	id?: string,
+	search: string | null = null
+): string {
+	const params = new URLSearchParams({ [TYPING_QUERY.KIND]: kind });
+	if (id !== undefined) params.set(TYPING_QUERY.ID, id);
+	if (search !== null) params.set(TYPING_QUERY.SEARCH, search);
+	return `?${params}`;
+}
+
+/**
  * The longest search kept (plan 11g-3b): the backend's
  * (`SEARCH_TEXT_MAX_LENGTH`, handoff §19), so the field takes no more and
  * an address's longer one is cut as the backend would cut it.
@@ -185,4 +273,180 @@ export function cleanSearch(text: string): string | null {
 export function readSearch(params: URLSearchParams): string | null {
 	const search = params.get(TYPING_QUERY.SEARCH);
 	return search === null ? null : cleanSearch(search);
+}
+
+/**
+ * A random test's lengths, timed (owner, 12.4c: 2a): only these, so
+ * results stay comparable (Stats, Phase 13). An address's other value is
+ * read as `DEFAULT_DRILL_SECONDS`.
+ */
+export const DRILL_SECONDS = [15, 30, 60, 120] as const;
+
+/** A timed random test's length in seconds: one of `DRILL_SECONDS`. */
+export type DrillSeconds = (typeof DRILL_SECONDS)[number];
+
+/**
+ * A random test's lengths in chunks (owner, 12.4c: 2a, and "chunks" for
+ * what `drills.ts` calls a group: one of its spaced-apart pieces, `ekh`).
+ * An address's other value is read as `DEFAULT_DRILL_CHUNKS`.
+ */
+export const DRILL_CHUNKS = [10, 25, 50, 100] as const;
+
+/** A random test's length in chunks: one of `DRILL_CHUNKS`. */
+export type DrillChunks = (typeof DRILL_CHUNKS)[number];
+
+/** A timed test's length when the address's isn't offered (owner, 3a). */
+const DEFAULT_DRILL_SECONDS: DrillSeconds = 30;
+
+/** A test's chunks when the address's count isn't offered (plan §3.5). */
+const DEFAULT_DRILL_CHUNKS: DrillChunks = 25;
+
+/**
+ * The highest seed an address holds (owner, 12.4c: 4a): six digits, so it
+ * stays short; a million tests for each lesson and length.
+ */
+export const MAX_SEED = 999_999;
+
+/** A seed in the address: 1 to `MAX_SEED`, digits only, no leading zero. */
+const SEED = /^[1-9]\d{0,5}$/;
+
+/** How long a random test is: so many seconds, or so many chunks. */
+export type DrillLength =
+	| { type: 'time'; seconds: DrillSeconds }
+	| { type: 'chunks'; count: DrillChunks };
+
+/** A drill's random test (plan 12.4c): its length and its seed. */
+export interface DrillTest {
+	length: DrillLength;
+	/** The same seed, the same test; `null`: one to pick and write in. */
+	seed: number | null;
+}
+
+/** A random test with its seed chosen (`useChosenText`, plan 12.5f). */
+export interface SeededTest extends DrillTest {
+	seed: number;
+}
+
+/** What a drill's address asks to type (plan 12.4c, D23). */
+export type DrillRequest =
+	/**
+	 * A lesson: a built-in one's number (`'7'`) or a backend one's UUID,
+	 * `null` for one to choose (12.5); typed as written (`test: null`) or
+	 * as a random test.
+	 */
+	| { type: 'drill'; id: string | null; test: DrillTest | null }
+	/** An id no lesson can have: "not found", asking nothing. */
+	| { type: 'notFound'; kind: 'drill' };
+
+/**
+ * The value a list offers that an address names, written as the page
+ * writes it (`'30'`, never `'030'` or `'30.0'`).
+ *
+ * @param values - What's offered.
+ * @param text - The address's value.
+ * @returns That value, or `undefined` for one not offered.
+ */
+function offered<T extends number>(
+	values: readonly T[],
+	text: string
+): T | undefined {
+	return values.find((value) => String(value) === text);
+}
+
+/**
+ * Reads a drill's random test from its address (owner, 12.4c: 1a): a
+ * length makes one, `time` before `chunks` (the page never writes both),
+ * and a length not offered is its kind's default.
+ *
+ * @param params - The address's query.
+ * @returns The test, or `null` with no length: the lesson as written.
+ */
+function readDrillTest(params: URLSearchParams): DrillTest | null {
+	const time = params.get(TYPING_QUERY.TIME);
+	const chunks = params.get(TYPING_QUERY.CHUNKS);
+	let length: DrillLength;
+	if (time !== null) {
+		const seconds = offered(DRILL_SECONDS, time) ?? DEFAULT_DRILL_SECONDS;
+		length = { type: 'time', seconds };
+	} else if (chunks !== null) {
+		const count = offered(DRILL_CHUNKS, chunks) ?? DEFAULT_DRILL_CHUNKS;
+		length = { type: 'chunks', count };
+	} else {
+		return null;
+	}
+	// a seed the page never writes is none: a new one is picked (12.5)
+	const seed = params.get(TYPING_QUERY.SEED);
+	return {
+		length,
+		seed: seed !== null && SEED.test(seed) ? Number(seed) : null,
+	};
+}
+
+/**
+ * Reads what a drill's address asks to type (plan 12.4c, D23):
+ * `/?kind=drill&id=7` lesson 7 as written, `…&time=30&seed=482193` a
+ * 30-second random test of it, `…&chunks=25&seed=482193` one of 25
+ * chunks. The lesson is a built-in one's number (1 to 999, digits only,
+ * no leading zero, as a Practice text's) or a backend one's lowercase
+ * UUID (every backend id's shape, handoff §22); another id is "not found",
+ * so no request is built from it (K92). The caller has read the kind:
+ * `readTextRequest` calls this for `kind=drill` (12.5e).
+ *
+ * @param params - The address's query (`useSearchParams()`).
+ * @returns What to type, e.g. `{ type: 'drill', id: '7', test: { length:
+ *   { type: 'time', seconds: 30 }, seed: 482193 } }`.
+ */
+export function readDrillRequest(params: URLSearchParams): DrillRequest {
+	const id = params.get(TYPING_QUERY.ID);
+	// none named (or empty): one for the page to choose
+	if (!id) return { type: 'drill', id: null, test: readDrillTest(params) };
+	if (!PRACTICE_ID.test(id) && !ARTICLE_ID.test(id)) {
+		return { type: 'notFound', kind: 'drill' };
+	}
+	return { type: 'drill', id, test: readDrillTest(params) };
+}
+
+/**
+ * The lesson Drills opens on when its address names none (owner, 12.5e:
+ * 2a): the first built into the app, which needs nothing loaded to be
+ * named.
+ */
+export const FIRST_DRILL_LESSON = '1';
+
+/**
+ * The typing page's query for a drill (plan 12.4c), as `readDrillRequest`
+ * reads it back: the lesson, then its random test's length and seed.
+ *
+ * @param id - The lesson's id (`'7'`, a UUID); none for one to choose.
+ * @param test - Its random test; none for the lesson as written.
+ * @returns The query, e.g. `'?kind=drill&id=7&time=30&seed=482193'`; no
+ *   seed when the test has none yet, for the page to pick.
+ */
+export function drillQuery(
+	id: string | null,
+	test: DrillTest | null = null
+): string {
+	const params = new URLSearchParams({ [TYPING_QUERY.KIND]: 'drill' });
+	if (id !== null) params.set(TYPING_QUERY.ID, id);
+	if (test !== null) {
+		const { length, seed } = test;
+		if (length.type === 'time') {
+			params.set(TYPING_QUERY.TIME, String(length.seconds));
+		} else {
+			params.set(TYPING_QUERY.CHUNKS, String(length.count));
+		}
+		if (seed !== null) params.set(TYPING_QUERY.SEED, String(seed));
+	}
+	return `?${params}`;
+}
+
+/**
+ * A new random test's seed (owner, 12.4c: 4a), for an address with none.
+ *
+ * @param random - A number from 0 up to 1 (`Math.random`; tests give their
+ *   own).
+ * @returns A whole number from 1 to `MAX_SEED`, e.g. `482193`.
+ */
+export function pickSeed(random: Random = Math.random): number {
+	return 1 + randomIndex(random, MAX_SEED);
 }

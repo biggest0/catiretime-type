@@ -38,7 +38,7 @@ interface FigureProps {
  */
 function MainFigure({ label, children }: FigureProps) {
 	return (
-		<div className="flex flex-col-reverse items-center">
+		<div className="flex flex-col-reverse items-center md:items-start">
 			<dt className="text-sm text-muted-foreground">{label}</dt>
 			<dd className="font-heading text-3xl whitespace-nowrap text-foreground tabular-nums sm:text-4xl">
 				{children}
@@ -55,7 +55,7 @@ function MainFigure({ label, children }: FigureProps) {
  */
 function Detail({ label, children }: FigureProps) {
 	return (
-		<div className="flex flex-wrap justify-center gap-x-2">
+		<div className="flex flex-wrap justify-center gap-x-2 md:justify-start">
 			<dt className="text-muted-foreground">{label}</dt>
 			<dd className="text-foreground-secondary">{children}</dd>
 		</div>
@@ -117,10 +117,12 @@ function MissedChar({ char }: MissedCharProps) {
  * 1a): the speed and the accuracy first, large; then the raw speed, the
  * consistency and the time (owner, 9.3j: the time shows here, not while
  * typing); the characters by how they ended; the characters that got the
- * most wrong keys and the slowest words (owner, 9.3k: 2a). Under the two
- * main figures, the speed and the raw speed second by second (`LineChart`,
- * plan 9.3l; owner: 1a both lines, 2a no hover, 3a here). A run under a
- * second has no figures: it says so.
+ * most wrong keys and the slowest words (owner, 9.3k: 2a). The speed and
+ * the raw speed second by second (`LineChart`, plan 9.3l; owner: 1a both
+ * lines, 2a no hover), under the two main figures on a phone and in the
+ * page's order (3a), beside all the figures from `md`, which are on the
+ * left (owner, 12.5j-5), so the results fit the room the text had. A run
+ * under a second has no figures: it says so.
  *
  * Its own file (`lazy` in `TypingPractice`, loaded at the run's first
  * key): only a finished run needs it. Screen readers hear a summary from
@@ -155,11 +157,20 @@ export default function ResultsPanel({ metrics }: ResultsPanelProps) {
 	const { chars } = metrics;
 
 	return (
-		<section aria-labelledby={headingId} className="py-4">
+		// from md, the figures on the left and the chart on the right (owner,
+		// 12.5j-5: "the WPM and accuracy can be moved next to the other
+		// metrics, have them on the left side"), so the results fit the room
+		// the text had: the figures in the middle three rows, the two 1fr
+		// rows around them taking what the chart's height leaves, so they
+		// stay centred beside it and keep their own gaps
+		<section
+			aria-labelledby={headingId}
+			className="py-4 md:grid md:grid-cols-[2fr_3fr] md:grid-rows-[1fr_auto_auto_auto_1fr] md:gap-x-10 md:py-2"
+		>
 			<h2 id={headingId} className="sr-only">
 				{t('TYPING.RESULTS')}
 			</h2>
-			<dl className="flex flex-wrap justify-center gap-x-10 gap-y-4 sm:gap-x-16">
+			<dl className="flex flex-wrap justify-center gap-x-10 gap-y-4 sm:gap-x-16 md:col-start-1 md:row-start-2 md:justify-start">
 				<MainFigure label={t('TYPING.RESULT_SPEED')}>
 					{t('TYPING.WPM', { value: Math.round(metrics.netWpm) })}
 				</MainFigure>
@@ -167,10 +178,13 @@ export default function ResultsPanel({ metrics }: ResultsPanelProps) {
 					{percent(metrics.accuracy)}
 				</MainFigure>
 			</dl>
-			{/* under the speed it explains (owner, 9.3l: 3a); none for a
-			    one-second run (one point makes no line) */}
+			{/* under the speed it explains (owner, 9.3l: 3a), so screen
+			    readers and phones have it there; from md beside the figures,
+			    its plot shorter (12.5j-5); none for a one-second run (one
+			    point makes no line) */}
 			<LineChart
-				className="mt-6"
+				className="mt-6 md:col-start-2 md:row-span-5 md:row-start-1 md:mt-0 md:self-center"
+				plotClassName="md:h-32"
 				label={t('TYPING.CHART_LABEL')}
 				yUnit={t('TYPING.CHART_WPM')}
 				xUnit={t('TYPING.CHART_SECONDS')}
@@ -187,7 +201,7 @@ export default function ResultsPanel({ metrics }: ResultsPanelProps) {
 					},
 				]}
 			/>
-			<dl className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm tabular-nums">
+			<dl className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm tabular-nums md:col-start-1 md:row-start-3 md:mt-3 md:justify-start">
 				<Detail label={t('TYPING.RESULT_RAW')}>
 					{t('TYPING.WPM', { value: Math.round(metrics.rawWpm) })}
 				</Detail>
@@ -198,7 +212,7 @@ export default function ResultsPanel({ metrics }: ResultsPanelProps) {
 					{clockText(metrics.durationMs)}
 				</Detail>
 			</dl>
-			<dl className="mt-3 space-y-1 text-center text-sm">
+			<dl className="mt-3 space-y-1 text-center text-sm md:col-start-1 md:row-start-4 md:text-left">
 				<Detail label={t('TYPING.RESULT_CHARACTERS')}>
 					<Dotted
 						items={[

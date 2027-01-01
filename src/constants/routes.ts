@@ -52,14 +52,17 @@ export const LOCALIZED_PAGES = [PAGE_ROUTES.HOME, PAGE_ROUTES.BROWSE] as const;
 /**
  * The kinds of text the app runs, as the typing page's address names them
  * (`/?kind=practice`, plan D21): `practice`, the texts built into the app
- * (plan 11g), then those the backend serves. Browse has a section for each
- * kind with texts there.
+ * (plan 11g), then those the backend serves. The library's passages are
+ * two kinds, named by their work's form (plan 12.5c; owner: "prose and
+ * poem are very different in terms of category"): `prose`, `poem`. Browse
+ * has a section for each kind with texts there.
  */
 export const TEXT_KINDS = [
 	'practice',
 	'article',
-	'passage',
 	'quote',
+	'prose',
+	'poem',
 	'drill',
 ] as const;
 
@@ -68,7 +71,8 @@ export type TextKind = (typeof TEXT_KINDS)[number];
 
 /**
  * The typing page's query parameters, by name (plan D21, 11d, 11g):
- * `/?kind=article&id=0ca44d28-…,7d1e…&from=2&q=cat`, `/?kind=practice&id=7`.
+ * `/?kind=article&id=0ca44d28-…,7d1e…&from=2&q=cat`, `/?kind=practice&id=7`,
+ * `/?kind=drill&id=7&time=30&seed=482193` (12.4c).
  * `src/utils/typing/typingQuery.ts` reads and writes them.
  */
 export const TYPING_QUERY = {
@@ -79,20 +83,41 @@ export const TYPING_QUERY = {
 	 * articles, separated by commas (11g-2).
 	 */
 	ID: 'id',
-	/** The paragraph a run starts from in its first article, from 1 (plan 11e; owner: 4a). */
+	/**
+	 * The paragraph a run starts from in its first article, from 1 (plan
+	 * 11e; owner: 4a).
+	 */
 	FROM: 'from',
 	/** The search, on whatever kind is shown (plan 11g-3b; D21). */
 	SEARCH: 'q',
+	/**
+	 * A drill's random test, timed: its seconds (plan 12.4c). It or `chunks`
+	 * makes a random test; with neither, the lesson is typed as written.
+	 */
+	TIME: 'time',
+	/** A drill's random test of so many chunks (owner, 12.4c: "chunks"). */
+	CHUNKS: 'chunks',
+	/** The random test's seed: the same seed, the same test (plan 12.4c). */
+	SEED: 'seed',
 } as const;
 
 /**
  * Browse's query parameters, by name (plan 11f; owner: 1a, in the address,
- * so a reload, Back and a shared link keep them): `/browse/?category=world&page=2`.
- * `src/utils/browse/browseQuery.ts` reads and writes them.
+ * so a reload, Back and a shared link keep them):
+ * `/browse/?category=world&page=2`. `src/utils/browse/browseQuery.ts`
+ * reads and writes them.
  */
 export const BROWSE_QUERY = {
+	/** The section shown (plan 12.5i): News when none. */
+	SECTION: 'section',
 	/** The articles' category, one of `ARTICLE_CATEGORIES`; all when none. */
 	CATEGORY: 'category',
+	/** The quotes' author (12.5i): every author's when none. */
+	AUTHOR: 'author',
+	/** The quotes' tag (12.5i): every tag's when none. */
+	TAG: 'tag',
+	/** Prose's or Poems' work (12.5i-2): its passages; the works when none. */
+	WORK: 'work',
 	/** The page of the list, from 1. */
 	PAGE: 'page',
 } as const;

@@ -1,7 +1,10 @@
 // Shapes exchanged with the backend's auth endpoints. Tokens never appear
 // here: they travel as HttpOnly cookies that page code can't read.
 
-/** The signed-in user, mapped from the backend's answer (`mapDTOtoAuthUser`). */
+/**
+ * The signed-in user, mapped from the backend's answer
+ * (`mapDTOtoAuthUser`).
+ */
 export interface AuthUser {
 	id: string;
 	email: string;
