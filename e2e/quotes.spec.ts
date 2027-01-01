@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { APP_SETTING } from '../src/constants/keys';
 import { TYPING_QUERY } from '../src/constants/routes';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
+import fr from '../src/i18n/fr/common.json' with { type: 'json' };
 import { clickNext } from './support/home';
 import {
 	stubAnonymousVisitor,
@@ -51,6 +53,41 @@ test.beforeEach(async ({ page }) => {
 	await stubQuote(page);
 	await stubRandomQuotes(page);
 });
+
+// the toolbar's Length where its line is narrower than it, open (12.13b:
+// French at 320 px, 333 to 360 px of box on a 288 px line): it wraps in its
+// box, the page never scrolling sideways (it did by 29 and 56 px, measured)
+for (const style of ['classic', 'modern']) {
+	test(`the Length choice open on a 320 px French page wraps, never scrolling sideways, in ${style} (12.13b)`, async ({
+		page,
+	}) => {
+		await page.addInitScript(
+			([key, visualStyle]) =>
+				localStorage.setItem(key, JSON.stringify({ visualStyle })),
+			[APP_SETTING, style]
+		);
+		await page.setViewportSize({ width: 320, height: 640 });
+		await page.goto('/fr/?kind=quote');
+		await expect.poll(() => drawnText(page)).toBe(FRENCH.text);
+		const length = page.getByRole('group', { name: fr.TYPING.SETTING_LENGTH });
+
+		await length.getByRole('button').first().click();
+
+		await expect(
+			length.getByRole('button', {
+				name: fr.TYPING.LENGTH_LONG,
+				exact: true,
+			})
+		).toBeVisible();
+		const box = await length.boundingBox();
+		expect(box!.x + box!.width).toBeLessThanOrEqual(320 - 16);
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth - window.innerWidth
+			)
+		).toBe(0);
+	});
+}
 
 test('choosing Quotes types a random quote, its id written in, credited above the text', async ({
 	page,
