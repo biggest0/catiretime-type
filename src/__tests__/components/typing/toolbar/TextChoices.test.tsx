@@ -1,9 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import {
+	stubLayout,
+	stubResizeObserver,
+} from '@/__tests__/helpers/layoutStubs';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { PageBarSlot } from '@/components/layout/header/PageBar';
 import type { Credit } from '@/components/typing/content/AttributionLine';
@@ -710,21 +714,25 @@ describe("TextChoices, the text's line with a choice at its start (plan 12.5f)",
 });
 
 /**
- * Makes the window as wide as 1024 px or more, or narrower, for the
- * queries the row reads (`matchMedia`).
+ * Lays the bar's row out as a browser would, as far as the choices need:
+ * the row as wide as given, each item in it 80 px (the search 0, as on a
+ * phone, where it's hidden), the choices' stand-in as wide as given.
  *
- * @param wide - Whether the window is 1024 px wide or more.
+ * @param rowWidth - The row's width.
+ * @param choicesWidth - The choices' width.
  */
-function windowWide(wide: boolean) {
-	vi.spyOn(window, 'matchMedia').mockImplementation(
-		(query: string) =>
-			({
-				matches: wide && query === '(min-width: 64rem)',
-				media: query,
-				addEventListener: () => {},
-				removeEventListener: () => {},
-			}) as unknown as MediaQueryList
-	);
+function layRowOut(rowWidth: () => number, choicesWidth: number) {
+	stubLayout((element) => {
+		const box = (width: number) => ({ left: 0, top: 0, width, height: 36 });
+		if (element.hasAttribute('data-toolbar-row')) return box(rowWidth());
+		if (element.querySelector('[data-testid="choice"]')) {
+			return box(choicesWidth);
+		}
+		if (element.parentElement?.hasAttribute('data-toolbar-row')) {
+			return box(element.getAttribute('role') === 'search' ? 0 : 80);
+		}
+		return box(0);
+	});
 }
 
 /**
@@ -741,7 +749,11 @@ function renderWithChoices() {
 				search={null}
 				addressOf={addressOf}
 				onSearch={() => {}}
-				choices={<button type="button">Paragraphs 2</button>}
+				choices={
+					<button type="button" data-testid="choice">
+						Paragraphs 2
+					</button>
+				}
 			/>
 		</>,
 		{ route: '/?kind=article' }
@@ -749,13 +761,36 @@ function renderWithChoices() {
 	return screen.getByRole('button', { name: 'Paragraphs 2' });
 }
 
-describe("TextChoices, the kind's own choices (owner, 12.13: in the toolbar)", () => {
+/**
+ * Whether the choices are on their own line under the bar, above the
+ * text's line.
+ *
+ * @param choices - The choices' stand-in.
+ * @returns Whether they are.
+ */
+function onTheLineBelow(choices: HTMLElement) {
+	const line = screen.getByText(
+		en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
+	);
+	return (
+		!headerBar().contains(choices) &&
+		Boolean(
+			choices.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING
+		) &&
+		// a line of their own: the text's line isn't in it
+		!choices.parentElement?.contains(line)
+	);
+}
+
+describe('TextChoices, the kind\'s own choices (owner, 12.13a: "Row where it fits")', () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
 	});
 
-	it('draws them in the header\'s bar from 1024 px, after the search, before the gear (owner: "Bar from 1024")', () => {
-		windowWide(true);
+	it("draws them in the bar's row where they fit, after the search, before the gear, 8 px after it as the search after the kind (gap-2)", () => {
+		// the row leaves 343 - 80 - 80 = 183 px (no gap in jsdom)
+		layRowOut(() => 343, 150);
 
 		const choices = renderWithChoices();
 
@@ -769,21 +804,30 @@ describe("TextChoices, the kind's own choices (owner, 12.13: in the toolbar)", (
 		expect(
 			choices.compareDocumentPosition(gear) & Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
+		// the row's own gap, nothing more (ml-2 made it 16 px)
+		expect(choices.parentElement).not.toHaveClass('ml-2');
+		expect(choices.parentElement?.parentElement).toHaveClass('gap-2');
 	});
 
-	it("draws them under the bar below 1024 px, on their own line above the text's line", () => {
-		windowWide(false);
+	it("draws them under the bar where they don't fit, on their own line above the text's line", () => {
+		layRowOut(() => 343, 200);
 
-		const choices = renderWithChoices();
+		expect(onTheLineBelow(renderWithChoices())).toBe(true);
+	});
 
-		expect(headerBar()).not.toContainElement(choices);
-		const line = screen.getByText(
-			en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
-		);
-		expect(
-			choices.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING
-		).toBeTruthy();
-		// a line of their own: the text's line isn't in it
-		expect(choices.parentElement).not.toContainElement(line);
+	it('moves them into the row when the room grows, and back out when it shrinks', () => {
+		let rowWidth = 300;
+		layRowOut(() => rowWidth, 150);
+		const { resizeAll } = stubResizeObserver();
+
+		expect(onTheLineBelow(renderWithChoices())).toBe(true);
+
+		rowWidth = 400;
+		act(() => resizeAll());
+		expect(headerBar()).toContainElement(screen.getByTestId('choice'));
+
+		rowWidth = 300;
+		act(() => resizeAll());
+		expect(onTheLineBelow(screen.getByTestId('choice'))).toBe(true);
 	});
 });

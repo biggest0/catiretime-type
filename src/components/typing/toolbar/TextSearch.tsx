@@ -93,8 +93,10 @@ export default function TextSearch({
 				onSubmit(cleanSearch(draft));
 			}}
 			className={cn(
-				'relative min-w-0 items-center md:flex md:w-80',
-				// across the row on a phone only: from md it keeps its width
+				'relative min-w-0 items-center md:flex md:w-80 md:shrink-0',
+				// across the row on a phone only: from md it keeps its width, never
+				// squeezed by the kind's choices beside it (which measure the room
+				// it leaves: useChoicesPlace)
 				shownOnPhone ? 'flex max-md:flex-1' : 'max-md:hidden'
 			)}
 		>

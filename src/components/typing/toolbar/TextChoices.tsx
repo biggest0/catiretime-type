@@ -19,7 +19,7 @@ import {
 	SelectValue,
 } from '@/components/ui/Select';
 import { PARENT_SITE } from '@/constants/site';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useChoicesPlace } from '@/hooks/useChoicesPlace';
 import { typesCharacter } from '@/hooks/useTypeToFocus';
 import { cn } from '@/lib/utils';
 import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
@@ -94,14 +94,11 @@ interface TextChoicesProps {
 	lineStart?: ReactNode;
 	/**
 	 * The kind's choices for its texts (12.13: News' paragraphs): in the
-	 * header's bar after the search from 1024 px, on their own line above
-	 * the text's line below that.
+	 * header's bar's row where they fit, after the search, else on their own
+	 * line above the text's line.
 	 */
 	choices?: ReactNode;
 }
-
-/** From this width the kind's choices fit in the bar (12.13a, measured). */
-const LG_UP = '(min-width: 64rem)';
 
 /**
  * The row of choices (plan D21, 11g-3a, 11g-3b), in the header's bar
@@ -156,12 +153,15 @@ const LG_UP = '(min-width: 64rem)';
  *
  * **The kind's choices for its texts** (`choices`, owner, 12.13: "if news is
  * selected, it should have another selection bar there"; News' paragraphs,
- * `ParagraphsChoice`) go in the bar after the search from 1024 px, where
- * every kind's fit in both languages and styles (measured: a drill's need
- * 578 to 624 px, and the bar has 731 to 753 there); below 1024 px on their
- * own line in the page, above the text's line, wrapping on a phone (owner,
- * 12.13: "Bar from 1024, line below"). One of them is drawn, where the width
- * puts it (`useMediaQuery`), so no copy is left hidden in the page.
+ * `ParagraphsChoice`) go in the bar's row after the search, 8 px after it as
+ * it is after the kind (the row's gap), **wherever their closed box fits**
+ * (owner, 12.13a: "Row where it fits"; `useChoicesPlace`, measured on the
+ * screen: News' from 768 px in every language and style, in English on most
+ * phones), else on their own line in the page, above the text's line. One
+ * copy is drawn, where the room puts it. Opened wider than the row leaves
+ * them, they take the row (`ToolbarChoice`'s `data-takes-row`, which the row
+ * reads: its other items hidden until they close), as the phone's search
+ * does; the phone's search, open, hides them in the row.
  *
  * @param props.kind - The kind of the text shown.
  * @param props.search - The search on.
@@ -197,8 +197,12 @@ export default function TextChoices({
 	const openRef = useRef<HTMLButtonElement>(null);
 	// a kind with its own choices has no search (12.5e)
 	const searchable = options === undefined;
-	// the kind's choices for its texts: in the bar from 1024 px (12.13a)
-	const choicesInBar = useMediaQuery(LG_UP);
+	// the kind's choices for its texts: in the row where they fit (12.13a)
+	// elements as state, set by their refs: the row is drawn a render later
+	// (the header's bar), and the choices' box moves (useChoicesPlace)
+	const [row, setRow] = useState<HTMLDivElement | null>(null);
+	const [choicesBox, setChoicesBox] = useState<HTMLDivElement | null>(null);
+	const choicesInRow = useChoicesPlace(row, choicesBox);
 	// on a phone, the field takes the row while open or with a search on
 	const searchShown = searchable && (open || search !== null);
 
@@ -260,7 +264,13 @@ export default function TextChoices({
 	return (
 		<>
 			<PageBar>
-				<div className="flex items-center gap-2">
+				{/* a toolbar's row (data-toolbar-row): a choice opened too wide
+				    for it takes it (data-takes-row), the rest hidden meanwhile */}
+				<div
+					ref={setRow}
+					data-toolbar-row=""
+					className="flex items-center gap-2 [&:has([data-takes-row])>:not(:has([data-takes-row]))]:hidden"
+				>
 					<div className={cn(searchShown && 'max-md:hidden')}>
 						<Select
 							items={KINDS.map((option) => ({
@@ -320,9 +330,19 @@ export default function TextChoices({
 						// the kind's own choices, shrinking with the row on a phone
 						<div className="flex min-w-0">{options}</div>
 					)}
-					{/* the kind's choices for its texts, from 1024 px (12.13a) */}
-					{choices && choicesInBar && (
-						<div className="ml-2 flex items-center">{choices}</div>
+					{/* the kind's choices for its texts, where they fit (12.13a):
+					    the row's gap before them, as before the search; hidden
+					    while the phone's search takes the row */}
+					{choices && choicesInRow && (
+						<div
+							ref={setChoicesBox}
+							className={cn(
+								'flex items-center',
+								searchShown && 'max-md:hidden'
+							)}
+						>
+							{choices}
+						</div>
 					)}
 					<div
 						className={cn(
@@ -356,10 +376,13 @@ export default function TextChoices({
 			    centres the text in the room left; on a phone as before, so the
 			    text stays above the keyboard */}
 			<div className="mb-6 md:mb-18">
-				{/* the kind's choices for its texts below 1024 px: a line of
-				    their own above the text's line, wrapping on a phone */}
-				{choices && !choicesInBar && (
-					<div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+				{/* the kind's choices for its texts where the row hasn't the
+				    room: a line of their own above the text's line */}
+				{choices && !choicesInRow && (
+					<div
+						ref={setChoicesBox}
+						className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2"
+					>
 						{choices}
 					</div>
 				)}
