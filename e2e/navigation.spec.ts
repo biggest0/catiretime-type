@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { SITE_NAME } from '../src/constants/site';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
@@ -319,8 +319,38 @@ async function brandRow(page: Page) {
 /** A box's vertical middle. */
 const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
 
+/**
+ * Checks the menu's top row: its close button at the panel's left, inside
+ * its 16 px padding, where the menu button was (owner, 12.5j-1: 1a), the
+ * theme toggle at the row's other end.
+ *
+ * @param menu - The open menu.
+ */
+async function expectCloseFirst(menu: Locator) {
+	// once it's still: the panel slides in (200 ms), and two boxes read
+	// during the slide are from two moments (language.spec.ts's way)
+	await expect(menu).not.toHaveAttribute('data-starting-style');
+	await expect
+		.poll(() =>
+			menu.evaluate((panel) => panel.getAnimations({ subtree: true }).length)
+		)
+		.toBe(0);
+	const panel = (await menu.boundingBox())!;
+	const close = (await menu
+		.getByRole('button', { name: en.COMMON.CLOSE })
+		.boundingBox())!;
+	const theme = (await menu
+		.getByRole('button', { name: en.THEME.SWITCH_TO_DARK })
+		.boundingBox())!;
+	expect(Math.round(close.x - panel.x)).toBe(16);
+	// at the row's other end: 16 px in, with the edge line's 1 px from md
+	const themeGap = panel.x + panel.width - (theme.x + theme.width);
+	expect(themeGap).toBeGreaterThanOrEqual(16);
+	expect(themeGap).toBeLessThanOrEqual(17.5);
+}
+
 test.describe('the menu button and panel', () => {
-	test('on a desktop the button starts the brand row, the lines alone, and the panel is at the right edge (owner, 0.7.1)', async ({
+	test('on a desktop the button starts the brand row, the lines alone, and the panel is at the left edge, its close button first (owner, 0.7.1, 12.5j-1)', async ({
 		page,
 	}) => {
 		await page.setViewportSize({ width: 1280, height: 720 });
@@ -343,14 +373,18 @@ test.describe('the menu button and panel', () => {
 			name: en.NAVIGATION.MENU_LABEL,
 		});
 		await expect(menu).toBeVisible();
-		// the Sheet's own side panel: 24rem wide at the right, its edge line
+		// the Sheet's own side panel: 24rem wide at the left, under the
+		// button (owner, 12.5j-1: "it should come from left side not right
+		// side"), its edge line on its right
 		await expect
 			.poll(async () => {
 				const panel = await menu.boundingBox();
-				return [Math.round(panel!.x + panel!.width), Math.round(panel!.width)];
+				return [Math.round(panel!.x), Math.round(panel!.width)];
 			})
-			.toEqual([1280, 384]);
-		await expect(menu).toHaveCSS('border-left-width', '1px');
+			.toEqual([0, 384]);
+		await expect(menu).toHaveCSS('border-right-width', '1px');
+		await expect(menu).toHaveCSS('border-left-width', '0px');
+		await expectCloseFirst(menu);
 	});
 
 	test('on a phone the button starts the brand row, the lines alone, the account icon ends it, and the panel takes the screen', async ({
@@ -379,8 +413,11 @@ test.describe('the menu button and panel', () => {
 		await expect
 			.poll(async () => Math.round((await menu.boundingBox())!.width))
 			.toBe(375);
-		// the whole screen: a side panel's edge line would show down its left
+		// the whole screen: a side panel's edge line would show down its
+		// right
+		await expect(menu).toHaveCSS('border-right-width', '0px');
 		await expect(menu).toHaveCSS('border-left-width', '0px');
+		await expectCloseFirst(menu);
 	});
 
 	test('it stays open when the window widens past md, as the side panel, and focus goes back to the button shown', async ({
