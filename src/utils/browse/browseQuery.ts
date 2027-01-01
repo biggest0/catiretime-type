@@ -13,9 +13,15 @@ export const BROWSE_PAGE_SIZE = 10;
  * Browse's sections, in the navigator's order (plan 12.5i; owner: 1a, one
  * shown at a time, its name in the address): News first, the one shown
  * when the address names none. Prose and Poems joined in 12.5i-2, Drills
- * join in 12.5i-3.
+ * in 12.5i-3.
  */
-export const BROWSE_SECTIONS = ['news', 'quotes', 'prose', 'poems'] as const;
+export const BROWSE_SECTIONS = [
+	'news',
+	'quotes',
+	'prose',
+	'poems',
+	'drills',
+] as const;
 
 /** One of Browse's sections, by its name in the address. */
 export type BrowseSectionName = (typeof BROWSE_SECTIONS)[number];

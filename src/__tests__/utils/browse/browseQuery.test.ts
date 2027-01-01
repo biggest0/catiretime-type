@@ -91,6 +91,15 @@ describe('readBrowseQuery', () => {
 		expect(read('?author=Mara%20Quill&tag=time')).toEqual(NEWS);
 	});
 
+	it('reads Drills by its name, its page, and no work (plan 12.5i-3)', () => {
+		expect(read('?section=drills&page=2')).toEqual({
+			...NEWS,
+			section: 'drills',
+			page: 2,
+		});
+		expect(read(`?section=drills&work=${WORK}`).work).toBeNull();
+	});
+
 	it('reads Prose and Poems by their names, and a work for them only, by its id (plan 12.5i-2: 1a)', () => {
 		expect(read(`?section=prose&work=${WORK}&page=2`)).toEqual({
 			...NEWS,
@@ -145,6 +154,12 @@ describe('browseQuery', () => {
 			'?section=quotes&author=Mara+Quill&tag=time&page=2'
 		);
 		expect(read(browseQuery(query))).toEqual(query);
+	});
+
+	it("writes Drills' name and its page (plan 12.5i-3)", () => {
+		expect(browseQuery({ section: 'drills', page: 2 })).toBe(
+			'?section=drills&page=2'
+		);
 	});
 
 	it('writes a work after the section, the page last (plan 12.5i-2)', () => {
