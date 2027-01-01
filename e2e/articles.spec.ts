@@ -13,6 +13,7 @@ import {
 	TEST_ARTICLES,
 } from './support/stubApi';
 import { clickNext, homeAddress } from './support/home';
+import { findTabKey } from './support/keyboard';
 import { spaceBetween } from './support/layout';
 
 // An article on the typing page, from its address (plan 11d): loaded in the
@@ -764,6 +765,132 @@ for (const viewport of [
 		expect(headerAfter!.height).toBeCloseTo(rowAfter!.height, 0);
 	});
 }
+
+// News' paragraphs in the toolbar (owner, 12.13: "if news is selected, it
+// should have another selection bar there that lets users pick 1 2 3 4
+// paragraphs"): in the header's bar after the search from 1024 px, the
+// header as tall as before; below that on a line of their own in the page,
+// 8 px above the credit (owner: "Bar from 1024, line below")
+for (const viewport of [
+	{ width: 1280, height: 900 },
+	{ width: 1024, height: 800 },
+	{ width: 768, height: 1024 },
+	{ width: 375, height: 667 },
+]) {
+	test(`News' paragraphs, in the bar from 1024 px, above the credit below it, at ${viewport.width} px; 2 chosen types two (owner, 12.13)`, async ({
+		page,
+	}) => {
+		const tabKey = await findTabKey(page);
+		await stubArticle(page);
+		await page.setViewportSize(viewport);
+		await page.goto(ARTICLE_ADDRESS);
+		await expect(page.getByRole('textbox')).toBeAttached();
+		const banner = page.getByRole('banner');
+		const paragraphs = page.getByRole('group', {
+			name: en.TYPING.SETTING_PARAGRAPHS,
+		});
+		await expect(paragraphs).toBeVisible();
+
+		if (viewport.width >= 1024) {
+			const bar = banner.locator('[data-page-bar]');
+			await expect(
+				bar.getByRole('group', { name: en.TYPING.SETTING_PARAGRAPHS })
+			).toBeVisible();
+			// after the search, the header as tall as with none: 108 px from md
+			const [search, group, header] = await Promise.all([
+				bar.getByRole('search').boundingBox(),
+				paragraphs.boundingBox(),
+				banner.boundingBox(),
+			]);
+			expect(group!.x).toBeGreaterThan(search!.x + search!.width);
+			expect(header!.height).toBeCloseTo(108, 0);
+		} else {
+			await expect(banner.getByRole('group')).toHaveCount(0);
+			const credit = page
+				.getByRole('main')
+				.getByText(`${en.TYPING.CREDIT_FROM} ${PARENT_SITE.name}`, {
+					exact: true,
+				});
+			expect(await spaceBetween(paragraphs, credit)).toBe(8);
+		}
+
+		// closed, 1 shown (owner, 12.13a: "when clicked it'll expand out");
+		// opened by keyboard (WebKit gives a clicked button no focus), focus
+		// on 1, pressed; 2 chosen: it closes showing 2, focus back on it, and
+		// the run takes the article's two paragraphs
+		// the box's first button, open or closed
+		const toggle = paragraphs.getByRole('button').first();
+		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+		await expect(toggle).toHaveAccessibleName(
+			`${en.TYPING.SETTING_PARAGRAPHS} ${en.TYPING.PARAGRAPHS_1}`
+		);
+		await expect(paragraphs.getByRole('button')).toHaveCount(1);
+		expect(await drawnText(page)).not.toContain(TEST_ARTICLE.paragraphs.en[1]);
+		const gear = page.getByRole('button', { name: en.TYPING.SETTINGS });
+		const [closedBox, gearClosed] = await Promise.all([
+			paragraphs.boundingBox(),
+			gear.boundingBox(),
+		]);
+		await toggle.focus();
+		await page.keyboard.press('Enter');
+		const one = paragraphs.getByRole('button', {
+			name: en.TYPING.PARAGRAPHS_1,
+		});
+		await expect(one).toHaveAttribute('aria-pressed', 'true');
+		await expect(one).toBeFocused();
+		// open: wider, as tall, on one line, the gear where it was, the box
+		// before it
+		const [openBox, gearOpen] = await Promise.all([
+			paragraphs.boundingBox(),
+			gear.boundingBox(),
+		]);
+		expect(openBox!.width).toBeGreaterThan(closedBox!.width);
+		expect(openBox!.height).toBeCloseTo(36, 0);
+		expect(gearOpen).toEqual(gearClosed);
+		if (viewport.width >= 1024) {
+			expect(openBox!.x + openBox!.width).toBeLessThan(gearOpen!.x);
+		}
+		await page.keyboard.press(tabKey);
+		await expect(
+			paragraphs.getByRole('button', { name: en.TYPING.PARAGRAPHS_2 })
+		).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(toggle).toHaveAccessibleName(
+			`${en.TYPING.SETTING_PARAGRAPHS} ${en.TYPING.PARAGRAPHS_2}`
+		);
+		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+		await expect(toggle).toBeFocused();
+		await expect
+			.poll(() => drawnText(page))
+			.toContain(TEST_ARTICLE.paragraphs.en[1]);
+	});
+}
+
+// open, a letter typed goes to the text, which starts the run, and closes
+// the choice, focus having left it (useTypeToFocus)
+test("News' paragraphs: a letter typed while open goes to the text and closes them (owner, 12.13a)", async ({
+	page,
+}) => {
+	await stubArticle(page);
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto(ARTICLE_ADDRESS);
+	await expect(page.getByRole('textbox')).toBeAttached();
+	const paragraphs = page.getByRole('group', {
+		name: en.TYPING.SETTING_PARAGRAPHS,
+	});
+	const toggle = paragraphs.getByRole('button').first();
+	await toggle.focus();
+	await page.keyboard.press('Enter');
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+	await page.keyboard.type(TEST_ARTICLE.paragraphs.en[0][0]);
+
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+	await expect(page.getByRole('textbox')).toBeFocused();
+	await expect(page.locator('main [data-index="0"]')).toHaveClass(
+		/text-typing-correct/
+	);
+});
 
 // the keyboard shortcuts on the page (owner, 12.11: "in the space between
 // the restart and new text buttons and the footer"; then, "lets space them
