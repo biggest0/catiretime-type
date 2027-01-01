@@ -340,9 +340,10 @@ describe('HomePage', () => {
 		expect(column).toContainElement(screen.getByRole('textbox'));
 		expect(column).toHaveClass('w-full');
 		expect(column.className).not.toMatch(/max-w-/);
-		expect(section).toHaveClass(
-			'md:min-h-[calc(100svh-var(--header-clearance))]'
-		);
+		// the room <main> has between the header and the footer, from md
+		// (12.5j-4; e2e measures it: no scroll where the window has room)
+		expect(section).toHaveClass('md:flex-1');
+		expect(section!.className).not.toMatch(/min-h-/);
 		// the room under the line, the run in its middle (e2e measures it)
 		const room = screen.getByRole('textbox').closest('.md\\:justify-center');
 		expect(room).toHaveClass('md:flex-1');
