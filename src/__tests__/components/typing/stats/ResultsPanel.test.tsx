@@ -80,6 +80,26 @@ describe('ResultsPanel', () => {
 		expect(valueOf(en.TYPING.RESULT_ACCURACY)).toHaveTextContent('80%');
 	});
 
+	it('keeps the chart under the speed and accuracy in the page, beside the figures from tablet width (owner, 9.3l: 3a; 12.5j-5)', () => {
+		const { container } = renderWithProviders(
+			<ResultsPanel metrics={ONE_MISTAKE()} />
+		);
+
+		// the page's order, a screen reader's and a phone's: the two main
+		// figures, the chart, then the details
+		const chart = screen.getByRole('img', { name: en.TYPING.CHART_LABEL });
+		const follows = (a: Element, b: Element) =>
+			a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
+		expect(follows(valueOf(en.TYPING.RESULT_ACCURACY), chart)).toBeTruthy();
+		expect(follows(chart, valueOf(en.TYPING.RESULT_RAW))).toBeTruthy();
+		// from md a grid: the figures in the first column, the chart in the
+		// second (e2e measures it)
+		expect(container.querySelector('section')).toHaveClass(
+			'md:grid-cols-[2fr_3fr]'
+		);
+		expect(chart).toHaveClass('md:col-start-2', 'md:row-span-5');
+	});
+
 	it('shows the raw speed, the consistency and the time', () => {
 		const metrics = ONE_MISTAKE();
 		renderWithProviders(<ResultsPanel metrics={metrics} />);
