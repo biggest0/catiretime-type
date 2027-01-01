@@ -66,7 +66,8 @@ function savedList<Value>(
  * it (the articles, 11g-2; the quotes, 12.5b; Prose and Poems, 12.5c)
  * reads that kind as nothing seen.
  *
- * @returns The seen texts, e.g. `{ practice: [3, 1], article: ['0ca44d28-…'] }`.
+ * @returns The seen texts, e.g.
+ *   `{ practice: [3, 1], article: ['0ca44d28-…'] }`.
  */
 export function readSeen(): SeenTexts {
 	try {

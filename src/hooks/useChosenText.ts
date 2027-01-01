@@ -91,7 +91,8 @@ function pickPractice(
  *
  * @param request - What the address asks for (`readTextRequest`).
  * @param search - The address's search (`readSearch`), or `null`.
- * @returns The request with its text chosen, e.g. `{ type: 'practice', id: 7 }`.
+ * @returns The request with its text chosen, e.g.
+ *   `{ type: 'practice', id: 7 }`.
  */
 export function useChosenText(
 	request: TextRequest,

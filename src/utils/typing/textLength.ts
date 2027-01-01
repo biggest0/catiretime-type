@@ -23,7 +23,11 @@ export interface TextLengthCount {
  *
  * @param prepared - The text, as `prepareText()` gives it.
  * @returns Its words and characters.
- * @example textLength(prepareText([{ text: 'Le chat dit : non.', breakAfter: 'end' }], 'exact'))
+ * @example
+ *   textLength(prepareText(
+ *     [{ text: 'Le chat dit : non.', breakAfter: 'end' }],
+ *     'exact'
+ *   ))
  *   // { words: 4, characters: 18 }
  */
 export function textLength(prepared: PreparedText): TextLengthCount {
@@ -43,7 +47,11 @@ export function textLength(prepared: PreparedText): TextLengthCount {
  *
  * @param prepared - The text, as `prepareText()` gives it.
  * @returns Its chunks.
- * @example chunkCount(prepareText([{ text: '(a) () d[f]', breakAfter: 'end' }], 'exact'))
+ * @example
+ *   chunkCount(prepareText(
+ *     [{ text: '(a) () d[f]', breakAfter: 'end' }],
+ *     'exact'
+ *   ))
  *   // 3
  */
 export function chunkCount(prepared: PreparedText): number {

@@ -305,7 +305,8 @@ export default function HomePage() {
 	 * test of it, its seed to pick.
 	 *
 	 * @param test - The test, or `null` for the lesson as written.
-	 * @returns Its address, e.g. `{ pathname: '/', search: '?kind=drill&id=7&chunks=25' }`.
+	 * @returns Its address, e.g.
+	 *   `{ pathname: '/', search: '?kind=drill&id=7&chunks=25' }`.
 	 */
 	const testAddress = (test: DrillTest | null) => ({
 		pathname: localePath(PAGE_ROUTES.HOME, language),

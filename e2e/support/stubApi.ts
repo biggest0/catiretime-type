@@ -913,9 +913,9 @@ export async function stubWorks(page: Page): Promise<() => URL[]> {
 /**
  * Answers the passages' random route as the backend does (handoff §22):
  * the first `count` of `TEST_PASSAGES` of the form and language asked, and
- * of the length asked if one is (12.5d), none of those left out, matching the search `q` in the title, the work,
- * the author or the text (letter case ignored); 404 `NO_MATCH` when none
- * is left.
+ * of the length asked if one is (12.5d), none of those left out, matching
+ * the search `q` in the title, the work, the author or the text (letter
+ * case ignored); 404 `NO_MATCH` when none is left.
  *
  * @param page - The test's page.
  * @returns The requests' addresses, in order.

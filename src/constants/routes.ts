@@ -83,7 +83,10 @@ export const TYPING_QUERY = {
 	 * articles, separated by commas (11g-2).
 	 */
 	ID: 'id',
-	/** The paragraph a run starts from in its first article, from 1 (plan 11e; owner: 4a). */
+	/**
+	 * The paragraph a run starts from in its first article, from 1 (plan
+	 * 11e; owner: 4a).
+	 */
 	FROM: 'from',
 	/** The search, on whatever kind is shown (plan 11g-3b; D21). */
 	SEARCH: 'q',
@@ -100,8 +103,9 @@ export const TYPING_QUERY = {
 
 /**
  * Browse's query parameters, by name (plan 11f; owner: 1a, in the address,
- * so a reload, Back and a shared link keep them): `/browse/?category=world&page=2`.
- * `src/utils/browse/browseQuery.ts` reads and writes them.
+ * so a reload, Back and a shared link keep them):
+ * `/browse/?category=world&page=2`. `src/utils/browse/browseQuery.ts`
+ * reads and writes them.
  */
 export const BROWSE_QUERY = {
 	/** The section shown (plan 12.5i): News when none. */

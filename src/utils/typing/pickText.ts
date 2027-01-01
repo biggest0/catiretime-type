@@ -6,7 +6,8 @@
  *
  * @param ids - Every text's id.
  * @param seen - The ids this tab has shown, oldest first.
- * @param random - A number from 0 up to 1 (`Math.random`; tests give their own).
+ * @param random - A number from 0 up to 1 (`Math.random`; tests give
+ *   their own).
  * @returns One of `ids`, e.g. `7`.
  */
 export function pickUnseen<Id>(
@@ -52,7 +53,8 @@ export const MAX_EXCLUDED = 100;
  * random articles (plan 11g-2). Matches the exclusion levels in `pickUnseen`.
  *
  * - 0: Exclude all previously seen articles.
- * - 1: Exclude only the most recently seen article to prevent consecutive repeats.
+ * - 1: Exclude only the most recently seen article to prevent consecutive
+ *   repeats.
  * - 2: Allow all previously seen articles.
  *
  * Articles in the current run are always excluded, regardless of level.

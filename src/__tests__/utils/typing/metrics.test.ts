@@ -17,7 +17,10 @@ const LENIENT: RunOptions = {
 };
 const STRICT: RunOptions = { ...LENIENT, errorMode: 'strict' };
 
-/** A key and when it's pressed, in ms: a character, Backspace or Alt+Backspace. */
+/**
+ * A key and when it's pressed, in ms: a character, Backspace or
+ * Alt+Backspace.
+ */
 type Key = [string, number];
 
 /**
@@ -144,7 +147,8 @@ describe('runMetrics: the numbers', () => {
 		});
 		expect(metrics.accuracy).toBeCloseTo((4 / 6) * 100);
 		expect(metrics.wpmSeries.raw).toEqual([12, 12, 24, 0, 0, 12]);
-		// the raw WPM's average is 10, its spread (population) the square root of 68
+		// the raw WPM's average is 10, its spread (population) the square
+		// root of 68
 		expect(metrics.consistency).toBeCloseTo(100 * (1 - Math.sqrt(68) / 10));
 		expect(metrics.wpmSeries.net).toEqual([12, 12, 12, 9, 7.2, 8]);
 	});

@@ -113,8 +113,9 @@ function sameOptions(a: RunOptions, b: RunOptions): boolean {
  * question). **Once the run is finished, new settings keep it** (owner,
  * 10c: 2: its results stay) and apply from the next run: after
  * `restart()` the run is no longer finished, so the same check starts it
- * again with them, before the old settings' run is shown. Settings are compared field by field; the text by reference, so
- * keep it stable (a constant, or a query's data), or each render restarts.
+ * again with them, before the old settings' run is shown. Settings are
+ * compared field by field; the text by reference, so keep it stable (a
+ * constant, or a query's data), or each render restarts.
  *
  * **A text that grows** (plan 12.5g, a timed test): `grow` is applied to
  * the run after each event, in the reducer, so the window never shows the

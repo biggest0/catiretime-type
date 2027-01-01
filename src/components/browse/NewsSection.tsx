@@ -27,7 +27,10 @@ import {
 import { dateText } from '@/utils/format/dateText';
 import { articleQuery } from '@/utils/typing/typingQuery';
 
-/** The News section's heading `id`: its name in the address, the pager's `#place`. */
+/**
+ * The News section's heading `id`: its name in the address, the pager's
+ * `#place`.
+ */
 const NEWS_ID = 'news';
 
 interface NewsSectionProps {

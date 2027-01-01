@@ -7,7 +7,8 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 
 // Project rules, each defined once and combined per folder below. When two
 // blocks set the same rule for the same file, the later block REPLACES the
-// earlier one, so a block for a narrower folder must repeat every entry it keeps.
+// earlier one, so a block for a narrower folder must repeat every entry it
+// keeps.
 
 /** Imports use the @/ alias, never ./ or ../ paths. */
 const relativeImports = {
@@ -41,7 +42,8 @@ const jsxText = {
 export default defineConfig([
 	globalIgnores(['dist', 'playwright-report', 'test-results']),
 
-	// Vite's react-ts template (v7.3); react-hooks v5 names its flat preset "recommended-latest"
+	// Vite's react-ts template (v7.3); react-hooks v5 names its flat preset
+	// "recommended-latest"
 	{
 		files: ['**/*.{ts,tsx}'],
 		extends: [

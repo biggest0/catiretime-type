@@ -275,7 +275,8 @@ function useListedArticles(
  * (`timedDrillText`), its time limit, and how it grows as it's typed
  * (`growTimedDrill`), for the page to give the run; Next the same way.
  *
- * @param request - What the address asks for, its text chosen (`useChosenText`).
+ * @param request - What the address asks for, its text chosen
+ *   (`useChosenText`).
  * @param options - The paragraphs a run takes, and the search.
  * @returns What to show, e.g. `{ status: 'ready', segments, texts, next }`.
  */

@@ -126,9 +126,9 @@ export type TypingDisplay = Pick<
 >;
 
 /**
- * Display and typing settings, saved under `APP_SETTING`. A new field needs a default
- * and a check in `getAppSetting()`, so a visitor who saved before the field
- * existed still gets a complete object.
+ * Display and typing settings, saved under `APP_SETTING`. A new field
+ * needs a default and a check in `getAppSetting()`, so a visitor who saved
+ * before the field existed still gets a complete object.
  */
 export interface AppSetting {
 	themeMode: ThemeMode;

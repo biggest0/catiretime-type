@@ -91,8 +91,9 @@ function replaceOne(
 
 /**
  * One page's HTML: index.html with its language, title, description,
- * robots directive, addresses and language tags replaced, and its `hreflang` links added
- * after the canonical. Everything else stays as it was.
+ * robots directive, addresses and language tags replaced, and its
+ * `hreflang` links added after the canonical. Everything else stays as it
+ * was.
  *
  * @param template - The built index.html.
  * @param tags - The page's tags.
