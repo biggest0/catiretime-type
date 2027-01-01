@@ -9,6 +9,7 @@ import TypingShortcuts from '@/components/typing/shortcuts/TypingShortcuts';
 import TypingPractice from '@/components/typing/TypingPractice';
 import DrillOptions from '@/components/typing/toolbar/DrillOptions';
 import DrillChunksChoice from '@/components/typing/toolbar/DrillChunksChoice';
+import LengthBandChoice from '@/components/typing/toolbar/LengthBandChoice';
 import ParagraphsChoice from '@/components/typing/toolbar/ParagraphsChoice';
 import TextChoices, {
 	type ShownKind,
@@ -389,8 +390,15 @@ export default function HomePage() {
 							/>
 						) : undefined
 					}
-					// News' paragraphs, in the toolbar (owner, 12.13)
-					choices={kind === 'article' ? <ParagraphsChoice /> : undefined}
+					// each kind's own, in the toolbar (owner, 12.13): News' paragraphs;
+					// the length of quotes, prose and poems, a pick a new text at once
+					choices={
+						kind === 'article' ? (
+							<ParagraphsChoice />
+						) : lengthKind !== null ? (
+							<LengthBandChoice newText={kindAddress(lengthKind, search)} />
+						) : undefined
+					}
 					// how the lesson is typed, in the text's line (owner, 12.5f: 1a)
 					lineStart={
 						request.type === 'drill' ? (

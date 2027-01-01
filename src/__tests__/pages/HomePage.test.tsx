@@ -1656,6 +1656,88 @@ describe('HomePage, a length chosen in the settings (plan 12.5d)', () => {
 	});
 });
 
+/**
+ * Picks a length in the toolbar's Length choice: opened, then the length.
+ *
+ * @param name - The length's name.
+ */
+async function pickLength(name: string) {
+	const group = screen.getByRole('group', { name: en.TYPING.SETTING_LENGTH });
+	await userEvent.click(within(group).getByRole('button', { expanded: false }));
+	await userEvent.click(within(group).getByRole('button', { name }));
+}
+
+describe('HomePage, the length in the toolbar (owner, 12.13)', () => {
+	it('offers the length on Quotes, Prose and Poems, Any shown; none on Practice or News', async () => {
+		const lengthShown = () =>
+			screen.queryByRole('button', {
+				name: `${en.TYPING.SETTING_LENGTH} ${en.TYPING.LENGTH_ANY}`,
+			});
+		servePassages();
+		for (const kind of ['poem', 'prose']) {
+			const { unmount } = renderAt(`/?kind=${kind}`);
+			await screen.findByRole('textbox');
+			expect(lengthShown()).toBeInTheDocument();
+			unmount();
+		}
+		serveQuote();
+		const quote = renderAt('/?kind=quote');
+		await screen.findByRole('textbox');
+		expect(lengthShown()).toBeInTheDocument();
+		quote.unmount();
+
+		const practice = renderAt('/?kind=practice&id=1');
+		expect(
+			screen.queryByRole('group', { name: en.TYPING.SETTING_LENGTH })
+		).not.toBeInTheDocument();
+		practice.unmount();
+		serve({ status: 200 });
+		renderAt(ARTICLE_ADDRESS);
+		await screen.findByRole('textbox');
+		expect(
+			screen.queryByRole('group', { name: en.TYPING.SETTING_LENGTH })
+		).not.toBeInTheDocument();
+	});
+
+	it('a length picked asks at once for a random poem of it, in place of the one the address names (owner, 12.13: "A new text at once")', async () => {
+		const received = servePassages();
+		const { address, drawnText } = renderAt(POEM_ADDRESS);
+		await screen.findByRole('textbox');
+		expect(received.some(({ url }) => url.includes('/random'))).toBe(false);
+
+		await pickLength(en.TYPING.LENGTH_SHORT);
+
+		await waitFor(() =>
+			expect(
+				received
+					.map(({ url }) => new URL(url))
+					.find(({ pathname }) => pathname.endsWith('/random'))
+					?.searchParams.get('length')
+			).toBe('short')
+		);
+		expect(getAppSetting().typing.lengthBand).toBe('short');
+		// the random one written in, typed
+		await waitFor(() => expect(address()).toBe(`?kind=poem&id=${POEM_ID}`));
+		await screen.findByRole('textbox');
+		expect(drawnText()).toContain('The kettle sings,');
+	});
+
+	it('a length no poem has: says so, with Any Length (owner, 12.5d: 3a)', async () => {
+		servePassages();
+		const { status } = renderAt(POEM_ADDRESS);
+		await screen.findByRole('textbox');
+
+		await pickLength(en.TYPING.LENGTH_LONG);
+
+		await waitFor(() =>
+			expect(status()).toHaveTextContent(en.TYPING.NO_LENGTH_POEM)
+		);
+		expect(
+			screen.getByRole('button', { name: en.TYPING.LENGTH_ANY_ACTION })
+		).toBeInTheDocument();
+	});
+});
+
 /** The backend's two lessons (plan 12.5e), in its order. */
 const BACKEND_DRILLS: DrillDTO[] = [
 	{
