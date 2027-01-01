@@ -18,16 +18,6 @@ const testFiles = import.meta.glob<string>(
 	{ query: '?raw', import: 'default', eager: true }
 );
 
-/**
- * The fixed part of a translation: its text up to the first `{{variable}}`.
- *
- * @param text - A translation, e.g. `A tagline by {{parentSite}}`.
- * @returns The text before the variable, e.g. `A tagline by`.
- */
-function fixedPart(text: string): string {
-	return text.split('{{')[0].trim();
-}
-
 /** The values an app of its own changes, and where each one lives. */
 const appValues = [
 	{ value: SITE_NAME, source: 'SITE_NAME in src/constants/site.ts' },
@@ -44,14 +34,6 @@ const appValues = [
 	{
 		value: fr.SEO.HOME.DESCRIPTION,
 		source: 'SEO.HOME.DESCRIPTION in fr/common.json',
-	},
-	{
-		value: fixedPart(en.FOOTER.BRAND_TAGLINE),
-		source: 'FOOTER.BRAND_TAGLINE in en/common.json',
-	},
-	{
-		value: fixedPart(fr.FOOTER.BRAND_TAGLINE),
-		source: 'FOOTER.BRAND_TAGLINE in fr/common.json',
 	},
 ];
 
