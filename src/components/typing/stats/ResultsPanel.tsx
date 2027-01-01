@@ -117,10 +117,12 @@ function MissedChar({ char }: MissedCharProps) {
  * 1a): the speed and the accuracy first, large; then the raw speed, the
  * consistency and the time (owner, 9.3j: the time shows here, not while
  * typing); the characters by how they ended; the characters that got the
- * most wrong keys and the slowest words (owner, 9.3k: 2a). Under the two
- * main figures, the speed and the raw speed second by second (`LineChart`,
- * plan 9.3l; owner: 1a both lines, 2a no hover, 3a here). A run under a
- * second has no figures: it says so.
+ * most wrong keys and the slowest words (owner, 9.3k: 2a). The speed and
+ * the raw speed second by second (`LineChart`, plan 9.3l; owner: 1a both
+ * lines, 2a no hover), under the two main figures on a phone and in the
+ * page's order (3a), beside all the figures from `md`, which are on the
+ * left (owner, 12.5j-5), so the results fit the room the text had. A run
+ * under a second has no figures: it says so.
  *
  * Its own file (`lazy` in `TypingPractice`, loaded at the run's first
  * key): only a finished run needs it. Screen readers hear a summary from

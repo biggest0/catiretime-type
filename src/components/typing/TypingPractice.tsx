@@ -84,8 +84,9 @@ interface TypingPracticeProps {
  * address, 11e, 11g). The row of choices is the page's (11d), drawn in the
  * header's bar (0.7.1), and so is the text's credit, in the text's line at
  * the top of the page (0.7.1). Once the run is finished, its results take
- * the text's place (`ResultsPanel`; owner, 9.3k: 1a), above the bar, full;
- * the field stays, so focus keeps its place and Esc still restarts. Esc or
+ * the text's place (`ResultsPanel`; owner, 9.3k: 1a) and the bar goes
+ * (owner, 12.5j-5: the typing is done), Restart 40 px under them; the
+ * field stays, so focus keeps its place and Esc still restarts. Esc or
  * Restart starts again; after Restart, focus goes back to the field so the
  * next key types.
  *

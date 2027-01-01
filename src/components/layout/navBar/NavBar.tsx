@@ -15,7 +15,8 @@ const MD_UP = '(min-width: 48rem)';
  * starting with the menu button (owner, 0.7.1), and the menu, whose open
  * state lives here. `relative` is the anchor for the desktop wordmark, which
  * is centred on the whole row; the line under the row is the header's
- * bottom edge.
+ * bottom edge, or, on a page that fills the bar under it (`PageBarSlot`),
+ * the line between the two (the bar has none, 12.5j-2).
  *
  * @returns The top row and the menu.
  */

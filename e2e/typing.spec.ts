@@ -19,8 +19,9 @@ const BREAK_MARK = '\u21b5';
 
 /**
  * Reads the text to type off the page (every drawn character in order), so
- * the sample can change without this test: `sampleText.ts` imports with
- * `@/`, which the e2e type check can't resolve.
+ * the text can change without this test: `practiceTexts.ts` (the Practice
+ * texts, since 11g) imports with `@/`, which the e2e type check can't
+ * resolve.
  *
  * @param page - The home page.
  * @returns The text, one string per line (split where Enter is typed).

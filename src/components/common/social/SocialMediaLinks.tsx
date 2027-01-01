@@ -20,7 +20,7 @@ interface SocialMediaLinksProps {
 /**
  * A row of icon links to Çatire's social profiles, each opening in a new
  * tab and named for screen readers ("Instagram"). Used at the bottom of the
- * mobile menu and in the footer.
+ * menu and at the right end of the footer's row.
  *
  * @param props.className - Extra classes for the row (spacing), merged last.
  * @returns The icon links.
