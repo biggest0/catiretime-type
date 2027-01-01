@@ -261,9 +261,6 @@ describe('NavBar menu', () => {
 		// on the home page, this also moves to its French address (plan 4.6,
 		// CK): the same page, so the menu stays
 		await userEvent.click(
-			within(menu).getByRole('button', { name: 'Language' })
-		);
-		await userEvent.click(
 			within(menu).getByRole('button', { name: 'Français' })
 		);
 
