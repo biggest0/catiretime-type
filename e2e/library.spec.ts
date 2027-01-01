@@ -18,12 +18,15 @@ import {
 
 const [FIRST, OTHER, SECOND, POEM] = TEST_PASSAGES;
 
-/** A poem's text as drawn: each line's end a ↵, typed with Enter. */
-const POEM_DRAWN = POEM.paragraphs.join('\n').replaceAll('\n', '↵');
+/**
+ * A poem's text as drawn: each line's end a space, the default since 12.9
+ * (a ↵ with Enter chosen; Enter still typed there either way).
+ */
+const POEM_DRAWN = POEM.paragraphs.join('\n').replaceAll('\n', ' ');
 
-/** A prose passage's text as drawn: a paragraph's end a ↵ too. */
+/** A prose passage's text as drawn: a paragraph's end a space too. */
 const drawnProse = (passage: (typeof TEST_PASSAGES)[number]) =>
-	passage.paragraphs.join('↵');
+	passage.paragraphs.join(' ');
 
 /**
  * The typing page's address for a passage.

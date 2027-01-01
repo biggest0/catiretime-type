@@ -64,19 +64,18 @@ test('a whole run: the sample typed to its end, its results, then Restart', asyn
 	await expect(page.locator('main [data-index]').first()).toBeVisible();
 	const lines = await textToType(page);
 
+	// the bar in its own colour (9.4a: the deep amber, not the link amber it
+	// once shared), read before the first key: it's gone once finished
+	// (12.5j-5), and a line's end a space since 12.9 makes the text one line
+	await expect(page.locator('[data-progress] > div')).toHaveCSS(
+		'background-color',
+		await computedColour(page, 'var(--typing-progress)')
+	);
+
 	// a key every 10 ms: the run lasts over a second, so it's measured
 	for (const [i, line] of lines.entries()) {
 		if (i > 0) await page.keyboard.press('Enter');
 		await page.keyboard.type(line, { delay: 10 });
-		// the bar in its own colour (9.4a: the deep amber, not the link
-		// amber it once shared), read mid-run: it's gone once finished
-		// (12.5j-5)
-		if (i === 0) {
-			await expect(page.locator('[data-progress] > div')).toHaveCSS(
-				'background-color',
-				await computedColour(page, 'var(--typing-progress)')
-			);
-		}
 	}
 
 	const results = page.getByRole('region', { name: en.TYPING.RESULTS });
@@ -184,14 +183,15 @@ test('a setting chosen in one tab reaches the run in another', async ({
 	await stubAnonymousVisitor(other);
 	await other.goto('/');
 	await expect(other.locator('main [data-index]').first()).toBeVisible();
-	// line ends typed with Enter show the return mark
-	await expect(other.locator('main')).toContainText(BREAK_MARK);
+	// line ends a space by default since 12.9: no return mark
+	await expect(other.locator('main')).not.toContainText(BREAK_MARK);
 
 	await page.goto('/');
 	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
-	await page.getByRole('radio', { name: en.TYPING.BREAKS_SPACE }).click();
+	await page.getByRole('radio', { name: en.TYPING.BREAKS_ENTER }).click();
 
-	await expect(other.locator('main')).not.toContainText(BREAK_MARK);
+	// Enter chosen in this tab: the other's run shows the mark
+	await expect(other.locator('main')).toContainText(BREAK_MARK);
 });
 
 test('the settings on a short phone: the top of a tall panel scrolls into view', async ({
@@ -285,7 +285,8 @@ async function finishRun(page: Page) {
 // the results in the room the text had: header, text's line and footer
 // where they were while typing (owner, 12.5j-5: "the visual layout of the
 // header text content and footer will be identical for both"); at 631 px,
-// the least the typing page needs at 1280 (12.5j-4)
+// the least the typing page needs at 1280 with Medium text (12.5j-4; 679
+// with Extra Large, the default since 12.9)
 for (const height of [631, 900]) {
 	test(`the results fit the typing page's 1280 × ${height} window: the figures left of the chart, no bar, 40 px above Restart (owner, 12.5j-5)`, async ({
 		page,

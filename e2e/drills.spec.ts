@@ -50,13 +50,14 @@ function drawnText(page: Page): Promise<string> {
 }
 
 /**
- * A backend lesson as drawn: its paragraphs, a ↵ between them.
+ * A backend lesson as drawn: its paragraphs, a space between them (where
+ * a line ends, the default since 12.9; a ↵ with Enter chosen).
  *
  * @param lesson - One of `TEST_DRILLS`.
  * @returns The text drawn.
  */
 const drawnLesson = (lesson: (typeof TEST_DRILLS)[number]) =>
-	lesson.paragraphs.join('↵');
+	lesson.paragraphs.join(' ');
 
 /**
  * The lesson's dropdown.

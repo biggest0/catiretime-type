@@ -370,7 +370,8 @@ for (const viewport of [
 		await expect(page).toHaveURL(runAddress(TEST_ARTICLE.id, SECOND.id));
 		await expect
 			.poll(() => drawnText(page))
-			.toBe([...TEST_ARTICLE.paragraphs.en, SECOND.paragraphs.en[0]].join('↵'));
+			// a space where a paragraph ends: the default since 12.9
+			.toBe([...TEST_ARTICLE.paragraphs.en, SECOND.paragraphs.en[0]].join(' '));
 
 		// nothing on screen moved as the text arrived: the credit took the
 		// kind's description's place, one line for one (owner, 11d: 1a)
@@ -425,7 +426,7 @@ for (const viewport of [
 		);
 		await expect
 			.poll(() => drawnText(page))
-			.toBe([SECOND.paragraphs.en[1], ...THIRD.paragraphs.en].join('↵'));
+			.toBe([SECOND.paragraphs.en[1], ...THIRD.paragraphs.en].join(' '));
 	});
 }
 
@@ -778,7 +779,8 @@ function scrollRoom(page: Page) {
 
 // the page as tall as the window, header to footer, where the window has
 // the room (owner, 12.5j-4: "fill the browser nicely vertically"; its
-// least height its own, 2a: 631 px at 1280, 537 on a phone, measured)
+// least height its own, 2a: 679 px at 1280 with Extra Large text, the
+// default since 12.9, 631 with Medium, measured)
 for (const viewport of [
 	{ width: 1280, height: 900 },
 	{ width: 1280, height: 720 },
