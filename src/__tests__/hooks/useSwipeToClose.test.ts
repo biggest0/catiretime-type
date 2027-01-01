@@ -36,16 +36,18 @@ function swipe(
 }
 
 describe('useSwipeToClose', () => {
-	it('follows the finger, then closes after a swipe right of more than 100px', () => {
+	// the menu slides in from the left since 12.5j-1 (owner: "it should come
+	// from left side not right side"), so a swipe to the left closes it
+	it('follows the finger, then closes after a swipe left of more than 100px', () => {
 		const onClose = vi.fn();
 		const { result } = renderHook(() => useSwipeToClose(onClose));
 
-		act(() => result.current.touchHandlers.onTouchStart(touchAt(100)));
-		act(() => result.current.touchHandlers.onTouchMove(touchAt(250)));
+		act(() => result.current.touchHandlers.onTouchStart(touchAt(300)));
+		act(() => result.current.touchHandlers.onTouchMove(touchAt(150)));
 		expect(result.current.isDragging).toBe(true);
-		expect(result.current.dragOffset).toBe(150);
+		expect(result.current.dragOffset).toBe(-150);
 
-		act(() => result.current.touchHandlers.onTouchEnd(touchAt(250)));
+		act(() => result.current.touchHandlers.onTouchEnd(touchAt(150)));
 		expect(onClose).toHaveBeenCalledOnce();
 		expect(result.current.isDragging).toBe(false);
 		expect(result.current.dragOffset).toBe(0);
@@ -55,41 +57,47 @@ describe('useSwipeToClose', () => {
 		const onClose = vi.fn();
 		const { result } = renderHook(() => useSwipeToClose(onClose));
 
-		swipe(result, 100, 200);
+		swipe(result, 300, 200);
 
 		expect(onClose).not.toHaveBeenCalled();
 		expect(result.current.dragOffset).toBe(0);
 	});
 
-	it("doesn't follow a drag to the left", () => {
+	it("doesn't follow a drag to the right, or close after one", () => {
 		const onClose = vi.fn();
 		const { result } = renderHook(() => useSwipeToClose(onClose));
 
-		act(() => result.current.touchHandlers.onTouchStart(touchAt(300)));
-		act(() => result.current.touchHandlers.onTouchMove(touchAt(100)));
-
+		act(() => result.current.touchHandlers.onTouchStart(touchAt(100)));
+		act(() => result.current.touchHandlers.onTouchMove(touchAt(300)));
 		expect(result.current.dragOffset).toBe(0);
+
+		act(() => result.current.touchHandlers.onTouchEnd(touchAt(300)));
+		expect(onClose).not.toHaveBeenCalled();
 	});
 
-	it('ignores a touch at the left edge, even after an earlier swipe', () => {
+	it('ignores a swipe from the right edge, even after an earlier swipe', () => {
 		const onClose = vi.fn();
 		const { result } = renderHook(() => useSwipeToClose(onClose));
-		swipe(result, 100, 250);
+		swipe(result, 300, 150);
 		onClose.mockClear();
 
-		// a tap in the browser's back-swipe strip, after the menu reopened
-		act(() => result.current.touchHandlers.onTouchStart(touchAt(10)));
-		act(() => result.current.touchHandlers.onTouchEnd(touchAt(10)));
-
-		expect(onClose).not.toHaveBeenCalled();
+		// a swipe from the strip the browser swipes from (Safari's Forward,
+		// Android's Back), after the menu reopened: K41's case, mirrored
+		const edge = window.innerWidth - 10;
+		act(() => result.current.touchHandlers.onTouchStart(touchAt(edge)));
+		act(() => result.current.touchHandlers.onTouchMove(touchAt(edge - 200)));
 		expect(result.current.isDragging).toBe(false);
+		expect(result.current.dragOffset).toBe(0);
+
+		act(() => result.current.touchHandlers.onTouchEnd(touchAt(edge - 200)));
+		expect(onClose).not.toHaveBeenCalled();
 	});
 
 	it('lets go of the panel, without closing, when the system cancels a swipe', () => {
 		const onClose = vi.fn();
 		const { result } = renderHook(() => useSwipeToClose(onClose));
-		act(() => result.current.touchHandlers.onTouchStart(touchAt(200)));
-		act(() => result.current.touchHandlers.onTouchMove(touchAt(350)));
+		act(() => result.current.touchHandlers.onTouchStart(touchAt(350)));
+		act(() => result.current.touchHandlers.onTouchMove(touchAt(200)));
 
 		// the browser takes the touch over (a system gesture, a second
 		// finger): it sends touchcancel, and no touchend follows
