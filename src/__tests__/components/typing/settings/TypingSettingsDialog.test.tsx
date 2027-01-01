@@ -26,8 +26,23 @@ function renderSettings() {
  * @returns Each key's text.
  */
 function keysShown() {
-	return [...screen.getByRole('dialog').querySelectorAll('kbd')].map(
-		(key) => key.textContent
+	return (
+		[...screen.getByRole('dialog').querySelectorAll('kbd')]
+			// the shortcuts are under Advanced settings, hidden until opened
+			.filter((key) => !key.closest('[hidden]'))
+			.map((key) => key.textContent)
+	);
+}
+
+/**
+ * Opens the advanced settings in the open dialog (12.10): every row but
+ * the general three, and the shortcuts.
+ *
+ * @param language - The page's language, which names the button.
+ */
+async function openAdvanced(language: typeof en = en) {
+	await userEvent.click(
+		screen.getByRole('button', { name: language.TYPING.SETTINGS_ADVANCED })
 	);
 }
 
@@ -52,6 +67,7 @@ describe('TypingSettingsDialog', () => {
 
 	it('opens the settings, named by their title, with the keyboard shortcuts', async () => {
 		await userEvent.click(renderSettings());
+		await openAdvanced();
 
 		const dialog = screen.getByRole('dialog', { name: en.TYPING.SETTINGS });
 		expect(
@@ -60,9 +76,10 @@ describe('TypingSettingsDialog', () => {
 				level: 3,
 			})
 		).toBeInTheDocument();
+		// Esc, Backspace and the word's; no Tab then Enter (owner, 12.9: "we
+		// don't need tab then enter as a shortcut")
 		for (const action of [
 			en.TYPING.SHORTCUT_RESTART,
-			en.TYPING.SHORTCUT_RESTART_BUTTON,
 			en.TYPING.SHORTCUT_DELETE_CHARACTER,
 			en.TYPING.SHORTCUT_DELETE_WORD,
 		]) {
@@ -70,8 +87,6 @@ describe('TypingSettingsDialog', () => {
 		}
 		expect(keysShown()).toEqual([
 			en.TYPING.KEY_ESC,
-			en.TYPING.KEY_TAB,
-			en.TYPING.KEY_ENTER,
 			en.TYPING.KEY_BACKSPACE,
 			en.TYPING.KEY_ALT,
 			en.TYPING.KEY_BACKSPACE,
@@ -82,6 +97,7 @@ describe('TypingSettingsDialog', () => {
 
 	it('puts each description beside its keys where the panel has room, under them where it has not (owner, 10g)', async () => {
 		await userEvent.click(renderSettings());
+		await openAdvanced();
 
 		const shortcuts = screen
 			.getByRole('heading', { name: en.TYPING.SHORTCUTS })
@@ -94,6 +110,7 @@ describe('TypingSettingsDialog', () => {
 
 	it("puts a Mac's keys with the word's description, so the keys' column stays narrow", async () => {
 		await userEvent.click(renderSettings());
+		await openAdvanced();
 
 		const option = within(screen.getByRole('dialog')).getByText(
 			en.TYPING.KEY_OPTION,
@@ -112,6 +129,7 @@ describe('TypingSettingsDialog', () => {
 		await userEvent.click(
 			screen.getByRole('button', { name: fr.TYPING.SETTINGS })
 		);
+		await openAdvanced(fr);
 
 		expect(keysShown()).toContain(fr.TYPING.KEY_ESC);
 		expect(keysShown()).toContain(fr.TYPING.KEY_BACKSPACE);
@@ -123,6 +141,7 @@ describe('TypingSettingsDialog', () => {
 			JSON.stringify({ typing: { errorMode: 'strict' } })
 		);
 		await userEvent.click(renderSettings());
+		await openAdvanced();
 
 		const dialog = screen.getByRole('dialog');
 		expect(
@@ -144,22 +163,26 @@ describe('TypingSettingsDialog', () => {
 		expect(checked(en.TYPING.SETTING_TYPOGRAPHY)).toHaveAccessibleName(
 			en.TYPING.TYPOGRAPHY_RELAXED
 		);
+		// Space by default since 12.9 (owner: "Default for line ends lets do
+		// space instead of enter")
 		expect(checked(en.TYPING.SETTING_LINE_BREAKS)).toHaveAccessibleName(
-			en.TYPING.BREAKS_ENTER
+			en.TYPING.BREAKS_SPACE
 		);
 	});
 
 	it('saves a choice at once, keeping the others (owner, 10b: 2a)', async () => {
 		await userEvent.click(renderSettings());
+		await openAdvanced();
 
+		// Enter: Space is the default since 12.9
 		await userEvent.click(
-			screen.getByRole('radio', { name: en.TYPING.BREAKS_SPACE })
+			screen.getByRole('radio', { name: en.TYPING.BREAKS_ENTER })
 		);
 
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toEqual({
 			errorMode: 'lenient',
 			typography: 'relaxed',
-			lineBreaks: 'space',
+			lineBreaks: 'enter',
 			paragraphsPerRun: 1,
 			lengthBand: 'any',
 			drillMode: 'written',
@@ -170,7 +193,7 @@ describe('TypingSettingsDialog', () => {
 			showLiveWpm: true,
 			showLiveAccuracy: false,
 			visibleLines: 3,
-			fontSize: 'md',
+			fontSize: 'xl',
 			font: 'style',
 		});
 		// still open: a choice doesn't close it
@@ -179,6 +202,7 @@ describe('TypingSettingsDialog', () => {
 
 	it('shows the paragraphs per article run, 1 by default, and saves a choice (plan 11e)', async () => {
 		await userEvent.click(renderSettings());
+		await openAdvanced();
 		const dialog = screen.getByRole('dialog');
 		const group = within(
 			within(dialog).getByRole('region', { name: en.TYPING.SETTING_ARTICLES })
@@ -209,6 +233,7 @@ describe('TypingSettingsDialog', () => {
 
 	it('shows the length of quotes, prose and poems, Any by default, each with its limits, and saves a choice (plan 12.5d)', async () => {
 		await userEvent.click(renderSettings());
+		await openAdvanced();
 		const dialog = screen.getByRole('dialog');
 		const section = within(dialog).getByRole('region', {
 			name: en.TYPING.SETTING_LENGTHS,
@@ -255,6 +280,7 @@ describe('TypingSettingsDialog', () => {
 			JSON.stringify({ typing: { caretStyle: 'block', smoothCaret: false } })
 		);
 		await userEvent.click(renderSettings());
+		await openAdvanced();
 
 		const dialog = screen.getByRole('dialog');
 		expect(
@@ -278,6 +304,7 @@ describe('TypingSettingsDialog', () => {
 
 	it('saves a display choice at once: the caret, smooth or not', async () => {
 		await userEvent.click(renderSettings());
+		await openAdvanced();
 
 		await userEvent.click(
 			screen.getByRole('radio', { name: en.TYPING.CARET_UNDERLINE })
@@ -296,6 +323,7 @@ describe('TypingSettingsDialog', () => {
 
 	it('shows the live figures settings, accuracy off and speed on by default (plan 10e)', async () => {
 		await userEvent.click(renderSettings());
+		await openAdvanced();
 
 		const dialog = screen.getByRole('dialog');
 		const checked = (group: string) =>
@@ -313,6 +341,7 @@ describe('TypingSettingsDialog', () => {
 
 	it('saves the live figures choices at once', async () => {
 		await userEvent.click(renderSettings());
+		await openAdvanced();
 		const group = (name: string) =>
 			within(screen.getByRole('radiogroup', { name }));
 
@@ -332,17 +361,95 @@ describe('TypingSettingsDialog', () => {
 		);
 	});
 
-	it('shows the lines and text size, 3 and medium by default, and saves a choice (plan 10f)', async () => {
+	it('opens on the general settings only: Mistakes, the text size and the live speed (owner, 12.10: "very big and daunting")', async () => {
 		await userEvent.click(renderSettings());
+		const dialog = screen.getByRole('dialog', { name: en.TYPING.SETTINGS });
+
+		// the three, in the accuracy's then the display's order (12.9)
+		const names = within(dialog)
+			.getAllByRole('radiogroup')
+			.map((group) => group.getAttribute('aria-labelledby'))
+			.map((id) => document.getElementById(id!)!.textContent);
+		expect(names).toEqual([
+			en.TYPING.SETTING_ERROR_MODE,
+			en.TYPING.SETTING_FONT_SIZE,
+			en.TYPING.SETTING_LIVE_SPEED,
+		]);
+		// nothing else shown: no section, no font, no shortcuts
+		expect(within(dialog).queryAllByRole('heading', { level: 3 })).toEqual([]);
+		expect(
+			within(dialog).queryByRole('combobox', { name: en.TYPING.SETTING_FONT })
+		).not.toBeInTheDocument();
+		expect(
+			within(dialog).getByRole('button', {
+				name: en.TYPING.SETTINGS_ADVANCED,
+			})
+		).toHaveAttribute('aria-expanded', 'false');
+	});
+
+	it('shows everything else under Advanced settings, in their sections, and hides it again (owner, 12.10: "an advanced setting where it will show everything")', async () => {
+		await userEvent.click(renderSettings());
+		const dialog = screen.getByRole('dialog', { name: en.TYPING.SETTINGS });
+		const advanced = within(dialog).getByRole('button', {
+			name: en.TYPING.SETTINGS_ADVANCED,
+		});
+
+		await userEvent.click(advanced);
+
+		expect(advanced).toHaveAttribute('aria-expanded', 'true');
+		// Display under Accuracy (owner, 12.9), then the rest
+		expect(
+			within(dialog)
+				.getAllByRole('heading', { level: 3 })
+				.map((heading) => heading.textContent)
+		).toEqual([
+			en.TYPING.SETTING_ACCURACY,
+			en.TYPING.SETTING_DISPLAY,
+			en.TYPING.SETTING_ARTICLES,
+			en.TYPING.SETTING_LENGTHS,
+			en.TYPING.SHORTCUTS,
+		]);
+		// the general three still first, the others after them
+		expect(within(dialog).getAllByRole('radiogroup')).toHaveLength(11);
+		expect(
+			within(dialog).getByRole('combobox', { name: en.TYPING.SETTING_FONT })
+		).toBeInTheDocument();
+
+		await userEvent.click(advanced);
+
+		expect(advanced).toHaveAttribute('aria-expanded', 'false');
+		expect(within(dialog).getAllByRole('radiogroup')).toHaveLength(3);
+	});
+
+	it('keeps Advanced open as left while the page stays', async () => {
+		const gear = renderSettings();
+		await userEvent.click(gear);
+		await openAdvanced();
+		await userEvent.keyboard('{Escape}');
+		await waitFor(() =>
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+		);
+
+		await userEvent.click(gear);
+
+		expect(
+			screen.getByRole('button', { name: en.TYPING.SETTINGS_ADVANCED })
+		).toHaveAttribute('aria-expanded', 'true');
+	});
+
+	it('shows the lines and text size, 3 and extra large by default, and saves a choice (plan 10f; Extra Large since 12.9)', async () => {
+		await userEvent.click(renderSettings());
+		await openAdvanced();
 		const group = (name: string) =>
 			within(screen.getByRole('radiogroup', { name }));
 
 		expect(
 			group(en.TYPING.SETTING_LINES).getByRole('radio', { checked: true })
 		).toHaveAccessibleName(en.TYPING.LINES_3);
+		// owner, 12.9: "default for text size, lets do extra large"
 		expect(
 			group(en.TYPING.SETTING_FONT_SIZE).getByRole('radio', { checked: true })
-		).toHaveAccessibleName(en.TYPING.SIZE_MD);
+		).toHaveAccessibleName(en.TYPING.SIZE_XL);
 
 		await userEvent.click(
 			group(en.TYPING.SETTING_LINES).getByRole('radio', {
@@ -351,17 +458,18 @@ describe('TypingSettingsDialog', () => {
 		);
 		await userEvent.click(
 			group(en.TYPING.SETTING_FONT_SIZE).getByRole('radio', {
-				name: en.TYPING.SIZE_XL,
+				name: en.TYPING.SIZE_MD,
 			})
 		);
 
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
-			{ visibleLines: 5, fontSize: 'xl' }
+			{ visibleLines: 5, fontSize: 'md' }
 		);
 	});
 
 	it("lists the fonts by name in a dropdown, the style's own first, and saves a choice (owner, 10g)", async () => {
 		await userEvent.click(renderSettings());
+		await openAdvanced();
 		const font = screen.getByRole('combobox', {
 			name: en.TYPING.SETTING_FONT,
 		});
@@ -393,6 +501,7 @@ describe('TypingSettingsDialog', () => {
 			JSON.stringify({ visualStyle: 'modern' })
 		);
 		await userEvent.click(renderSettings());
+		await openAdvanced();
 
 		expect(
 			screen.getByRole('combobox', { name: en.TYPING.SETTING_FONT })
@@ -410,6 +519,7 @@ describe('TypingSettingsDialog', () => {
 				}) as unknown as MediaQueryList
 		);
 		await userEvent.click(renderSettings());
+		await openAdvanced();
 
 		// smooth is on (the default), but the device's setting wins
 		expect(

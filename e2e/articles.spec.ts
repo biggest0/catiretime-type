@@ -370,7 +370,8 @@ for (const viewport of [
 		await expect(page).toHaveURL(runAddress(TEST_ARTICLE.id, SECOND.id));
 		await expect
 			.poll(() => drawnText(page))
-			.toBe([...TEST_ARTICLE.paragraphs.en, SECOND.paragraphs.en[0]].join('↵'));
+			// a space where a paragraph ends: the default since 12.9
+			.toBe([...TEST_ARTICLE.paragraphs.en, SECOND.paragraphs.en[0]].join(' '));
 
 		// nothing on screen moved as the text arrived: the credit took the
 		// kind's description's place, one line for one (owner, 11d: 1a)
@@ -425,7 +426,7 @@ for (const viewport of [
 		);
 		await expect
 			.poll(() => drawnText(page))
-			.toBe([SECOND.paragraphs.en[1], ...THIRD.paragraphs.en].join('↵'));
+			.toBe([SECOND.paragraphs.en[1], ...THIRD.paragraphs.en].join(' '));
 	});
 }
 
@@ -731,16 +732,16 @@ for (const viewport of [
 			.filter({ has: page.locator('[data-index]') });
 		if (wide) {
 			// from md, the run (the text to Restart) in the middle of the room
-			// under the line, which keeps 72 px at least
-			const [lineBox, text, restart, section] = await Promise.all([
+			// under the line, which keeps 72 px at least, and above the
+			// keyboard shortcuts, 16 px at least (12.11)
+			const [lineBox, text, restart, shortcuts] = await Promise.all([
 				line.boundingBox(),
 				window.boundingBox(),
 				page.getByRole('button', { name: en.TYPING.RESTART }).boundingBox(),
-				page.locator('main > section').boundingBox(),
+				page.getByRole('region', { name: en.TYPING.SHORTCUTS }).boundingBox(),
 			]);
 			const above = text!.y - (lineBox!.y + lineBox!.height) - 72;
-			const below =
-				section!.y + section!.height - 24 - (restart!.y + restart!.height);
+			const below = shortcuts!.y - 16 - (restart!.y + restart!.height);
 			expect(above).toBeGreaterThan(0);
 			expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
 		} else {
@@ -764,6 +765,63 @@ for (const viewport of [
 	});
 }
 
+// the keyboard shortcuts on the page (owner, 12.11: "in the space between
+// the restart and new text buttons and the footer"; then, "lets space them
+// apart a bit more ... How about we centre them instead"): from md at the
+// bottom of the room under the run, on one line centred under the text,
+// 48 px between them, 48 px above the footer; not on a phone, whose own
+// keyboard has no Esc
+for (const viewport of [
+	{ width: 1280, height: 900 },
+	{ width: 375, height: 667 },
+]) {
+	test(`the keyboard shortcuts under Restart, centred, spaced apart, just above the footer, at ${viewport.width} px (owner, 12.11)`, async ({
+		page,
+	}) => {
+		await page.setViewportSize(viewport);
+		await page.goto('/?kind=practice&id=1');
+		await expect(page.getByRole('textbox')).toBeAttached();
+		const shortcuts = page.getByRole('region', { name: en.TYPING.SHORTCUTS });
+
+		if (viewport.width < 768) {
+			await expect(shortcuts).toBeHidden();
+			return;
+		}
+		await expect(shortcuts).toBeVisible();
+		const window = page
+			.locator('main [aria-hidden="true"].overflow-hidden')
+			.filter({ has: page.locator('[data-index]') });
+		const restart = page.getByRole('button', { name: en.TYPING.RESTART });
+		expect(await spaceBetween(restart, shortcuts)).toBeGreaterThanOrEqual(16);
+		// the room every page leaves above the footer: the section's 24 px
+		// and the footer's own 24
+		expect(await spaceBetween(shortcuts, page.getByRole('contentinfo'))).toBe(
+			48
+		);
+		// one line: the first shortcut's keys and the last's on the same row
+		// (read box by box: evaluateAll over these terms hung Firefox's page
+		// in each of three runs, and the run with it, 12.11)
+		const terms = shortcuts.locator('dt');
+		const descriptions = shortcuts.locator('dd');
+		await expect(terms).toHaveCount(3);
+		const [text, first, firstSaid, second, last, lastSaid] = await Promise.all([
+			window.boundingBox(),
+			terms.first().boundingBox(),
+			descriptions.first().boundingBox(),
+			terms.nth(1).boundingBox(),
+			terms.last().boundingBox(),
+			descriptions.last().boundingBox(),
+		]);
+		expect(last!.y).toBeCloseTo(first!.y, 0);
+		// centred under the text: as much room on either side
+		const left = first!.x - text!.x;
+		const right = text!.x + text!.width - (lastSaid!.x + lastSaid!.width);
+		expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
+		// apart: 48 px from one shortcut's description to the next one's keys
+		expect(second!.x - (firstSaid!.x + firstSaid!.width)).toBeCloseTo(48, 0);
+	});
+}
+
 /**
  * How far the page scrolls: its height beyond the window's.
  *
@@ -778,7 +836,9 @@ function scrollRoom(page: Page) {
 
 // the page as tall as the window, header to footer, where the window has
 // the room (owner, 12.5j-4: "fill the browser nicely vertically"; its
-// least height its own, 2a: 631 px at 1280, 537 on a phone, measured)
+// least height its own, 2a: 715 px at 1280 with Extra Large text, the
+// default since 12.9, 667 with Medium, measured with the keyboard
+// shortcuts under the run, 12.11: 679 and 631 until then)
 for (const viewport of [
 	{ width: 1280, height: 900 },
 	{ width: 1280, height: 720 },

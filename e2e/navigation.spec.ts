@@ -6,6 +6,7 @@ import en from '../src/i18n/en/common.json' with { type: 'json' };
 import fr from '../src/i18n/fr/common.json' with { type: 'json' };
 import { stubAnonymousVisitor, stubSignedInVisitor } from './support/stubApi';
 import { homeAddress } from './support/home';
+import { findTabKey } from './support/keyboard';
 import { spaceBetween } from './support/layout';
 
 // Walks the app's pages as a visitor does, in the built app: each page from
@@ -21,6 +22,39 @@ const SIZES = [
 	// below Tailwind's `md`, the brand row's phone version
 	{ name: 'phone', viewport: { width: 375, height: 812 } },
 ];
+
+/**
+ * Whether a box around an element cuts its focus ring: the shell's ring is
+ * drawn 2 px outside it, 2 px wide (index.css), and an ancestor that clips
+ * its overflow (up to the menu's panel) must hold all of it.
+ *
+ * @param element - The element, focused.
+ * @returns The clipping ancestor's classes, or `null` when none cuts it.
+ */
+function ringClippedBy(element: Locator): Promise<string | null> {
+	return element.evaluate((el) => {
+		const RING = 4;
+		const box = el.getBoundingClientRect();
+		for (
+			let up = el.parentElement;
+			up && up.getAttribute('role') !== 'dialog';
+			up = up.parentElement
+		) {
+			const style = getComputedStyle(up);
+			if (style.overflowX === 'visible' && style.overflowY === 'visible')
+				continue;
+			const clip = up.getBoundingClientRect();
+			if (
+				box.top - RING < clip.top ||
+				box.bottom + RING > clip.bottom ||
+				box.left - RING < clip.left ||
+				box.right + RING > clip.right
+			)
+				return up.className;
+		}
+		return null;
+	});
+}
 
 /**
  * Opens the menu from the header's menu button shown at this size.
@@ -229,6 +263,83 @@ for (const { name, viewport } of SIZES) {
 for (const { name, viewport } of SIZES) {
 	test.describe(`the menu at ${name} size`, () => {
 		test.use({ viewport });
+
+		test('the language and style rows: each option a Tab stop with its whole ring, the options at the right; a language chosen by keyboard keeps focus (12.8; owner: the ring cut to its sides, F8: focus fell to the page)', async ({
+			page,
+		}) => {
+			const tab = await findTabKey(page);
+			await page.goto('/privacy');
+			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+			const menu = await openMenu(page);
+			const languages = menu.getByRole('group', { name: en.COMMON.LANGUAGE });
+			const styles = menu.getByRole('group', { name: en.THEME.STYLE });
+
+			// every option drawn whole: no box around it cuts its focus ring
+			for (const option of [
+				...(await languages.getByRole('button').all()),
+				...(await styles.getByRole('button').all()),
+			]) {
+				await option.focus();
+				expect(await ringClippedBy(option)).toBeNull();
+			}
+
+			// the options at the row's right end, the name on its left, as the
+			// typing settings' options are (owner, 12.8: "aligned to the right
+			// like how the type settings align their options so its consistent
+			// throughout the site"): both rows' tracks end at the same place
+			// measured once the panel is still, both rows in one frame: on a
+			// phone the whole panel slides in
+			await expect(menu).not.toHaveAttribute('data-starting-style');
+			await expect
+				.poll(() =>
+					menu.evaluate(
+						(panel) => panel.getAnimations({ subtree: true }).length
+					)
+				)
+				.toBe(0);
+			const ends = await menu.evaluate((panel) =>
+				[...panel.querySelectorAll('[role="group"]')].map((group) => {
+					const track = group.lastElementChild!.getBoundingClientRect();
+					const box = group.getBoundingClientRect();
+					const pad = parseFloat(getComputedStyle(group).paddingRight);
+					return { track: track.right, row: box.right - pad };
+				})
+			);
+			expect(ends).toHaveLength(2);
+			for (const end of ends) expect(end.track).toBeCloseTo(end.row, 0);
+			expect(ends[0].track).toBeCloseTo(ends[1].track, 0);
+
+			// by keyboard, from English to Français, then Enter
+			await languages.getByRole('button', { name: 'English' }).focus();
+			await page.keyboard.press(tab);
+			// the dialog by its role: its name is French after the switch
+			const french = page
+				.getByRole('dialog')
+				.getByRole('button', { name: 'Français' });
+			await expect(french).toBeFocused();
+			await page.keyboard.press('Enter');
+
+			await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+			await expect(french).toHaveAttribute('aria-pressed', 'true');
+			// still there a moment later: an inert list took it away in 300 ms
+			await page.waitForTimeout(500);
+			await expect(french).toBeFocused();
+
+			// and on a page with an address per language, where the switch
+			// moves to the French address too (the typing page's, back in
+			// English first: its address decides)
+			await page.goto('/?kind=practice&id=1');
+			const homeMenu = await openMenu(page);
+			await homeMenu
+				.getByRole('group', { name: en.COMMON.LANGUAGE })
+				.getByRole('button', { name: 'English' })
+				.focus();
+			await page.keyboard.press(tab);
+			await page.keyboard.press('Enter');
+			await expect(page).toHaveURL(/\/fr\/\?kind=practice&id=1$/);
+			await page.waitForTimeout(500);
+			await expect(french).toBeFocused();
+		});
 
 		test('the header has no page links of its own', async ({ page }) => {
 			await stubSignedInVisitor(page);

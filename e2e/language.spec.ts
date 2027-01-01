@@ -13,7 +13,7 @@ import {
 	stubSignedInVisitor,
 	TEST_ARTICLE,
 } from './support/stubApi';
-import { homeAddress } from './support/home';
+import { homeAddress, openAdvanced } from './support/home';
 
 // index.html starts as <html lang="en">. A page with an address per
 // language (the home page: `/` in English, `/fr/` in French) takes its
@@ -240,9 +240,11 @@ test("the menu's language row translates the page, menu included", async ({
 	await page.getByRole('button', { name: en.NAVIGATION.MENU }).click();
 	const menu = page.getByRole('dialog');
 
-	// "Language" unfolds the languages beside it
-	await menu.getByRole('button', { name: 'Language' }).click();
-	await menu.getByRole('button', { name: 'Français' }).click();
+	// the languages beside "Language", as the styles beside "Style" (12.8)
+	await menu
+		.getByRole('group', { name: en.COMMON.LANGUAGE })
+		.getByRole('button', { name: 'Français' })
+		.click();
 
 	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
 	await expect(page).toHaveURL(homeAddress('fr'));
@@ -251,7 +253,7 @@ test("the menu's language row translates the page, menu included", async ({
 		menu.getByRole('link', { name: fr.NAVIGATION.TYPE })
 	).toBeVisible();
 	await expect(
-		menu.getByRole('button', { name: fr.COMMON.LANGUAGE })
+		menu.getByRole('group', { name: fr.COMMON.LANGUAGE })
 	).toBeVisible();
 });
 
@@ -835,6 +837,8 @@ for (const visualStyle of ['classic', 'modern'] as const) {
 			await page.evaluate(() => document.fonts.ready);
 			await page.getByRole('button', { name: words.TYPING.SETTINGS }).click();
 			const dialog = page.getByRole('dialog', { name: words.TYPING.SETTINGS });
+			// the lengths under Advanced settings (12.10)
+			await openAdvanced(page, words);
 			await expect(dialog).toBeVisible();
 
 			const { rows, past } = await dialog
@@ -879,6 +883,8 @@ test(`the typing settings fit at ${NARROWEST} px in French Classic`, async ({
 	await page.getByRole('button', { name: fr.TYPING.SETTINGS }).click();
 	const dialog = page.getByRole('dialog', { name: fr.TYPING.SETTINGS });
 	await expect(dialog).toBeVisible();
+	// every row measured: Advanced open, its button too (12.10)
+	await openAdvanced(page, fr);
 	// measured in the page's own fonts: the fallbacks have other widths
 	await page.evaluate(() => document.fonts.ready);
 

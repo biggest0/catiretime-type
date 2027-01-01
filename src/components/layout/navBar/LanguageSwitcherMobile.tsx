@@ -1,74 +1,50 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { PressedChoice } from '@/components/common/form/PressedChoice';
+import { useLanguage } from '@/hooks/useLanguage';
 import { useLanguageSwitch } from '@/hooks/useLanguageSwitch';
 import { LANGUAGES } from '@/i18n/languages';
-import type { Language } from '@/i18n/types';
-import { cn } from '@/lib/utils';
+
+interface LanguageSwitcherMobileProps {
+	className?: string;
+}
 
 /**
- * The mobile menu's language row: "Language" unfolds the languages beside
- * it, each named in its own language; the current one is underlined and
- * pressed (`aria-pressed`). Choosing one switches the UI language, which
- * i18next saves (`useLanguageSwitch`: on a page with an address per
- * language, it moves to that language's address too), and folds the list
- * away. An inline disclosure rather than
- * a popup menu, so it stays in the menu's flow.
+ * The menu's language row: a "Language" label and a button per language,
+ * each named in its own language (its `lang`), the current one pressed and
+ * marked as a current item, drawn as the style row is (`PressedChoice`;
+ * owner, 12.8: "the language and style are very similar in usage, but
+ * visually displayed differently, lets make it consistent"). Choosing one
+ * switches the UI language, which i18next saves (`useLanguageSwitch`: on a
+ * page with an address per language, it moves to that language's address
+ * too), and focus stays on it.
  *
+ * Until 12.8 "Language" unfolded the languages beside it, and folded them
+ * away once one was chosen: the folded list was `inert` (K40), and the
+ * button focused in it lost focus to the page (F8), its box clipping the
+ * focus ring to its sides.
+ *
+ * @param props.className - Extra classes for the whole row, merged last.
  * @returns The language row.
  */
-export function LanguageSwitcherMobile() {
-	const { i18n, t } = useTranslation();
+export function LanguageSwitcherMobile({
+	className,
+}: LanguageSwitcherMobileProps) {
+	const { t } = useTranslation();
+	const language = useLanguage();
 	const switchLanguage = useLanguageSwitch();
-	const [isExpanded, setIsExpanded] = useState(false);
-
-	/** @param code - The language to switch to. */
-	const changeLanguage = (code: Language) => {
-		switchLanguage(code);
-		setIsExpanded(false);
-	};
 
 	return (
-		<div className="flex items-center rounded-md px-4 text-foreground-secondary transition-colors hover:bg-muted">
-			<button
-				type="button"
-				aria-expanded={isExpanded}
-				onClick={() => setIsExpanded(!isExpanded)}
-				className="mr-4 cursor-pointer py-2"
-			>
-				{t('COMMON.LANGUAGE')}
-			</button>
-
-			{/* Folded, the list is 0px wide and transparent; inert also takes
-			    its buttons out of the keyboard order and away from screen
-			    readers, which would otherwise reach them unseen (K40). */}
-			<div
-				inert={!isExpanded}
-				className={cn(
-					'flex overflow-hidden transition-all duration-300',
-					isExpanded ? 'opacity-100' : 'max-w-0 opacity-0'
-				)}
-			>
-				{LANGUAGES.map(({ code, name }) => {
-					const isCurrent = i18n.resolvedLanguage === code;
-					return (
-						<button
-							key={code}
-							type="button"
-							lang={code}
-							aria-pressed={isCurrent}
-							onClick={() => changeLanguage(code)}
-							className={cn(
-								'px-4 py-2 whitespace-nowrap transition-colors',
-								// underlined or bold (the style's choice)
-								isCurrent ? 'current-item' : 'cursor-pointer hover:text-brand'
-							)}
-						>
-							{name}
-						</button>
-					);
-				})}
-			</div>
-		</div>
+		<PressedChoice
+			label={t('COMMON.LANGUAGE')}
+			options={LANGUAGES.map(({ code, name }) => ({
+				value: code,
+				label: name,
+				lang: code,
+			}))}
+			value={language}
+			onChoose={switchLanguage}
+			className={className}
+		/>
 	);
 }

@@ -106,6 +106,20 @@ describe('HomePage', () => {
 		}
 	});
 
+	it('shows the keyboard shortcuts after the run, Restart before them (owner, 12.11)', () => {
+		renderHome();
+
+		const shortcuts = screen.getByRole('region', {
+			name: en.TYPING.SHORTCUTS,
+		});
+		const restart = screen.getByRole('button', { name: en.TYPING.RESTART });
+		// in the page's order: the run, then the shortcuts, then the footer
+		expect(
+			restart.compareDocumentPosition(shortcuts) &
+				Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+	});
+
 	it('shows a Practice text in French', async () => {
 		await i18n.changeLanguage('fr');
 		const { drawnText } = renderHome();
@@ -566,7 +580,10 @@ describe('HomePage, with an article in its address (plan 11d)', () => {
 		expect(
 			screen.getByRole('button', { name: en.TYPING.SETTINGS })
 		).toBeInTheDocument();
-		expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+		expect(screen.queryByRole('textbox')).not.toBeInTheDocument(); // the page's, not the run's: they stay while it loads (12.11)
+		expect(
+			screen.getByRole('region', { name: en.TYPING.SHORTCUTS })
+		).toBeInTheDocument();
 	});
 
 	it("says an article the backend doesn't have wasn't found, with a link to Practice (2a)", async () => {
@@ -846,6 +863,10 @@ describe('HomePage, the language switched around a run (plan 11h)', () => {
 		await screen.findByRole('region', { name: en.TYPING.RESULTS });
 
 		await user.click(screen.getByRole('button', { name: en.TYPING.SETTINGS }));
+		// the paragraphs under Advanced settings (12.10)
+		await user.click(
+			screen.getByRole('button', { name: en.TYPING.SETTINGS_ADVANCED })
+		);
 		await user.click(
 			within(
 				screen.getByRole('radiogroup', { name: en.TYPING.SETTING_PARAGRAPHS })
@@ -1420,8 +1441,11 @@ describe('HomePage, Prose and Poems (plan 12.5c)', () => {
 
 		await screen.findByRole('textbox');
 
-		// each line's end typed with Enter (the default), shown as ↵
-		expect(drawnText()).toBe('The kettle sings,↵The cat replies.↵Nobody asks.');
+		// each line's end a space by default since 12.9 (Enter still taken
+		// there), the line still ending where the poem's does: a break
+		// after each of its first two lines
+		expect(drawnText()).toBe('The kettle sings, The cat replies. Nobody asks.');
+		expect(document.querySelectorAll('main [data-index] + br')).toHaveLength(2);
 		expect(screen.getByText('Small Hours').closest('p')).toHaveTextContent(
 			'Jules Arden, “The Kettle”, Small Hours (1908)'
 		);
@@ -1651,12 +1675,13 @@ function serveDrills(answer: 'ok' | 'fail' | 'hold' = 'ok'): Request[] {
 }
 
 /**
- * A lesson as the surface draws it: its paragraphs, a ↵ between them.
+ * A lesson as the surface draws it: its paragraphs, a space between them
+ * (where a line ends, the default since 12.9; ↵ with Enter chosen).
  *
  * @param paragraphs - The lesson's paragraphs.
  * @returns The text drawn.
  */
-const drawnLesson = (paragraphs: readonly string[]) => paragraphs.join('↵');
+const drawnLesson = (paragraphs: readonly string[]) => paragraphs.join(' ');
 
 /** The lesson's dropdown (plan 12.5e: owner, 1a). */
 const lessonDropdown = () =>

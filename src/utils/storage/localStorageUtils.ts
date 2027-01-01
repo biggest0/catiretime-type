@@ -24,7 +24,9 @@ import {
 const DEFAULT_TYPING: TypingSetting = {
 	errorMode: 'lenient',
 	typography: 'relaxed',
-	lineBreaks: 'enter',
+	// a space where a line ends, Enter still taken there (owner, 12.9:
+	// "Default for line ends lets do space instead of enter")
+	lineBreaks: 'space',
 	paragraphsPerRun: 1,
 	lengthBand: 'any',
 	// a lesson as written (Drills' first visit); its tests' last lengths the
@@ -37,7 +39,9 @@ const DEFAULT_TYPING: TypingSetting = {
 	showLiveWpm: true,
 	showLiveAccuracy: false,
 	visibleLines: 3,
-	fontSize: 'md',
+	// owner, 12.9: "default for text size, lets do extra large" (Medium from
+	// 10f)
+	fontSize: 'xl',
 	font: 'style',
 };
 

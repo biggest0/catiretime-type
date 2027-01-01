@@ -362,8 +362,12 @@ test("a link to the page you're on scrolls back to the top", async ({
 	// footer the page at 500 px scrolls 205 px, short of the 400 this took
 	await page.setViewportSize({ width: 1280, height: 400 });
 	await page.goto('/');
+	// well away from the top: WebKit lands a pixel off with Extra Large
+	// text, the default since 12.9 (its heights fractional)
 	await page.evaluate(() => window.scrollTo(0, 200));
-	await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(200);
+	await expect
+		.poll(() => page.evaluate(() => window.scrollY))
+		.toBeGreaterThan(150);
 
 	// the wordmark links to the home page, which is this page
 	await page.getByRole('banner').getByRole('link', { name: SITE_NAME }).click();

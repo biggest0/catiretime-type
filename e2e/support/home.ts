@@ -33,3 +33,21 @@ export async function clickNext(page: Page): Promise<void> {
 	await page.getByRole('region', { name: en.TYPING.RESULTS }).waitFor();
 	await page.getByRole('link', { name: en.TYPING.NEXT }).click();
 }
+
+/**
+ * Opens the typing settings' advanced part, in the open dialog (12.10):
+ * every setting but the general three (Mistakes, the text size, the live
+ * speed), and the keyboard shortcuts.
+ *
+ * @param page - The typing page, its settings open.
+ * @param words - The page's language's strings, which name the button.
+ */
+export async function openAdvanced(
+	page: Page,
+	words: typeof en = en
+): Promise<void> {
+	await page
+		.getByRole('dialog', { name: words.TYPING.SETTINGS })
+		.getByRole('button', { name: words.TYPING.SETTINGS_ADVANCED })
+		.click();
+}

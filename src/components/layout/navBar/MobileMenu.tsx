@@ -95,10 +95,9 @@ export function MobileMenu({ isOpen, onClose, menuButton }: MobileMenuProps) {
 						{/* Account, language and style */}
 						<div className="mt-6 border-t border-border-subtle pt-4">
 							<UserAccountIcon variant="full" />
-							<div className="mt-4">
-								<LanguageSwitcherMobile />
-							</div>
-							{/* px-4 lines the label up with "Language" above */}
+							{/* the same row twice, the labels lined up with the account
+							    link's text (px-4; 12.8) */}
+							<LanguageSwitcherMobile className="mt-4 px-4" />
 							<StyleSelector className="mt-4 px-4" />
 						</div>
 

@@ -3,6 +3,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { APP_SETTING } from '../src/constants/keys';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
 import fr from '../src/i18n/fr/common.json' with { type: 'json' };
+import { openAdvanced } from './support/home';
+import { findTabKey } from './support/keyboard';
 import { spaceBetween } from './support/layout';
 import { stubAnonymousVisitor } from './support/stubApi';
 
@@ -64,19 +66,18 @@ test('a whole run: the sample typed to its end, its results, then Restart', asyn
 	await expect(page.locator('main [data-index]').first()).toBeVisible();
 	const lines = await textToType(page);
 
+	// the bar in its own colour (9.4a: the deep amber, not the link amber it
+	// once shared), read before the first key: it's gone once finished
+	// (12.5j-5), and a line's end a space since 12.9 makes the text one line
+	await expect(page.locator('[data-progress] > div')).toHaveCSS(
+		'background-color',
+		await computedColour(page, 'var(--typing-progress)')
+	);
+
 	// a key every 10 ms: the run lasts over a second, so it's measured
 	for (const [i, line] of lines.entries()) {
 		if (i > 0) await page.keyboard.press('Enter');
 		await page.keyboard.type(line, { delay: 10 });
-		// the bar in its own colour (9.4a: the deep amber, not the link
-		// amber it once shared), read mid-run: it's gone once finished
-		// (12.5j-5)
-		if (i === 0) {
-			await expect(page.locator('[data-progress] > div')).toHaveCSS(
-				'background-color',
-				await computedColour(page, 'var(--typing-progress)')
-			);
-		}
 	}
 
 	const results = page.getByRole('region', { name: en.TYPING.RESULTS });
@@ -129,6 +130,8 @@ test('the settings: opened from the gear, closed with Esc, the run kept', async 
 	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
 	const dialog = page.getByRole('dialog', { name: en.TYPING.SETTINGS });
 	await expect(dialog).toBeVisible();
+	// the shortcuts under Advanced settings (12.10)
+	await openAdvanced(page);
 	await expect(
 		dialog.getByRole('heading', { name: en.TYPING.SHORTCUTS })
 	).toBeVisible();
@@ -144,6 +147,63 @@ test('the settings: opened from the gear, closed with Esc, the run kept', async 
 	await page.keyboard.type(firstLine[1]);
 	await expect(chars.nth(1)).toHaveClass(/text-typing-correct/);
 });
+
+// the general three first, the rest behind "Advanced settings" (owner,
+// 12.10: "very big and daunting ... this should also reduce the initial
+// height"): closed, the panel fits the window at 1280 and on a phone
+for (const viewport of [
+	{ width: 1280, height: 900 },
+	{ width: 375, height: 667 },
+]) {
+	test(`the settings open short, the general three then Advanced settings, at ${viewport.width} px (owner, 12.10)`, async ({
+		page,
+	}) => {
+		const tab = await findTabKey(page);
+		await page.setViewportSize(viewport);
+		await page.goto('/');
+		await expect(page.locator('main [data-index]').first()).toBeVisible();
+		await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+		const dialog = page.getByRole('dialog', { name: en.TYPING.SETTINGS });
+		await expect(dialog).toBeVisible();
+
+		await expect(dialog.getByRole('radiogroup')).toHaveCount(3);
+		// once still: from md the panel grows in as it opens
+		await expect(dialog).not.toHaveAttribute('data-starting-style');
+		await expect
+			.poll(() =>
+				dialog.evaluate(
+					(panel) => panel.getAnimations({ subtree: true }).length
+				)
+			)
+			.toBe(0);
+		const closed = await dialog.evaluate((panel: HTMLElement) => ({
+			height: panel.offsetHeight,
+			inside: panel.scrollHeight,
+		}));
+		expect(closed.height).toBeLessThanOrEqual(viewport.height);
+		// nothing to scroll inside it either
+		expect(closed.inside).toBeLessThanOrEqual(closed.height + 1);
+
+		// by keyboard: the three, then Advanced settings, then what it opens
+		const advanced = dialog.getByRole('button', {
+			name: en.TYPING.SETTINGS_ADVANCED,
+		});
+		await expect(
+			dialog.getByRole('radio', { name: en.TYPING.ERROR_LENIENT })
+		).toBeFocused();
+		for (let stop = 0; stop < 3; stop++) await page.keyboard.press(tab);
+		await expect(advanced).toBeFocused();
+		await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+		await page.keyboard.press('Enter');
+		await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+		await page.keyboard.press(tab);
+		await expect(
+			dialog.getByRole('radio', { name: en.TYPING.TYPOGRAPHY_RELAXED })
+		).toBeFocused();
+		const open = await dialog.evaluate((panel) => panel.scrollHeight);
+		expect(open).toBeGreaterThan(closed.inside * 2);
+	});
+}
 
 test('a setting chosen with the keyboard: a new run with it, kept after a reload', async ({
 	page,
@@ -184,14 +244,17 @@ test('a setting chosen in one tab reaches the run in another', async ({
 	await stubAnonymousVisitor(other);
 	await other.goto('/');
 	await expect(other.locator('main [data-index]').first()).toBeVisible();
-	// line ends typed with Enter show the return mark
-	await expect(other.locator('main')).toContainText(BREAK_MARK);
+	// line ends a space by default since 12.9: no return mark
+	await expect(other.locator('main')).not.toContainText(BREAK_MARK);
 
 	await page.goto('/');
 	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
-	await page.getByRole('radio', { name: en.TYPING.BREAKS_SPACE }).click();
+	// everything but the general three is under Advanced (12.10)
+	await openAdvanced(page);
+	await page.getByRole('radio', { name: en.TYPING.BREAKS_ENTER }).click();
 
-	await expect(other.locator('main')).not.toContainText(BREAK_MARK);
+	// Enter chosen in this tab: the other's run shows the mark
+	await expect(other.locator('main')).toContainText(BREAK_MARK);
 });
 
 test('the settings on a short phone: the top of a tall panel scrolls into view', async ({
@@ -284,9 +347,11 @@ async function finishRun(page: Page) {
 
 // the results in the room the text had: header, text's line and footer
 // where they were while typing (owner, 12.5j-5: "the visual layout of the
-// header text content and footer will be identical for both"); at 631 px,
-// the least the typing page needs at 1280 (12.5j-4)
-for (const height of [631, 900]) {
+// header text content and footer will be identical for both"); at 667 px,
+// the least the typing page needs at 1280 with Medium text (12.5j-4; 631
+// until the keyboard shortcuts joined it, 12.11; 715 with Extra Large, the
+// default since 12.9)
+for (const height of [667, 900]) {
 	test(`the results fit the typing page's 1280 × ${height} window: the figures left of the chart, no bar, 40 px above Restart (owner, 12.5j-5)`, async ({
 		page,
 	}) => {
@@ -378,6 +443,8 @@ test("the caret's look from the settings: a box around the next character, jumpi
 
 	// display settings (plan 10d): applied at once, never a new run
 	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+	// everything but the general three is under Advanced (12.10)
+	await openAdvanced(page);
 	await page.getByRole('radio', { name: en.TYPING.CARET_BLOCK }).click();
 	await page
 		.getByRole('radiogroup', { name: en.TYPING.SETTING_SMOOTH_CARET })
@@ -419,6 +486,8 @@ test('the live figures from the settings: accuracy shown, speed hidden, the run 
 
 	// display settings (plan 10e): applied at once, never a new run
 	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+	// everything but the general three is under Advanced (12.10)
+	await openAdvanced(page);
 	await page
 		.getByRole('radiogroup', { name: en.TYPING.SETTING_LIVE_ACCURACY })
 		.getByRole('radio', { name: en.TYPING.SETTING_ON })
@@ -449,6 +518,8 @@ test('the lines and text size from the settings: a taller window, bigger text, t
 
 	// display settings (plan 10f): applied at once, never a new run
 	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+	// everything but the general three is under Advanced (12.10)
+	await openAdvanced(page);
 	await page
 		.getByRole('radiogroup', { name: en.TYPING.SETTING_LINES })
 		.getByRole('radio', { name: en.TYPING.LINES_5 })
@@ -500,6 +571,8 @@ test('the font from the settings: IBM Plex Mono, downloaded only once chosen, th
 
 	// a display setting (plan 10g): applied at once, never a new run
 	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+	// everything but the general three is under Advanced (12.10)
+	await openAdvanced(page);
 	const fontChoice = page.getByRole('combobox', {
 		name: en.TYPING.SETTING_FONT,
 	});
@@ -563,6 +636,7 @@ for (const style of ['classic', 'modern'] as const) {
 		await expect(first).toBeVisible();
 
 		await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+		await openAdvanced(page);
 		const font = page.getByRole('combobox', { name: en.TYPING.SETTING_FONT });
 		const shown = await font.evaluate(
 			(select: HTMLSelectElement) => select.selectedOptions[0].textContent
@@ -595,6 +669,8 @@ for (const [width, beside] of [
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto(address);
 			await page.getByRole('button', { name }).click();
+			// the shortcuts under Advanced settings (12.10)
+			await openAdvanced(page, address === '/fr/' ? fr : en);
 			const list = page.getByRole('dialog').locator('dl');
 			await expect(list).toBeVisible();
 			await page.evaluate(() => document.fonts.ready);
