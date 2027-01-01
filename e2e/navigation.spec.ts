@@ -264,7 +264,7 @@ for (const { name, viewport } of SIZES) {
 	test.describe(`the menu at ${name} size`, () => {
 		test.use({ viewport });
 
-		test('the language and style rows: each option a Tab stop with its whole ring; a language chosen by keyboard keeps focus (12.8; owner: the ring cut to its sides, F8: focus fell to the page)', async ({
+		test('the language and style rows: each option a Tab stop with its whole ring, the options at the right; a language chosen by keyboard keeps focus (12.8; owner: the ring cut to its sides, F8: focus fell to the page)', async ({
 			page,
 		}) => {
 			const tab = await findTabKey(page);
@@ -282,6 +282,32 @@ for (const { name, viewport } of SIZES) {
 				await option.focus();
 				expect(await ringClippedBy(option)).toBeNull();
 			}
+
+			// the options at the row's right end, the name on its left, as the
+			// typing settings' options are (owner, 12.8: "aligned to the right
+			// like how the type settings align their options so its consistent
+			// throughout the site"): both rows' tracks end at the same place
+			// measured once the panel is still, both rows in one frame: on a
+			// phone the whole panel slides in
+			await expect(menu).not.toHaveAttribute('data-starting-style');
+			await expect
+				.poll(() =>
+					menu.evaluate(
+						(panel) => panel.getAnimations({ subtree: true }).length
+					)
+				)
+				.toBe(0);
+			const ends = await menu.evaluate((panel) =>
+				[...panel.querySelectorAll('[role="group"]')].map((group) => {
+					const track = group.lastElementChild!.getBoundingClientRect();
+					const box = group.getBoundingClientRect();
+					const pad = parseFloat(getComputedStyle(group).paddingRight);
+					return { track: track.right, row: box.right - pad };
+				})
+			);
+			expect(ends).toHaveLength(2);
+			for (const end of ends) expect(end.track).toBeCloseTo(end.row, 0);
+			expect(ends[0].track).toBeCloseTo(ends[1].track, 0);
 
 			// by keyboard, from English to Français, then Enter
 			await languages.getByRole('button', { name: 'English' }).focus();
