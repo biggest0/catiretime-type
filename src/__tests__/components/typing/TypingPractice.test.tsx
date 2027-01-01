@@ -277,6 +277,16 @@ describe('TypingPractice', () => {
 		expect(field).toBeInTheDocument();
 	});
 
+	it('draws no progress bar once the run is finished: the typing is done (owner, 12.5j-5)', async () => {
+		const { field, container } = renderPractice();
+		expect(container.querySelector('[data-progress]')).toBeInTheDocument();
+
+		typeAllRight(field);
+		await findResults();
+
+		expect(container.querySelector('[data-progress]')).toBeNull();
+	});
+
 	it('shows 100% for a run without a mistake', async () => {
 		const { field } = renderPractice();
 		typeAllRight(field);
@@ -377,8 +387,12 @@ describe('TypingPractice', () => {
 		type(field, 'insertText', 'a');
 		expect(bar.dataset.progress).toBe('0.4');
 
-		for (const key of [' ', 'b', 'c']) type(field, 'insertText', key);
-		expect(bar.dataset.progress).toBe('1');
+		for (const key of [' ', 'b']) type(field, 'insertText', key);
+		expect(bar.dataset.progress).toBe('0.8');
+
+		// the last key finishes the run: no bar then (owner, 12.5j-5)
+		type(field, 'insertText', 'c');
+		expect(container.querySelector('[data-progress]')).toBeNull();
 	});
 
 	it('keeps the typing field out of what screen readers skip', () => {
@@ -583,6 +597,8 @@ describe('TypingPractice, a timed test (plan 12.5g)', () => {
 			await act(() => vi.advanceTimersByTimeAsync(30_000));
 
 			expect(await findResults()).toBeInTheDocument();
+			// nor the time's bar once it's over (owner, 12.5j-5)
+			expect(document.querySelector('[data-progress]')).toBeNull();
 		} finally {
 			vi.useRealTimers();
 		}

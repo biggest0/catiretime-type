@@ -194,12 +194,15 @@ export default function TypingPractice({
 			{/* outside the text's area: their words can be selected; the
 			    figures go under the length when the row is too narrow */}
 			{/* a timed run's bar and line show its time, its text growing
-			    (owner, 12.5g: 1a) */}
-			{timed ? (
-				<TimeProgressBar run={run} />
-			) : (
-				<ProgressBar fraction={progressFraction(run)} />
-			)}
+			    (owner, 12.5g: 1a); no bar once finished (owner, 12.5j-5:
+			    "we don't need to show the progress bar since typing is
+			    finished") */}
+			{!finished &&
+				(timed ? (
+					<TimeProgressBar run={run} />
+				) : (
+					<ProgressBar fraction={progressFraction(run)} />
+				))}
 			{!finished && (
 				<div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
 					{timed ? (
@@ -223,6 +226,7 @@ export default function TypingPractice({
 				newText={newTextAction}
 				onNewText={onNewText}
 				focusNewText={focusNewText && !finished}
+				finished={finished}
 			/>
 		</div>
 	);
