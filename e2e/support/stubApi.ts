@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import { test, type Page, type Route } from '@playwright/test';
 
 import { SHARED_SESSION_COOKIE } from '../../src/constants/keys';
 
@@ -41,9 +41,22 @@ export async function giveSessionHint(page: Page): Promise<void> {
  * hint the page makes no startup check; with it (one that outlived its
  * session), the check gets a 401.
  *
+ * Anything else that would leave the app (the backend's other requests)
+ * and no stub answers is refused, as on CI, where nothing listens at the
+ * test build's API address (`config.ts`'s fallback: the build has no
+ * `VITE_API_URL`). Without it a local server there answered (plan 12.7b,
+ * found in 12.5j-1: 33 requests in a full run, Browse's News in 11 tests).
+ * Added first, so every stub after it wins: Playwright tries the last
+ * route added first.
+ *
  * @param page - The test's page.
  */
 export async function stubAnonymousVisitor(page: Page): Promise<void> {
+	const app = new URL(test.info().project.use.baseURL!).origin;
+	await page.route(
+		(url) => url.origin !== app,
+		(route) => route.abort('connectionrefused')
+	);
 	await page.route('**/auth/user/refresh', (route) =>
 		route.fulfill({
 			status: 401,
