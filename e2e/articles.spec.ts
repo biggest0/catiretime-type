@@ -1,4 +1,10 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import {
+	expect,
+	test,
+	type Locator,
+	type Page,
+	type Route,
+} from '@playwright/test';
 
 import { APP_SETTING } from '../src/constants/keys';
 import { TYPING_QUERY } from '../src/constants/routes';
@@ -768,16 +774,17 @@ for (const viewport of [
 
 // News' paragraphs in the toolbar (owner, 12.13: "if news is selected, it
 // should have another selection bar there that lets users pick 1 2 3 4
-// paragraphs"): in the header's bar after the search from 1024 px, the
-// header as tall as before; below that on a line of their own in the page,
-// 8 px above the credit (owner: "Bar from 1024, line below")
+// paragraphs"): in the header's bar's row where the closed box fits (owner,
+// 12.13a: "Row where it fits"), 8 px after the item before it, as the search
+// after the kind, the header as tall as before; opened, where it doesn't fit
+// beside the rest (375 px), it takes the row until closed
 for (const viewport of [
 	{ width: 1280, height: 900 },
 	{ width: 1024, height: 800 },
 	{ width: 768, height: 1024 },
 	{ width: 375, height: 667 },
 ]) {
-	test(`News' paragraphs, in the bar from 1024 px, above the credit below it, at ${viewport.width} px; 2 chosen types two (owner, 12.13)`, async ({
+	test(`News' paragraphs, in the bar's row where they fit, at ${viewport.width} px; 2 chosen types two (owner, 12.13)`, async ({
 		page,
 	}) => {
 		const tabKey = await findTabKey(page);
@@ -786,33 +793,29 @@ for (const viewport of [
 		await page.goto(ARTICLE_ADDRESS);
 		await expect(page.getByRole('textbox')).toBeAttached();
 		const banner = page.getByRole('banner');
-		const paragraphs = page.getByRole('group', {
+		const bar = banner.locator('[data-page-bar]');
+		const paragraphs = bar.getByRole('group', {
 			name: en.TYPING.SETTING_PARAGRAPHS,
 		});
 		await expect(paragraphs).toBeVisible();
+		const phone = viewport.width < 768;
+		const kind = page.getByRole('combobox', { name: en.TYPING.KIND });
+		const gear = page.getByRole('button', { name: en.TYPING.SETTINGS });
 
-		if (viewport.width >= 1024) {
-			const bar = banner.locator('[data-page-bar]');
-			await expect(
-				bar.getByRole('group', { name: en.TYPING.SETTING_PARAGRAPHS })
-			).toBeVisible();
-			// after the search, the header as tall as with none: 108 px from md
-			const [search, group, header] = await Promise.all([
-				bar.getByRole('search').boundingBox(),
-				paragraphs.boundingBox(),
-				banner.boundingBox(),
-			]);
-			expect(group!.x).toBeGreaterThan(search!.x + search!.width);
-			expect(header!.height).toBeCloseTo(108, 0);
-		} else {
-			await expect(banner.getByRole('group')).toHaveCount(0);
-			const credit = page
-				.getByRole('main')
-				.getByText(`${en.TYPING.CREDIT_FROM} ${PARENT_SITE.name}`, {
-					exact: true,
-				});
-			expect(await spaceBetween(paragraphs, credit)).toBe(8);
+		// 8 px after the search (the kind on a phone, the search hidden), as
+		// the search after the kind; the header as tall as with none
+		const before = phone ? kind : bar.getByRole('search');
+		const [previous, group, header, kindBox] = await Promise.all([
+			before.boundingBox(),
+			paragraphs.boundingBox(),
+			banner.boundingBox(),
+			kind.boundingBox(),
+		]);
+		expect(group!.x - (previous!.x + previous!.width)).toBeCloseTo(8, 0);
+		if (!phone) {
+			expect(previous!.x - (kindBox!.x + kindBox!.width)).toBeCloseTo(8, 0);
 		}
+		expect(header!.height).toBeCloseTo(phone ? 106 : 108, 0);
 
 		// closed, 1 shown (owner, 12.13a: "when clicked it'll expand out");
 		// opened by keyboard (WebKit gives a clicked button no focus), focus
@@ -826,45 +829,106 @@ for (const viewport of [
 		);
 		await expect(paragraphs.getByRole('button')).toHaveCount(1);
 		expect(await drawnText(page)).not.toContain(TEST_ARTICLE.paragraphs.en[1]);
-		const gear = page.getByRole('button', { name: en.TYPING.SETTINGS });
 		const [closedBox, gearClosed] = await Promise.all([
 			paragraphs.boundingBox(),
 			gear.boundingBox(),
 		]);
+		// the kind's colour read while it's shown (a phone's open choice hides
+		// it, and a hidden element has no role to find it by)
+		const colour = (element: Locator) =>
+			element.evaluate((node) => getComputedStyle(node).color);
+		const kindColour = await colour(kind);
 		await toggle.focus();
 		await page.keyboard.press('Enter');
 		const one = paragraphs.getByRole('button', {
 			name: en.TYPING.PARAGRAPHS_1,
 		});
+		const two = paragraphs.getByRole('button', {
+			name: en.TYPING.PARAGRAPHS_2,
+		});
 		await expect(one).toHaveAttribute('aria-pressed', 'true');
 		await expect(one).toBeFocused();
-		// open: wider, as tall, on one line, the gear where it was, the box
-		// before it
-		const [openBox, gearOpen] = await Promise.all([
-			paragraphs.boundingBox(),
-			gear.boundingBox(),
-		]);
+
+		// all its text in the kind's dropdown's colour (owner, 12.13a: "we'll
+		// keep the text color the same"), the chosen number too
+		expect(await colour(toggle)).toBe(kindColour);
+		expect(await colour(one)).toBe(kindColour);
+		expect(await colour(two)).toBe(kindColour);
+
+		// open: wider, as tall, on one line
+		const openBox = await paragraphs.boundingBox();
 		expect(openBox!.width).toBeGreaterThan(closedBox!.width);
 		expect(openBox!.height).toBeCloseTo(36, 0);
-		expect(gearOpen).toEqual(gearClosed);
-		if (viewport.width >= 1024) {
-			expect(openBox!.x + openBox!.width).toBeLessThan(gearOpen!.x);
+		if (phone) {
+			// too wide beside the rest: it takes the row, the kind, the
+			// search's button and the gear hidden until it closes
+			await expect(kind).toBeHidden();
+			await expect(gear).toBeHidden();
+			await expect(
+				page.getByRole('button', { name: en.TYPING.SEARCH })
+			).toBeHidden();
+			expect(openBox!.x + openBox!.width).toBeLessThanOrEqual(
+				viewport.width - 16
+			);
+		} else {
+			// beside the rest: the gear where it was, the box before it
+			expect(await gear.boundingBox()).toEqual(gearClosed);
+			expect(openBox!.x + openBox!.width).toBeLessThan(gearClosed!.x);
 		}
+		expect((await banner.boundingBox())!.height).toBeCloseTo(header!.height, 0);
+
 		await page.keyboard.press(tabKey);
-		await expect(
-			paragraphs.getByRole('button', { name: en.TYPING.PARAGRAPHS_2 })
-		).toBeFocused();
+		await expect(two).toBeFocused();
 		await page.keyboard.press('Enter');
 		await expect(toggle).toHaveAccessibleName(
 			`${en.TYPING.SETTING_PARAGRAPHS} ${en.TYPING.PARAGRAPHS_2}`
 		);
 		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 		await expect(toggle).toBeFocused();
+		await expect(kind).toBeVisible();
+		await expect(gear).toBeVisible();
 		await expect
 			.poll(() => drawnText(page))
 			.toContain(TEST_ARTICLE.paragraphs.en[1]);
 	});
 }
+
+// where the closed box doesn't fit in the row (320 px: the row leaves 82
+// to 112 px for 141 to 155, measured), on a line of its own under the bar,
+// 8 px above the credit, opening there
+test("News' paragraphs at 320 px: under the bar, above the credit, opening in place (owner, 12.13a)", async ({
+	page,
+}) => {
+	await stubArticle(page);
+	await page.setViewportSize({ width: 320, height: 640 });
+	await page.goto(ARTICLE_ADDRESS);
+	await expect(page.getByRole('textbox')).toBeAttached();
+	const banner = page.getByRole('banner');
+	const paragraphs = page.getByRole('group', {
+		name: en.TYPING.SETTING_PARAGRAPHS,
+	});
+	await expect(paragraphs).toBeVisible();
+
+	await expect(banner.getByRole('group')).toHaveCount(0);
+	const credit = page
+		.getByRole('main')
+		.getByText(`${en.TYPING.CREDIT_FROM} ${PARENT_SITE.name}`, {
+			exact: true,
+		});
+	expect(await spaceBetween(paragraphs, credit)).toBe(8);
+
+	// opened: in place on its line, the row as it was
+	const toggle = paragraphs.getByRole('button').first();
+	await toggle.focus();
+	await page.keyboard.press('Enter');
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+	await expect(
+		page.getByRole('combobox', { name: en.TYPING.KIND })
+	).toBeVisible();
+	const open = await paragraphs.boundingBox();
+	expect(open!.x + open!.width).toBeLessThanOrEqual(320 - 16);
+	expect(open!.height).toBeCloseTo(36, 0);
+});
 
 // open, a letter typed goes to the text, which starts the run, and closes
 // the choice, focus having left it (useTypeToFocus)
