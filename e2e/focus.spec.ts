@@ -358,10 +358,12 @@ test("a page that fails to load leaves focus on the error's heading", async ({
 test("a link to the page you're on scrolls back to the top", async ({
 	page,
 }) => {
-	await page.setViewportSize({ width: 1280, height: 500 });
+	// a short window, scrolled part of the way: since 12.5j-3's one-row
+	// footer the page at 500 px scrolls 205 px, short of the 400 this took
+	await page.setViewportSize({ width: 1280, height: 400 });
 	await page.goto('/');
-	await page.evaluate(() => window.scrollTo(0, 400));
-	await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
+	await page.evaluate(() => window.scrollTo(0, 200));
+	await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(200);
 
 	// the wordmark links to the home page, which is this page
 	await page.getByRole('banner').getByRole('link', { name: SITE_NAME }).click();
