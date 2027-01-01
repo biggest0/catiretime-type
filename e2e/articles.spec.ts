@@ -763,3 +763,57 @@ for (const viewport of [
 		expect(headerAfter!.height).toBeCloseTo(rowAfter!.height, 0);
 	});
 }
+
+/**
+ * How far the page scrolls: its height beyond the window's.
+ *
+ * @param page - The test's page.
+ * @returns The pixels, 0 for a page that fits.
+ */
+function scrollRoom(page: Page) {
+	return page.evaluate(
+		() => document.documentElement.scrollHeight - window.innerHeight
+	);
+}
+
+// the page as tall as the window, header to footer, where the window has
+// the room (owner, 12.5j-4: "fill the browser nicely vertically"; its
+// least height its own, 2a: 631 px at 1280, 537 on a phone, measured)
+for (const viewport of [
+	{ width: 1280, height: 900 },
+	{ width: 1280, height: 720 },
+	{ width: 375, height: 667 },
+]) {
+	test(`the typing page fills a ${viewport.width} × ${viewport.height} window, the footer at its bottom, nothing to scroll (owner, 12.5j-4: 1a, 2a)`, async ({
+		page,
+	}) => {
+		await page.setViewportSize(viewport);
+		await page.goto('/?kind=practice&id=1');
+		await expect(page.getByRole('textbox')).toBeAttached();
+
+		await expect.poll(() => scrollRoom(page)).toBe(0);
+		const footer = await page.getByRole('contentinfo').boundingBox();
+		expect(footer!.y + footer!.height).toBeCloseTo(viewport.height, 0);
+	});
+}
+
+test('below its least height, at 1280 × 500, the typing page scrolls, its gaps kept (owner, 12.5j-4: 2a)', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 500 });
+	await page.goto('/?kind=practice&id=1');
+	await expect(page.getByRole('textbox')).toBeAttached();
+
+	expect(await scrollRoom(page)).toBeGreaterThan(0);
+	// the room under the text's line and above Restart at their least:
+	// nothing squeezed to make it fit
+	const line = page.getByRole('main').getByText(en.TYPING.KIND_PRACTICE_HINT);
+	const window = page
+		.locator('main [aria-hidden="true"].overflow-hidden')
+		.filter({ has: page.locator('[data-index]') });
+	expect(await spaceBetween(line, window)).toBe(72);
+	const length = page.getByText(/^\d+ words/);
+	const restart = page.getByRole('button', { name: en.TYPING.RESTART });
+	expect(await spaceBetween(length, restart)).toBeGreaterThanOrEqual(120);
+	expect(await spaceBetween(length, restart)).toBeLessThan(121);
+});
