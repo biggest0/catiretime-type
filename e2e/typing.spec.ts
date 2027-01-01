@@ -347,10 +347,11 @@ async function finishRun(page: Page) {
 
 // the results in the room the text had: header, text's line and footer
 // where they were while typing (owner, 12.5j-5: "the visual layout of the
-// header text content and footer will be identical for both"); at 631 px,
-// the least the typing page needs at 1280 with Medium text (12.5j-4; 679
-// with Extra Large, the default since 12.9)
-for (const height of [631, 900]) {
+// header text content and footer will be identical for both"); at 667 px,
+// the least the typing page needs at 1280 with Medium text (12.5j-4; 631
+// until the keyboard shortcuts joined it, 12.11; 715 with Extra Large, the
+// default since 12.9)
+for (const height of [667, 900]) {
 	test(`the results fit the typing page's 1280 × ${height} window: the figures left of the chart, no bar, 40 px above Restart (owner, 12.5j-5)`, async ({
 		page,
 	}) => {
