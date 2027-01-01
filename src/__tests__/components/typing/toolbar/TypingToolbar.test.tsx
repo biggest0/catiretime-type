@@ -73,6 +73,15 @@ describe('TypingToolbar', () => {
 		expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
 	});
 
+	it("keeps 40 px above it under a finished run's results, on every screen (owner, 12.5j-5)", () => {
+		const { container } = renderWithProviders(
+			<TypingToolbar onRestart={() => {}} finished />
+		);
+
+		expect(container.firstElementChild).toHaveClass('mt-10');
+		expect(container.firstElementChild).not.toHaveClass('md:mt-30');
+	});
+
 	it('offers Next beside Restart, a link when the next text has an address (plan 11e)', () => {
 		renderWithProviders(
 			<TypingToolbar
