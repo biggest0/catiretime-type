@@ -6,6 +6,7 @@ import en from '../src/i18n/en/common.json' with { type: 'json' };
 import fr from '../src/i18n/fr/common.json' with { type: 'json' };
 import { stubAnonymousVisitor, stubSignedInVisitor } from './support/stubApi';
 import { homeAddress } from './support/home';
+import { spaceBetween } from './support/layout';
 
 // Walks the app's pages as a visitor does, in the built app: each page from
 // its own address, then from page to page by links and the Back button.
@@ -489,6 +490,40 @@ async function footerRow(page: Page, language: typeof en = en) {
 }
 
 test.describe('the footer (owner, 12.5j-3: 1a, 2a, 3)', () => {
+	// the app a column as tall as the window, <main> the room between the
+	// header and the footer (owner, 12.5j-4: 1a, every page)
+	for (const viewport of [
+		{ width: 1280, height: 900 },
+		{ width: 375, height: 667 },
+	]) {
+		test(`on a short page, at ${viewport.width} px, it is at the window's bottom, 24 px under <main> (12.5j-4: 1a)`, async ({
+			page,
+		}) => {
+			await page.setViewportSize(viewport);
+			await page.goto('/login');
+			await expect(
+				page.getByRole('heading', { level: 1, name: en.PAGES.LOGIN.TITLE })
+			).toBeVisible();
+
+			const footer = page.getByRole('contentinfo');
+			const box = await footer.boundingBox();
+			expect(box!.y + box!.height).toBeCloseTo(viewport.height, 0);
+			expect(await spaceBetween(page.getByRole('main'), footer)).toBe(24);
+		});
+	}
+
+	test('on a long page it follows the page, 24 px under <main>, below the window (12.5j-4)', async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto('/privacy');
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+		const footer = page.getByRole('contentinfo');
+		expect((await footer.boundingBox())!.y).toBeGreaterThan(800);
+		expect(await spaceBetween(page.getByRole('main'), footer)).toBe(24);
+	});
+
 	test('from 640 px one row: the copyright and Privacy in the middle, the social links at the right edge', async ({
 		page,
 	}) => {
