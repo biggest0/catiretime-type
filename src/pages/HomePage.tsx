@@ -5,6 +5,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { SectionErrorMessage } from '@/components/common/feedback/SectionErrorMessage';
 import { PageMeta } from '@/components/common/seo/PageMeta';
 import { TextStatus } from '@/components/typing/content/TextStatus';
+import TypingShortcuts from '@/components/typing/shortcuts/TypingShortcuts';
 import TypingPractice from '@/components/typing/TypingPractice';
 import DrillOptions from '@/components/typing/toolbar/DrillOptions';
 import DrillChunksChoice from '@/components/typing/toolbar/DrillChunksChoice';
@@ -491,6 +492,9 @@ export default function HomePage() {
 						</TextStatus>
 					)}
 				</div>
+				{/* the keyboard shortcuts, at the bottom of the room under the
+				    run, from md (owner, 12.11) */}
+				<TypingShortcuts />
 			</div>
 		</section>
 	);

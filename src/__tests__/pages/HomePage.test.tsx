@@ -106,6 +106,20 @@ describe('HomePage', () => {
 		}
 	});
 
+	it('shows the keyboard shortcuts after the run, Restart before them (owner, 12.11)', () => {
+		renderHome();
+
+		const shortcuts = screen.getByRole('region', {
+			name: en.TYPING.SHORTCUTS,
+		});
+		const restart = screen.getByRole('button', { name: en.TYPING.RESTART });
+		// in the page's order: the run, then the shortcuts, then the footer
+		expect(
+			restart.compareDocumentPosition(shortcuts) &
+				Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+	});
+
 	it('shows a Practice text in French', async () => {
 		await i18n.changeLanguage('fr');
 		const { drawnText } = renderHome();
@@ -566,7 +580,10 @@ describe('HomePage, with an article in its address (plan 11d)', () => {
 		expect(
 			screen.getByRole('button', { name: en.TYPING.SETTINGS })
 		).toBeInTheDocument();
-		expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+		expect(screen.queryByRole('textbox')).not.toBeInTheDocument(); // the page's, not the run's: they stay while it loads (12.11)
+		expect(
+			screen.getByRole('region', { name: en.TYPING.SHORTCUTS })
+		).toBeInTheDocument();
 	});
 
 	it("says an article the backend doesn't have wasn't found, with a link to Practice (2a)", async () => {

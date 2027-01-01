@@ -399,6 +399,7 @@
     "SMOOTH_REDUCED_MOTION": "Le curseur saute\u00a0: votre appareil demande moins de mouvement.",
     "SHORTCUTS": "Raccourcis clavier",
     "SHORTCUT_RESTART": "Recommencer le texte",
+    "SHORTCUT_RESTART_TEXT": "Recommencer le texte",
     "SHORTCUT_DELETE_CHARACTER": "Effacer un caractère",
     "SHORTCUT_DELETE_WORD": "Effacer un mot",
     "SHORTCUT_ON_MAC": "sur Mac",

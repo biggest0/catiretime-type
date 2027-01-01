@@ -399,6 +399,7 @@
     "SIZE_XL_HINT": "The biggest text, the fewest words on each line.",
     "SHORTCUTS": "Keyboard shortcuts",
     "SHORTCUT_RESTART": "Start the text again",
+    "SHORTCUT_RESTART_TEXT": "Restart text",
     "SHORTCUT_DELETE_CHARACTER": "Delete a character",
     "SHORTCUT_DELETE_WORD": "Delete a word",
     "SHORTCUT_ON_MAC": "on a Mac",
