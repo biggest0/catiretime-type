@@ -149,8 +149,11 @@ describe("ToolbarChoice (12.13a: a kind's choices in the typing toolbar)", () =>
 		);
 	});
 
-	it("is as tall as the bar's other controls: 36 px (h-9)", () => {
-		expect(renderRow()).toHaveClass('h-9');
+	it("is as tall as the bar's other controls, 36 px (min-h-9), wrapping only where its line is narrower than it (12.13b: no sideways scroll)", () => {
+		const group = renderRow();
+
+		expect(group).toHaveClass('min-h-9', 'max-w-full', 'flex-wrap');
+		expect(group).not.toHaveClass('h-9');
 	});
 
 	it('draws all its text in the dropdown\'s colour, the chosen option told by its chip and current-item (owner, 12.13a: "This extra contrast change is not needed")', async () => {

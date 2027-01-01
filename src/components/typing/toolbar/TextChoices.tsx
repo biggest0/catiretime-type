@@ -332,12 +332,16 @@ export default function TextChoices({
 					)}
 					{/* the kind's choices for its texts, where they fit (12.13a):
 					    the row's gap before them, as before the search; hidden
-					    while the phone's search takes the row */}
+					    while the phone's search takes the row. Never shrunk
+					    (shrink-0): a choice wraps where its line is too narrow,
+					    and in the row it must stay one line, so that opened too
+					    wide it takes the row (12.13b: shrunk, it wrapped in the
+					    header instead, 66 px tall) */}
 					{choices && choicesInRow && (
 						<div
 							ref={setChoicesBox}
 							className={cn(
-								'flex items-center',
+								'flex shrink-0 items-center',
 								searchShown && 'max-md:hidden'
 							)}
 						>

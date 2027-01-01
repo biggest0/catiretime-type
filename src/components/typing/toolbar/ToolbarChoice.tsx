@@ -136,7 +136,10 @@ export default function ToolbarChoice<Value extends string>({
 		// one box, the name and the options inside it (owner, 12.13a: "the
 		// label ... and the 1 2 3 4 selector should be in the same box"), drawn
 		// as the kind's dropdown is (Select's trigger): bg-muted, rounded,
-		// 36 px; a border in forced colours, where the fill vanishes
+		// 36 px; a border in forced colours, where the fill vanishes. Never
+		// wider than its line: where the line is narrower than it, open (the
+		// line under the bar, French at 320 px: 333 to 360 px on 288), it
+		// wraps, taller, rather than scroll the page sideways (12.13b)
 		<div
 			ref={boxRef}
 			role="group"
@@ -144,7 +147,7 @@ export default function ToolbarChoice<Value extends string>({
 			data-takes-row={open && takesRow ? '' : undefined}
 			onKeyDown={onKeyDown}
 			className={cn(
-				'flex h-9 shrink-0 items-center gap-0.5 rounded-lg bg-muted p-1 text-sm forced-colors:border',
+				'flex min-h-9 max-w-full shrink-0 flex-wrap items-center gap-0.5 rounded-lg bg-muted p-1 text-sm forced-colors:border',
 				className
 			)}
 		>
@@ -154,7 +157,8 @@ export default function ToolbarChoice<Value extends string>({
 			    on the space). The name at the regular weight, so it reads as
 			    the name. gap-1.5, the room the name's pr-1 and the box's
 			    gap-0.5 leave open, so the chosen option stays in place as it
-			    opens while it's the first */}
+			    opens while it's the first. h-7: the box's 36 px less its
+			    padding (with only a least height, h-full had none to take) */}
 			<button
 				ref={toggleRef}
 				type="button"
@@ -163,7 +167,7 @@ export default function ToolbarChoice<Value extends string>({
 				aria-controls={optionsId}
 				onClick={() => (open ? close() : setOpen(true))}
 				className={cn(
-					'flex h-full cursor-pointer items-center gap-1.5 rounded-md pl-2 whitespace-nowrap text-foreground',
+					'flex h-7 cursor-pointer items-center gap-1.5 rounded-md pl-2 whitespace-nowrap text-foreground',
 					open ? 'pr-1' : 'pr-2'
 				)}
 			>
@@ -187,7 +191,7 @@ export default function ToolbarChoice<Value extends string>({
 				ref={optionsRef}
 				id={optionsId}
 				hidden={!open}
-				className="flex items-center gap-0.5 font-medium"
+				className="flex flex-wrap items-center gap-0.5 font-medium"
 			>
 				{options.map((option) => {
 					const isChosen = option.value === value;
