@@ -288,7 +288,9 @@ for (const style of ['classic', 'modern'] as const) {
 			const links = page
 				.getByRole('navigation', { name: en.PAGES.BROWSE.SECTIONS })
 				.getByRole('link');
-			await expect(links).toHaveCount(4);
+			// News, Quotes, Prose, Poems and Drills (Drills the fifth since
+			// 12.5i-3, whose commits left this at four)
+			await expect(links).toHaveCount(5);
 
 			for (const link of await links.all()) {
 				const shown = (await link.getAttribute('aria-current')) === 'true';
