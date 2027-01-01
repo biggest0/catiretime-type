@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { SITE_NAME } from '../src/constants/site';
+import { APP_SETTING, UI_LANGUAGE } from '../src/constants/keys';
+import { PARENT_SITE, SITE_NAME } from '../src/constants/site';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
 import fr from '../src/i18n/fr/common.json' with { type: 'json' };
 import { stubAnonymousVisitor, stubSignedInVisitor } from './support/stubApi';
@@ -440,5 +441,107 @@ test.describe('the menu button and panel', () => {
 		await expect(
 			page.getByRole('banner').getByRole('button', { name: en.NAVIGATION.MENU })
 		).toBeFocused();
+	});
+});
+
+/**
+ * Measures the footer's row: the middle (the copyright and Privacy, from
+ * the copyright's left to Privacy's right) and the social links.
+ *
+ * @param page - The test's page, on a page of the app.
+ * @param language - The page's language, which names Privacy.
+ * @returns The boxes of the footer, the middle and the links, and the
+ *   middle's and the footer's centres.
+ */
+async function footerRow(page: Page, language: typeof en = en) {
+	const footer = page.getByRole('contentinfo');
+	const links = footer.getByRole('link');
+	const [box, copyright, privacy, first, last] = await Promise.all([
+		footer.boundingBox(),
+		footer.getByRole('link', { name: PARENT_SITE.name }).boundingBox(),
+		footer.getByRole('link', { name: language.FOOTER.PRIVACY }).boundingBox(),
+		// the social links come after the middle's two
+		links.nth(2).boundingBox(),
+		links.last().boundingBox(),
+	]);
+	const middle = {
+		left: copyright!.x,
+		right: privacy!.x + privacy!.width,
+		top: Math.min(copyright!.y, privacy!.y),
+		bottom: Math.max(
+			copyright!.y + copyright!.height,
+			privacy!.y + privacy!.height
+		),
+	};
+	const icons = {
+		left: first!.x,
+		right: last!.x + last!.width,
+		top: first!.y,
+		bottom: first!.y + first!.height,
+	};
+	return {
+		footer: box!,
+		middle,
+		icons,
+		centre: (middle.left + middle.right) / 2,
+		footerCentre: box!.x + box!.width / 2,
+	};
+}
+
+test.describe('the footer (owner, 12.5j-3: 1a, 2a, 3)', () => {
+	test('from 640 px one row: the copyright and Privacy in the middle, the social links at the right edge', async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.goto('/privacy');
+
+		const { footer, middle, icons, centre, footerCentre } =
+			await footerRow(page);
+		expect(Math.abs(centre - footerCentre)).toBeLessThanOrEqual(1);
+		// the page's 16 px gutter
+		expect(icons.right).toBeCloseTo(footer.x + footer.width - 16, 0);
+		// one row: the links' middle on the middle's
+		expect(
+			Math.abs(
+				(icons.top + icons.bottom) / 2 - (middle.top + middle.bottom) / 2
+			)
+		).toBeLessThanOrEqual(1);
+	});
+
+	test('below 640 px two centred lines, the social links under the copyright and Privacy', async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 375, height: 812 });
+		await page.goto('/privacy');
+
+		const { middle, icons, centre, footerCentre } = await footerRow(page);
+		expect(Math.abs(centre - footerCentre)).toBeLessThanOrEqual(1);
+		expect(
+			Math.abs((icons.left + icons.right) / 2 - footerCentre)
+		).toBeLessThanOrEqual(1);
+		expect(icons.top).toBeGreaterThanOrEqual(middle.bottom);
+	});
+
+	test('at 640 px, its widest (French, Modern), the row keeps the links clear of the middle', async ({
+		page,
+	}) => {
+		await page.addInitScript(
+			([settingKey, languageKey]) => {
+				localStorage.setItem(
+					settingKey,
+					JSON.stringify({ themeMode: 'light', visualStyle: 'modern' })
+				);
+				localStorage.setItem(languageKey, 'fr');
+			},
+			[APP_SETTING, UI_LANGUAGE]
+		);
+		await page.setViewportSize({ width: 640, height: 800 });
+		await page.goto('/privacy');
+		await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+
+		const { middle, icons, centre, footerCentre } = await footerRow(page, fr);
+		expect(Math.abs(centre - footerCentre)).toBeLessThanOrEqual(1);
+		expect(icons.left - middle.right).toBeGreaterThanOrEqual(16);
+		expect(icons.top).toBeLessThan(middle.bottom);
 	});
 });
