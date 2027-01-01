@@ -227,7 +227,10 @@
       "WORKS_NO_SUCH_PAGE": "There are no works on this page.",
       "PASSAGES_LOADING": "Loading the passages...",
       "PASSAGES_EMPTY": "This work has no passages yet.",
-      "PASSAGES_NO_SUCH_PAGE": "There are no passages on this page."
+      "PASSAGES_NO_SUCH_PAGE": "There are no passages on this page.",
+      "DRILLS_LOADING": "Loading the lessons...",
+      "DRILLS_NO_SUCH_PAGE": "There are no lessons on this page.",
+      "DRILLS_BACKEND_ERROR": "Couldn't load the other lessons."
     },
     "STATS": {
       "BODY": "Your speed and accuracy over time, from the texts you type."

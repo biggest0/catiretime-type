@@ -9,7 +9,9 @@ import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
 import BrowsePage from '@/pages/BrowsePage';
 import { CARD_CLASSES } from '@/components/typing/content/cardClasses';
+import { DRILL_LESSONS } from '@/constants/drillLessons';
 import type { ArticleInfoDTO } from '@/types/articleDto';
+import type { DrillDTO } from '@/types/drillDto';
 import type { PassageInfoDTO, WorkDTO } from '@/types/passageDto';
 import type { QuoteDTO } from '@/types/quoteDto';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
@@ -1271,5 +1273,220 @@ describe('BrowsePage, the Prose and Poems sections (plan 12.5i-2)', () => {
 		await waitFor(() =>
 			expect(cardTitles()).toEqual(['Notes du troisième étage'])
 		);
+	});
+});
+
+/** The backend's lessons, made up, one of two paragraphs, one of one. */
+const BACKEND_DRILLS: DrillDTO[] = [
+	{
+		_id: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+		title: 'Round brackets',
+		keys: 'asdfjkl;()',
+		new_keys: '()',
+		paragraphs: ['(a) (s) (df) (jk)', 'a(s) d(f) (l;)'],
+	},
+	{
+		_id: 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e',
+		title: 'Plus and equals',
+		keys: 'asdfjkl;+=',
+		new_keys: '+=',
+		paragraphs: ['a+s d=f j+k'],
+	},
+];
+
+/**
+ * Replaces fetch: the backend's drill lessons, as it answers them, and the
+ * articles' list (one page).
+ *
+ * @param answer - `'ok'`, `'fail'` (a 500 for the lessons' first request)
+ *   or `'hold'` (the lessons' request never answers).
+ * @returns The requests' addresses, in order.
+ */
+function serveDrills(answer: 'ok' | 'fail' | 'hold' = 'ok'): URL[] {
+	const asked: URL[] = [];
+	vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+		const request = input instanceof Request ? input : new Request(input);
+		const url = new URL(request.url);
+		asked.push(url);
+		const json = (status: number, body: unknown) =>
+			new Response(JSON.stringify(body), {
+				status,
+				headers: { 'Content-Type': 'application/json' },
+			});
+		if (url.pathname === '/api/articles') {
+			return json(200, { articles: ALL.slice(0, 10), count: ALL.length });
+		}
+		const lessons = asked.filter(
+			({ pathname }) => pathname === '/api/typing/drills'
+		).length;
+		if (answer === 'hold') return new Promise<Response>(() => {});
+		if (answer === 'fail' && lessons === 1) {
+			return json(500, { error: 'Internal server error' });
+		}
+		return json(200, { drills: BACKEND_DRILLS });
+	});
+	return asked;
+}
+
+/**
+ * A lesson's name, as its card's title writes it.
+ *
+ * @param number - Its place in the list, from 1.
+ * @param title - Its title.
+ * @returns E.g. "7. E and I".
+ */
+const lessonName = (number: number, title: string) =>
+	en.TYPING.LESSON_NAME.replace('{{number}}', String(number)).replace(
+		'{{title}}',
+		title
+	);
+
+describe('BrowsePage, the Drills section (plan 12.5i-3; owner: 1b, 2a, 3a)', () => {
+	it('switches to Drills: the lessons in order, 10 a page, each its number and title, its first paragraph, and Type This as written', async () => {
+		const user = userEvent.setup();
+		serveDrills();
+		renderBrowse();
+		await screen.findByText('Story 1');
+
+		const drills = within(
+			screen.getByRole('navigation', { name: en.PAGES.BROWSE.SECTIONS })
+		).getByRole('link', { name: en.TYPING.KIND_DRILL });
+		expect(drills).toHaveAttribute('href', '/browse/?section=drills');
+		await user.click(drills);
+
+		expect(
+			await screen.findByRole('heading', {
+				level: 2,
+				name: en.TYPING.KIND_DRILL,
+			})
+		).toBeInTheDocument();
+		expect(screen.getByText(en.TYPING.KIND_DRILL_HINT)).toBeInTheDocument();
+		// 1b: 10 a page, as every list
+		await waitFor(() =>
+			expect(cardTitles()).toEqual(
+				DRILL_LESSONS.slice(0, 10).map(({ title }, index) =>
+					lessonName(index + 1, title.en)
+				)
+			)
+		);
+		const first = screen.getAllByRole('article')[0];
+		// 2a: no small line, its first paragraph, the rest a click away
+		expect(
+			first.querySelector('h3')!.parentElement!.nextElementSibling
+		).toHaveTextContent(DRILL_LESSONS[0].paragraphs[0]);
+		expect(first).not.toHaveTextContent(DRILL_LESSONS[0].paragraphs[1]);
+		await user.click(
+			within(first).getByRole('button', {
+				name: en.PAGES.BROWSE.READ_MORE_NAMED.replace(
+					'{{title}}',
+					lessonName(1, DRILL_LESSONS[0].title.en)
+				),
+			})
+		);
+		for (const paragraph of DRILL_LESSONS[0].paragraphs) {
+			expect(first).toHaveTextContent(paragraph);
+		}
+		// 3a: the lesson as written
+		expect(
+			within(first).getByRole('link', {
+				name: en.PAGES.BROWSE.TYPE_THIS_NAMED.replace(
+					'{{title}}',
+					lessonName(1, DRILL_LESSONS[0].title.en)
+				),
+			})
+		).toHaveAttribute('href', '/?kind=drill&id=1');
+		expect(
+			screen.getByRole('navigation', { name: en.COMMON.PAGES })
+		).toBeInTheDocument();
+	});
+
+	it("numbers the backend's lessons on from the twenty, on the list's last page", async () => {
+		serveDrills();
+		renderBrowse('/browse/?section=drills&page=3');
+
+		await waitFor(() =>
+			expect(cardTitles()).toEqual([
+				lessonName(21, 'Round brackets'),
+				lessonName(22, 'Plus and equals'),
+			])
+		);
+		const [brackets, plus] = screen.getAllByRole('article');
+		expect(
+			within(brackets).getByRole('link', { name: /^Type This/ })
+		).toHaveAttribute('href', `/?kind=drill&id=${BACKEND_DRILLS[0]._id}`);
+		// one paragraph: nothing to open
+		expect(within(plus).queryByRole('button')).toBeNull();
+	});
+
+	it("keeps the twenty when the backend's lessons fail, with Try Again for the others", async () => {
+		const user = userEvent.setup();
+		const asked = serveDrills('fail');
+		renderBrowse('/browse/?section=drills');
+
+		expect(
+			await screen.findByText(en.PAGES.BROWSE.DRILLS_BACKEND_ERROR)
+		).toBeInTheDocument();
+		expect(cardTitles()).toHaveLength(10);
+		await user.click(screen.getByRole('button', { name: en.COMMON.RETRY }));
+
+		await waitFor(() =>
+			expect(
+				asked.filter(({ pathname }) => pathname === '/api/typing/drills')
+			).toHaveLength(2)
+		);
+		await waitFor(() =>
+			expect(
+				screen.queryByText(en.PAGES.BROWSE.DRILLS_BACKEND_ERROR)
+			).toBeNull()
+		);
+	});
+
+	it("says the lessons are loading on a page the backend's will fill, not that it has none", async () => {
+		serveDrills('hold');
+		renderBrowse('/browse/?section=drills&page=3');
+
+		expect(
+			await screen.findByText(en.PAGES.BROWSE.DRILLS_LOADING)
+		).toBeInTheDocument();
+		// the twenty are in (page 1 would show them), the backend's on their way
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(
+			screen.queryByText(en.PAGES.BROWSE.DRILLS_NO_SUCH_PAGE, { exact: false })
+		).toBeNull();
+		expect(
+			screen.getByText(en.PAGES.BROWSE.DRILLS_LOADING)
+		).toBeInTheDocument();
+	});
+
+	it('says a page past the end has no lessons, with the first page', async () => {
+		serveDrills();
+		renderBrowse('/browse/?section=drills&page=9');
+
+		expect(
+			await screen.findByText(en.PAGES.BROWSE.DRILLS_NO_SUCH_PAGE, {
+				exact: false,
+			})
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole('link', { name: en.PAGES.BROWSE.FIRST_PAGE })
+		).toHaveAttribute('href', '/browse/?section=drills#drills');
+	});
+
+	it('titles the lessons in French on the French page', async () => {
+		await i18n.changeLanguage('fr');
+		serveDrills();
+		renderBrowse('/fr/browse/?section=drills');
+
+		await waitFor(() =>
+			expect(cardTitles()[0]).toBe(
+				fr.TYPING.LESSON_NAME.replace('{{number}}', '1').replace(
+					'{{title}}',
+					DRILL_LESSONS[0].title.fr
+				)
+			)
+		);
+		expect(
+			screen.getByRole('heading', { level: 2, name: fr.TYPING.KIND_DRILL })
+		).toBeInTheDocument();
 	});
 });

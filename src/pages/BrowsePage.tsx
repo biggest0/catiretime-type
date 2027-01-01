@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useSearchParams } from 'react-router-dom';
 
 import { BrowseNav } from '@/components/browse/BrowseNav';
+import { DrillsSection } from '@/components/browse/DrillsSection';
 import { NewsSection } from '@/components/browse/NewsSection';
 import { QuotesSection } from '@/components/browse/QuotesSection';
 import { WorksSection } from '@/components/browse/WorksSection';
@@ -20,7 +21,9 @@ import { readBrowseQuery } from '@/utils/browse/browseQuery';
  * links from before still work). Only the section shown asks for its list.
  * **News** (`NewsSection`, 11f), **Quotes** (`QuotesSection`, 12.5i),
  * **Prose** and **Poems** (`WorksSection`, 12.5i-2: their works, then a
- * work's passages); Drills joins in 12.5i-3.
+ * work's passages), **Drills** (`DrillsSection`, 12.5i-3: the lessons). The
+ * page's title, description and navigator sit above the header's own line,
+ * the section shown below it (after 12.5i-2c).
  *
  * A section's filters and pages are in the address too (`readBrowseQuery`),
  * so a reload, Back and a shared link keep them. None of them moves focus
@@ -71,6 +74,7 @@ export default function BrowsePage() {
 						{ id: 'quotes', title: t('TYPING.KIND_QUOTE') },
 						{ id: 'prose', title: t('TYPING.KIND_PROSE') },
 						{ id: 'poems', title: t('TYPING.KIND_POEM') },
+						{ id: 'drills', title: t('TYPING.KIND_DRILL') },
 					]}
 					current={section}
 				/>
@@ -84,6 +88,7 @@ export default function BrowsePage() {
 			{section === 'poems' && (
 				<WorksSection form="poem" work={work} page={page} />
 			)}
+			{section === 'drills' && <DrillsSection page={page} />}
 			{section === 'news' && <NewsSection category={category} page={page} />}
 		</section>
 	);

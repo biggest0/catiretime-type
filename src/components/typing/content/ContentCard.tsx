@@ -19,8 +19,11 @@ export interface ContentCardProps {
 	 * a work's count of passages (12.5i-2b); none for most cards.
 	 */
 	titleAside?: ReactNode;
-	/** A line under it: for an article, its category and date. */
-	details: ReactNode;
+	/**
+	 * A line under it: for an article, its category and date; none for a
+	 * card with nothing to say there (a drill lesson's, 12.5i-3).
+	 */
+	details?: ReactNode;
 	/** What it's about; left out when there's none. */
 	summary?: string;
 	/**
@@ -98,9 +101,11 @@ export function ContentCard({
 					<span className="text-sm text-muted-foreground">{titleAside}</span>
 				)}
 			</div>
-			<p className={cn(CARD_CLASSES.small, 'text-sm text-muted-foreground')}>
-				{details}
-			</p>
+			{details && (
+				<p className={cn(CARD_CLASSES.small, 'text-sm text-muted-foreground')}>
+					{details}
+				</p>
+			)}
 			{summary && (
 				<p className={cn(CARD_CLASSES.bodyGap, CARD_CLASSES.body)}>{summary}</p>
 			)}

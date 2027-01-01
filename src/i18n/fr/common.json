@@ -227,7 +227,10 @@
       "WORKS_NO_SUCH_PAGE": "Il n'y a aucune œuvre sur cette page.",
       "PASSAGES_LOADING": "Chargement des passages en cours...",
       "PASSAGES_EMPTY": "Cette œuvre n'a encore aucun passage.",
-      "PASSAGES_NO_SUCH_PAGE": "Il n'y a aucun passage sur cette page."
+      "PASSAGES_NO_SUCH_PAGE": "Il n'y a aucun passage sur cette page.",
+      "DRILLS_LOADING": "Chargement des leçons en cours...",
+      "DRILLS_NO_SUCH_PAGE": "Il n'y a aucune leçon sur cette page.",
+      "DRILLS_BACKEND_ERROR": "Impossible de charger les autres leçons."
     },
     "STATS": {
       "BODY": "Votre vitesse et votre précision au fil du temps, d'après les textes que vous tapez."
