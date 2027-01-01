@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { TYPING_QUERY } from '../src/constants/routes';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
-import { clickNext } from './support/home';
+import { clickNext, openAdvanced } from './support/home';
 import {
 	stubAnonymousVisitor,
 	stubPassage,
@@ -188,6 +188,8 @@ for (const width of [320, 375]) {
  */
 async function chooseLength(page: Page, name: string) {
 	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
+	// the lengths under Advanced settings (12.10)
+	await openAdvanced(page);
 	await page.getByRole('radio', { name }).click();
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('dialog')).toBeHidden();

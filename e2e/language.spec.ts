@@ -13,7 +13,7 @@ import {
 	stubSignedInVisitor,
 	TEST_ARTICLE,
 } from './support/stubApi';
-import { homeAddress } from './support/home';
+import { homeAddress, openAdvanced } from './support/home';
 
 // index.html starts as <html lang="en">. A page with an address per
 // language (the home page: `/` in English, `/fr/` in French) takes its
@@ -837,6 +837,8 @@ for (const visualStyle of ['classic', 'modern'] as const) {
 			await page.evaluate(() => document.fonts.ready);
 			await page.getByRole('button', { name: words.TYPING.SETTINGS }).click();
 			const dialog = page.getByRole('dialog', { name: words.TYPING.SETTINGS });
+			// the lengths under Advanced settings (12.10)
+			await openAdvanced(page, words);
 			await expect(dialog).toBeVisible();
 
 			const { rows, past } = await dialog
@@ -881,6 +883,8 @@ test(`the typing settings fit at ${NARROWEST} px in French Classic`, async ({
 	await page.getByRole('button', { name: fr.TYPING.SETTINGS }).click();
 	const dialog = page.getByRole('dialog', { name: fr.TYPING.SETTINGS });
 	await expect(dialog).toBeVisible();
+	// every row measured: Advanced open, its button too (12.10)
+	await openAdvanced(page, fr);
 	// measured in the page's own fonts: the fallbacks have other widths
 	await page.evaluate(() => document.fonts.ready);
 
