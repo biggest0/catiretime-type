@@ -6,12 +6,14 @@ import {
 	stubAnonymousVisitor,
 	stubArticle,
 	stubArticleList,
+	stubDrillLessons,
 	stubPassage,
 	stubQuote,
 	stubQuoteList,
 	stubWorkPassages,
 	stubWorks,
 	TEST_ARTICLE,
+	TEST_DRILLS,
 	TEST_PASSAGES,
 	TEST_QUOTES,
 } from './support/stubApi';
@@ -426,6 +428,54 @@ test('Poems lists the books of poems, a book of one poem typed from its card, re
 	expect(await stanza.evaluate((node) => (node as HTMLElement).innerText)).toBe(
 		poem.paragraphs[0]
 	);
+});
+
+test("Drills lists the lessons 10 a page, the backend's after the twenty, each read whole from Read More and typed as written (owner, 12.5i-3: 1b, 2a, 3a)", async ({
+	page,
+}) => {
+	await stubDrillLessons(page);
+	await page.goto('/browse/');
+
+	await page
+		.getByRole('navigation', { name: en.PAGES.BROWSE.SECTIONS })
+		.getByRole('link', { name: en.TYPING.KIND_DRILL })
+		.click();
+	await expect(page).toHaveURL(/\/browse\/\?section=drills$/);
+	// 1b: 10 a page, numbered from 1
+	await expect.poll(() => titlesShown(page)).toHaveLength(10);
+	const titles = await titlesShown(page);
+	expect(titles[0]).toMatch(/^1\. /);
+	expect(titles[9]).toMatch(/^10\. /);
+	// 3a: the lesson as written
+	const first = page.locator('main article').first();
+	await expect(first.getByRole('link', { name: /^Type This/ })).toHaveAttribute(
+		'href',
+		'/?kind=drill&id=1'
+	);
+
+	// the last page: the backend's, numbered on from the twenty
+	await page.goto('/browse/?section=drills&page=3');
+	const [brackets, plus] = TEST_DRILLS;
+	await expect
+		.poll(() => titlesShown(page))
+		.toEqual([`21. ${brackets.title.en}`, `22. ${plus.title.en}`]);
+	// 2a: its first paragraph, Read More for the rest, from the lesson itself
+	const card = page.locator('main article').first();
+	await expect(card).toContainText(brackets.paragraphs[0]);
+	await expect(card).not.toContainText(brackets.paragraphs[1]);
+	await card.getByRole('button').click();
+	await expect(card).toContainText(brackets.paragraphs[1]);
+	// a lesson of one paragraph: nothing to open
+	await expect(
+		page.locator('main article').nth(1).getByRole('button')
+	).toHaveCount(0);
+
+	// typed from Type This
+	await card.getByRole('link', { name: /^Type This/ }).click();
+	await expect(page).toHaveURL(
+		new RegExp(`/\\?kind=drill&id=${brackets._id}$`)
+	);
+	await expect(page.locator('main [data-index="0"]')).toBeVisible();
 });
 
 test("a language switch keeps a work's passages in its own language, at the French address", async ({
