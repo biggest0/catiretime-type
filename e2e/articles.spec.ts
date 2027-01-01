@@ -681,7 +681,7 @@ for (const viewport of [
 	{ width: 1280, height: 900 },
 	{ width: 375, height: 667 },
 ]) {
-	test(`the choices are in the header's bar under the brand row, the text's line at the top of the page, at ${viewport.width} px (owner, 0.7.1)`, async ({
+	test(`the choices are in the header's bar under the brand row, no line under it, the text's line just below, at ${viewport.width} px (owner, 0.7.1, 12.5j-2)`, async ({
 		page,
 	}) => {
 		await page.setViewportSize(viewport);
@@ -716,11 +716,16 @@ for (const viewport of [
 			header!.y + header!.height,
 			0
 		);
+		// no line under the bar, so the choices read as part of the typing
+		// under them; the brand row's line stays above the bar (owner, 12.5j-2)
+		await expect(bar).toHaveCSS('border-bottom-width', '0px');
+		await expect(brandRow).toHaveCSS('border-bottom-width', '2px');
 
-		// the text's line in the page, 24 px under the header ("right below
-		// the header but still spaced from the actual typing text")
+		// the text's line in the page, 8 px under the header, just below the
+		// choices ("the description should be closer under the control bar",
+		// 12.5j-2; 24 px from 0.7.1)
 		const line = page.getByRole('main').getByText(en.TYPING.KIND_PRACTICE_HINT);
-		expect(await spaceBetween(banner, line)).toBe(24);
+		expect(await spaceBetween(banner, line)).toBe(8);
 		const window = page
 			.locator('main [aria-hidden="true"].overflow-hidden')
 			.filter({ has: page.locator('[data-index]') });
