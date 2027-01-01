@@ -60,9 +60,10 @@ describe('TypingSettingsDialog', () => {
 				level: 3,
 			})
 		).toBeInTheDocument();
+		// Esc, Backspace and the word's; no Tab then Enter (owner, 12.9: "we
+		// don't need tab then enter as a shortcut")
 		for (const action of [
 			en.TYPING.SHORTCUT_RESTART,
-			en.TYPING.SHORTCUT_RESTART_BUTTON,
 			en.TYPING.SHORTCUT_DELETE_CHARACTER,
 			en.TYPING.SHORTCUT_DELETE_WORD,
 		]) {
@@ -70,8 +71,6 @@ describe('TypingSettingsDialog', () => {
 		}
 		expect(keysShown()).toEqual([
 			en.TYPING.KEY_ESC,
-			en.TYPING.KEY_TAB,
-			en.TYPING.KEY_ENTER,
 			en.TYPING.KEY_BACKSPACE,
 			en.TYPING.KEY_ALT,
 			en.TYPING.KEY_BACKSPACE,
@@ -144,22 +143,25 @@ describe('TypingSettingsDialog', () => {
 		expect(checked(en.TYPING.SETTING_TYPOGRAPHY)).toHaveAccessibleName(
 			en.TYPING.TYPOGRAPHY_RELAXED
 		);
+		// Space by default since 12.9 (owner: "Default for line ends lets do
+		// space instead of enter")
 		expect(checked(en.TYPING.SETTING_LINE_BREAKS)).toHaveAccessibleName(
-			en.TYPING.BREAKS_ENTER
+			en.TYPING.BREAKS_SPACE
 		);
 	});
 
 	it('saves a choice at once, keeping the others (owner, 10b: 2a)', async () => {
 		await userEvent.click(renderSettings());
 
+		// Enter: Space is the default since 12.9
 		await userEvent.click(
-			screen.getByRole('radio', { name: en.TYPING.BREAKS_SPACE })
+			screen.getByRole('radio', { name: en.TYPING.BREAKS_ENTER })
 		);
 
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toEqual({
 			errorMode: 'lenient',
 			typography: 'relaxed',
-			lineBreaks: 'space',
+			lineBreaks: 'enter',
 			paragraphsPerRun: 1,
 			lengthBand: 'any',
 			drillMode: 'written',
@@ -170,7 +172,7 @@ describe('TypingSettingsDialog', () => {
 			showLiveWpm: true,
 			showLiveAccuracy: false,
 			visibleLines: 3,
-			fontSize: 'md',
+			fontSize: 'xl',
 			font: 'style',
 		});
 		// still open: a choice doesn't close it
@@ -332,7 +334,34 @@ describe('TypingSettingsDialog', () => {
 		);
 	});
 
-	it('shows the lines and text size, 3 and medium by default, and saves a choice (plan 10f)', async () => {
+	it('puts Display under Accuracy, the text size at its top (owner, 12.9: "lets move DISPLAY up, and put it under ACCURACY")', async () => {
+		await userEvent.click(renderSettings());
+		const dialog = screen.getByRole('dialog', { name: en.TYPING.SETTINGS });
+
+		expect(
+			within(dialog)
+				.getAllByRole('heading', { level: 3 })
+				.map((heading) => heading.textContent)
+		).toEqual([
+			en.TYPING.SETTING_ACCURACY,
+			en.TYPING.SETTING_DISPLAY,
+			en.TYPING.SETTING_ARTICLES,
+			en.TYPING.SETTING_LENGTHS,
+			en.TYPING.SHORTCUTS,
+		]);
+		// the first setting still the accuracy's, where the dialog opens
+		expect(within(dialog).getAllByRole('radiogroup')[0]).toHaveAccessibleName(
+			en.TYPING.SETTING_ERROR_MODE
+		);
+		const display = within(dialog)
+			.getByRole('heading', { name: en.TYPING.SETTING_DISPLAY })
+			.closest('section')!;
+		expect(within(display).getAllByRole('radiogroup')[0]).toHaveAccessibleName(
+			en.TYPING.SETTING_FONT_SIZE
+		);
+	});
+
+	it('shows the lines and text size, 3 and extra large by default, and saves a choice (plan 10f; Extra Large since 12.9)', async () => {
 		await userEvent.click(renderSettings());
 		const group = (name: string) =>
 			within(screen.getByRole('radiogroup', { name }));
@@ -340,9 +369,10 @@ describe('TypingSettingsDialog', () => {
 		expect(
 			group(en.TYPING.SETTING_LINES).getByRole('radio', { checked: true })
 		).toHaveAccessibleName(en.TYPING.LINES_3);
+		// owner, 12.9: "default for text size, lets do extra large"
 		expect(
 			group(en.TYPING.SETTING_FONT_SIZE).getByRole('radio', { checked: true })
-		).toHaveAccessibleName(en.TYPING.SIZE_MD);
+		).toHaveAccessibleName(en.TYPING.SIZE_XL);
 
 		await userEvent.click(
 			group(en.TYPING.SETTING_LINES).getByRole('radio', {
@@ -351,12 +381,12 @@ describe('TypingSettingsDialog', () => {
 		);
 		await userEvent.click(
 			group(en.TYPING.SETTING_FONT_SIZE).getByRole('radio', {
-				name: en.TYPING.SIZE_XL,
+				name: en.TYPING.SIZE_MD,
 			})
 		);
 
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
-			{ visibleLines: 5, fontSize: 'xl' }
+			{ visibleLines: 5, fontSize: 'md' }
 		);
 	});
 

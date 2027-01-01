@@ -80,12 +80,17 @@ function Keys({ keys }: KeysProps) {
  * 0.7.1; the row holds the kind and the search on its left: `TextChoices`,
  * 11g-3), opening a dialog: the accuracy settings first (10b), each a
  * `SegmentedChoice` saved at once (owner, 10b: 2a, no Save button, as the
- * theme; the font a `SelectChoice` dropdown, 10g), then the paragraphs an
- * article's run takes (11e, a new run on a change), the length of quotes and
- * passages (12.5d: the next random one's, never a new run), the display
- * settings (10d: the caret's look and motion; 10e: the live speed and accuracy,
- * on or off; 10f: the lines and the text's size; 10g: the font; applied at
- * once, never a new run), then the keyboard shortcuts (10a). An accuracy change
+ * theme; the font a `SelectChoice` dropdown, 10g), then the display
+ * settings, right under them since 12.9 (owner: "lets move DISPLAY up, and
+ * put it under ACCURACY"), the text size at their top (12.9: adjusted more
+ * often than the rest), then the caret's look and motion (10d), the live
+ * speed and accuracy, on or off (10e), the lines (10f) and the font (10g),
+ * all applied at once, never a new run; then the paragraphs an article's
+ * run takes (11e, a new run on a change), the length of quotes and passages
+ * (12.5d: the next random one's, never a new run), then the keyboard
+ * shortcuts (10a: Esc, Backspace and a word's; Tab
+ * then Enter to Restart until 12.9, owner: "we don't need tab then enter as
+ * a shortcut"). An accuracy change
  * starts a new run: the home page passes the saved settings to the run, which
  * restarts on new ones (9.3f), mid-run too, without asking (owner, 10c: 1).
  *
@@ -194,81 +199,9 @@ export default function TypingSettingsDialog() {
 						/>
 					</div>
 				</section>
-				{/* how much of an article a run takes (11e): it chooses the
-				    text, so a change starts a new run */}
-				<section
-					aria-labelledby={articlesId}
-					className="border-t border-border-subtle p-6"
-				>
-					<h3
-						id={articlesId}
-						className="label-size label-case label-tracking font-semibold text-foreground"
-					>
-						{t('TYPING.SETTING_ARTICLES')}
-					</h3>
-					<div className="mt-4 space-y-5">
-						<SegmentedChoice
-							label={t('TYPING.SETTING_PARAGRAPHS')}
-							value={String(typing.paragraphsPerRun)}
-							onChange={(count) =>
-								updateTyping({
-									paragraphsPerRun:
-										PARAGRAPH_COUNTS.find((n) => String(n) === count) ?? 1,
-								})
-							}
-							options={[
-								{
-									value: '1',
-									label: t('TYPING.PARAGRAPHS_1'),
-									description: t('TYPING.PARAGRAPHS_1_HINT'),
-								},
-								{
-									value: '2',
-									label: t('TYPING.PARAGRAPHS_2'),
-									description: t('TYPING.PARAGRAPHS_2_HINT'),
-								},
-								{
-									value: '3',
-									label: t('TYPING.PARAGRAPHS_3'),
-									description: t('TYPING.PARAGRAPHS_3_HINT'),
-								},
-								{
-									value: '4',
-									label: t('TYPING.PARAGRAPHS_4'),
-									description: t('TYPING.PARAGRAPHS_4_HINT'),
-								},
-							]}
-						/>
-					</div>
-				</section>
-				{/* the length of quotes and passages (12.5d; owner: 1a, here):
-				    it chooses the next random one, never the text on screen
-				    (2b), so it starts no new run */}
-				<section
-					aria-labelledby={lengthsId}
-					className="border-t border-border-subtle p-6"
-				>
-					<h3
-						id={lengthsId}
-						className="label-size label-case label-tracking font-semibold text-foreground"
-					>
-						{t('TYPING.SETTING_LENGTHS')}
-					</h3>
-					<div className="mt-4 space-y-5">
-						<SegmentedChoice
-							label={t('TYPING.SETTING_LENGTH')}
-							value={typing.lengthBand}
-							onChange={(lengthBand) => updateTyping({ lengthBand })}
-							options={LENGTH_CHOICES.map(({ value, label, hint }) => ({
-								value,
-								label: t(label),
-								description: t(hint),
-							}))}
-						/>
-					</div>
-				</section>
 				{/* the display settings (10d): they apply at once and never
-				    start a new run */}
+				    start a new run; right under Accuracy since 12.9 (owner:
+				    "lets move DISPLAY up, and put it under ACCURACY") */}
 				<section
 					aria-labelledby={displayId}
 					className="border-t border-border-subtle p-6"
@@ -280,6 +213,31 @@ export default function TypingSettingsDialog() {
 						{t('TYPING.SETTING_DISPLAY')}
 					</h3>
 					<div className="mt-4 space-y-5">
+						{/* the text size at the top: adjusted more often than the
+						    rest (owner, 12.9: "the text size should be at the top
+						    of display block") */}
+						<SegmentedChoice
+							label={t('TYPING.SETTING_FONT_SIZE')}
+							value={typing.fontSize}
+							onChange={(fontSize) => updateTyping({ fontSize })}
+							options={[
+								{
+									value: 'md',
+									label: t('TYPING.SIZE_MD'),
+									description: t('TYPING.SIZE_MD_HINT'),
+								},
+								{
+									value: 'lg',
+									label: t('TYPING.SIZE_LG'),
+									description: t('TYPING.SIZE_LG_HINT'),
+								},
+								{
+									value: 'xl',
+									label: t('TYPING.SIZE_XL'),
+									description: t('TYPING.SIZE_XL_HINT'),
+								},
+							]}
+						/>
 						<SegmentedChoice
 							label={t('TYPING.SETTING_CARET')}
 							value={typing.caretStyle}
@@ -407,27 +365,78 @@ export default function TypingSettingsDialog() {
 								},
 							]}
 						/>
+					</div>
+				</section>
+				{/* how much of an article a run takes (11e): it chooses the
+				    text, so a change starts a new run */}
+				<section
+					aria-labelledby={articlesId}
+					className="border-t border-border-subtle p-6"
+				>
+					<h3
+						id={articlesId}
+						className="label-size label-case label-tracking font-semibold text-foreground"
+					>
+						{t('TYPING.SETTING_ARTICLES')}
+					</h3>
+					<div className="mt-4 space-y-5">
 						<SegmentedChoice
-							label={t('TYPING.SETTING_FONT_SIZE')}
-							value={typing.fontSize}
-							onChange={(fontSize) => updateTyping({ fontSize })}
+							label={t('TYPING.SETTING_PARAGRAPHS')}
+							value={String(typing.paragraphsPerRun)}
+							onChange={(count) =>
+								updateTyping({
+									paragraphsPerRun:
+										PARAGRAPH_COUNTS.find((n) => String(n) === count) ?? 1,
+								})
+							}
 							options={[
 								{
-									value: 'md',
-									label: t('TYPING.SIZE_MD'),
-									description: t('TYPING.SIZE_MD_HINT'),
+									value: '1',
+									label: t('TYPING.PARAGRAPHS_1'),
+									description: t('TYPING.PARAGRAPHS_1_HINT'),
 								},
 								{
-									value: 'lg',
-									label: t('TYPING.SIZE_LG'),
-									description: t('TYPING.SIZE_LG_HINT'),
+									value: '2',
+									label: t('TYPING.PARAGRAPHS_2'),
+									description: t('TYPING.PARAGRAPHS_2_HINT'),
 								},
 								{
-									value: 'xl',
-									label: t('TYPING.SIZE_XL'),
-									description: t('TYPING.SIZE_XL_HINT'),
+									value: '3',
+									label: t('TYPING.PARAGRAPHS_3'),
+									description: t('TYPING.PARAGRAPHS_3_HINT'),
+								},
+								{
+									value: '4',
+									label: t('TYPING.PARAGRAPHS_4'),
+									description: t('TYPING.PARAGRAPHS_4_HINT'),
 								},
 							]}
+						/>
+					</div>
+				</section>
+				{/* the length of quotes and passages (12.5d; owner: 1a, here):
+				    it chooses the next random one, never the text on screen
+				    (2b), so it starts no new run */}
+				<section
+					aria-labelledby={lengthsId}
+					className="border-t border-border-subtle p-6"
+				>
+					<h3
+						id={lengthsId}
+						className="label-size label-case label-tracking font-semibold text-foreground"
+					>
+						{t('TYPING.SETTING_LENGTHS')}
+					</h3>
+					<div className="mt-4 space-y-5">
+						<SegmentedChoice
+							label={t('TYPING.SETTING_LENGTH')}
+							value={typing.lengthBand}
+							onChange={(lengthBand) => updateTyping({ lengthBand })}
+							options={LENGTH_CHOICES.map(({ value, label, hint }) => ({
+								value,
+								label: t(label),
+								description: t(hint),
+							}))}
 						/>
 					</div>
 				</section>
@@ -453,16 +462,6 @@ export default function TypingSettingsDialog() {
 								<Keys keys={[t('TYPING.KEY_ESC')]} />
 							</dt>
 							<dd className="mt-1 @2xs:mt-0">{t('TYPING.SHORTCUT_RESTART')}</dd>
-						</div>
-						<div className="@2xs:contents">
-							<dt>
-								<Keys keys={[t('TYPING.KEY_TAB')]} />{' '}
-								{t('TYPING.SHORTCUT_THEN')}{' '}
-								<Keys keys={[t('TYPING.KEY_ENTER')]} />
-							</dt>
-							<dd className="mt-1 @2xs:mt-0">
-								{t('TYPING.SHORTCUT_RESTART_BUTTON')}
-							</dd>
 						</div>
 						<div className="@2xs:contents">
 							<dt>

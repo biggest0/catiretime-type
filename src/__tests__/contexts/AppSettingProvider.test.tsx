@@ -196,35 +196,6 @@ describe('AppSettingProvider', () => {
 		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toEqual({
 			errorMode: 'strict',
 			typography: 'relaxed',
-			lineBreaks: 'enter',
-			paragraphsPerRun: 1,
-			lengthBand: 'any',
-			drillMode: 'written',
-			drillChunks: 25,
-			drillSeconds: 30,
-			caretStyle: 'line',
-			smoothCaret: true,
-			showLiveWpm: true,
-			showLiveAccuracy: false,
-			visibleLines: 3,
-			fontSize: 'md',
-			font: 'style',
-		});
-	});
-
-	it('saves a typing change, keeping the other typing settings and the theme (plan 10b)', () => {
-		mockSystemTheme(false);
-		localStorage.setItem(
-			APP_SETTING,
-			JSON.stringify({ themeMode: 'dark', typing: { lineBreaks: 'space' } })
-		);
-		const { result } = renderSettings();
-
-		act(() => result.current.updateTyping({ errorMode: 'strict' }));
-
-		const expected = {
-			errorMode: 'strict',
-			typography: 'relaxed',
 			lineBreaks: 'space',
 			paragraphsPerRun: 1,
 			lengthBand: 'any',
@@ -236,7 +207,37 @@ describe('AppSettingProvider', () => {
 			showLiveWpm: true,
 			showLiveAccuracy: false,
 			visibleLines: 3,
-			fontSize: 'md',
+			fontSize: 'xl',
+			font: 'style',
+		});
+	});
+
+	it('saves a typing change, keeping the other typing settings and the theme (plan 10b)', () => {
+		mockSystemTheme(false);
+		localStorage.setItem(
+			APP_SETTING,
+			// Enter, off its default since 12.9
+			JSON.stringify({ themeMode: 'dark', typing: { lineBreaks: 'enter' } })
+		);
+		const { result } = renderSettings();
+
+		act(() => result.current.updateTyping({ errorMode: 'strict' }));
+
+		const expected = {
+			errorMode: 'strict',
+			typography: 'relaxed',
+			lineBreaks: 'enter',
+			paragraphsPerRun: 1,
+			lengthBand: 'any',
+			drillMode: 'written',
+			drillChunks: 25,
+			drillSeconds: 30,
+			caretStyle: 'line',
+			smoothCaret: true,
+			showLiveWpm: true,
+			showLiveAccuracy: false,
+			visibleLines: 3,
+			fontSize: 'xl',
 			font: 'style',
 		};
 		expect(result.current.appSetting.typing).toEqual(expected);

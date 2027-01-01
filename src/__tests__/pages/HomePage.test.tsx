@@ -1420,8 +1420,11 @@ describe('HomePage, Prose and Poems (plan 12.5c)', () => {
 
 		await screen.findByRole('textbox');
 
-		// each line's end typed with Enter (the default), shown as ↵
-		expect(drawnText()).toBe('The kettle sings,↵The cat replies.↵Nobody asks.');
+		// each line's end a space by default since 12.9 (Enter still taken
+		// there), the line still ending where the poem's does: a break
+		// after each of its first two lines
+		expect(drawnText()).toBe('The kettle sings, The cat replies. Nobody asks.');
+		expect(document.querySelectorAll('main [data-index] + br')).toHaveLength(2);
 		expect(screen.getByText('Small Hours').closest('p')).toHaveTextContent(
 			'Jules Arden, “The Kettle”, Small Hours (1908)'
 		);
@@ -1651,12 +1654,13 @@ function serveDrills(answer: 'ok' | 'fail' | 'hold' = 'ok'): Request[] {
 }
 
 /**
- * A lesson as the surface draws it: its paragraphs, a ↵ between them.
+ * A lesson as the surface draws it: its paragraphs, a space between them
+ * (where a line ends, the default since 12.9; ↵ with Enter chosen).
  *
  * @param paragraphs - The lesson's paragraphs.
  * @returns The text drawn.
  */
-const drawnLesson = (paragraphs: readonly string[]) => paragraphs.join('↵');
+const drawnLesson = (paragraphs: readonly string[]) => paragraphs.join(' ');
 
 /** The lesson's dropdown (plan 12.5e: owner, 1a). */
 const lessonDropdown = () =>

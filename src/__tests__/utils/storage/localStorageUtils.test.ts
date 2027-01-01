@@ -10,7 +10,9 @@ import {
 const TYPING_DEFAULTS = {
 	errorMode: 'lenient',
 	typography: 'relaxed',
-	lineBreaks: 'enter',
+	// a space where a line ends (owner, 12.9: "Default for line ends lets
+	// do space instead of enter")
+	lineBreaks: 'space',
 	// one paragraph of an article a run (plan 11e, D13)
 	paragraphsPerRun: 1,
 	// quotes and passages of any length (plan 12.5d)
@@ -24,8 +26,9 @@ const TYPING_DEFAULTS = {
 	showLiveWpm: true,
 	showLiveAccuracy: false,
 	visibleLines: 3,
-	// owner, after 10f: Medium the default
-	fontSize: 'md',
+	// owner, 12.9: "default for text size, lets do extra large" (Medium
+	// from 10f)
+	fontSize: 'xl',
 	// the style's own font (plan 10g)
 	font: 'style',
 };
@@ -189,7 +192,8 @@ describe('getAppSetting: the typing settings (plan 9.3f)', () => {
 	it.each([
 		['errorMode', 'strict'],
 		['typography', 'exact'],
-		['lineBreaks', 'space'],
+		// the old default, no longer the default since 12.9
+		['lineBreaks', 'enter'],
 		['paragraphsPerRun', 2],
 		['paragraphsPerRun', 4],
 		['lengthBand', 'short'],
@@ -208,7 +212,8 @@ describe('getAppSetting: the typing settings (plan 9.3f)', () => {
 		['showLiveAccuracy', true],
 		['visibleLines', 5],
 		['fontSize', 'lg'],
-		['fontSize', 'xl'],
+		// the old default, Medium (Extra Large the default since 12.9)
+		['fontSize', 'md'],
 		['font', 'plex-mono'],
 	])('keeps a saved %s (%s), the others at their defaults', (field, value) => {
 		saveTyping({ [field]: value });
@@ -256,12 +261,14 @@ describe('getAppSetting: the typing settings (plan 9.3f)', () => {
 	])(
 		'gives an invalid %s (%s) its default, keeping the others',
 		(field, value) => {
-			saveTyping({ typography: 'exact', lineBreaks: 'space', [field]: value });
+			// two fields off their defaults (Enter since 12.9's Space), which
+			// a wrong value elsewhere leaves as they were
+			saveTyping({ typography: 'exact', lineBreaks: 'enter', [field]: value });
 
 			expect(getAppSetting().typing).toEqual({
 				...TYPING_DEFAULTS,
 				typography: field === 'typography' ? 'relaxed' : 'exact',
-				lineBreaks: field === 'lineBreaks' ? 'enter' : 'space',
+				lineBreaks: field === 'lineBreaks' ? 'space' : 'enter',
 			});
 		}
 	);
