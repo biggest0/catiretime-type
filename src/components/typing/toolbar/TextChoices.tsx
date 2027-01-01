@@ -19,6 +19,7 @@ import {
 	SelectValue,
 } from '@/components/ui/Select';
 import { PARENT_SITE } from '@/constants/site';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { typesCharacter } from '@/hooks/useTypeToFocus';
 import { cn } from '@/lib/utils';
 import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
@@ -91,7 +92,16 @@ interface TextChoicesProps {
 	 * drill's test, 12.5f: `DrillChunksChoice`).
 	 */
 	lineStart?: ReactNode;
+	/**
+	 * The kind's choices for its texts (12.13: News' paragraphs): in the
+	 * header's bar after the search from 1024 px, on their own line above
+	 * the text's line below that.
+	 */
+	choices?: ReactNode;
 }
+
+/** From this width the kind's choices fit in the bar (12.13a, measured). */
+const LG_UP = '(min-width: 64rem)';
 
 /**
  * The row of choices (plan D21, 11g-3a, 11g-3b), in the header's bar
@@ -144,6 +154,15 @@ interface TextChoicesProps {
  * 320 px, measured). The description after it is cut with "…" where it
  * doesn't fit.
  *
+ * **The kind's choices for its texts** (`choices`, owner, 12.13: "if news is
+ * selected, it should have another selection bar there"; News' paragraphs,
+ * `ParagraphsChoice`) go in the bar after the search from 1024 px, where
+ * every kind's fit in both languages and styles (measured: a drill's need
+ * 578 to 624 px, and the bar has 731 to 753 there); below 1024 px on their
+ * own line in the page, above the text's line, wrapping on a phone (owner,
+ * 12.13: "Bar from 1024, line below"). One of them is drawn, where the width
+ * puts it (`useMediaQuery`), so no copy is left hidden in the page.
+ *
  * @param props.kind - The kind of the text shown.
  * @param props.search - The search on.
  * @param props.addressOf - Each kind's address, with a search or none.
@@ -151,6 +170,7 @@ interface TextChoicesProps {
  * @param props.credits - The text's credits, if it has any.
  * @param props.options - The kind's own choices, if it has any.
  * @param props.lineStart - A choice at the start of the text's line.
+ * @param props.choices - The kind's choices for its texts, if it has any.
  * @returns The row, drawn in the header's bar, and the text's line.
  */
 export default function TextChoices({
@@ -161,6 +181,7 @@ export default function TextChoices({
 	credits = [],
 	options,
 	lineStart,
+	choices,
 }: TextChoicesProps) {
 	const { t } = useTranslation();
 	const navigate = useNavigate();
@@ -176,6 +197,8 @@ export default function TextChoices({
 	const openRef = useRef<HTMLButtonElement>(null);
 	// a kind with its own choices has no search (12.5e)
 	const searchable = options === undefined;
+	// the kind's choices for its texts: in the bar from 1024 px (12.13a)
+	const choicesInBar = useMediaQuery(LG_UP);
 	// on a phone, the field takes the row while open or with a search on
 	const searchShown = searchable && (open || search !== null);
 
@@ -297,6 +320,10 @@ export default function TextChoices({
 						// the kind's own choices, shrinking with the row on a phone
 						<div className="flex min-w-0">{options}</div>
 					)}
+					{/* the kind's choices for its texts, from 1024 px (12.13a) */}
+					{choices && choicesInBar && (
+						<div className="ml-2 flex items-center">{choices}</div>
+					)}
 					<div
 						className={cn(
 							'ml-auto flex items-center gap-2',
@@ -329,6 +356,13 @@ export default function TextChoices({
 			    centres the text in the room left; on a phone as before, so the
 			    text stays above the keyboard */}
 			<div className="mb-6 md:mb-18">
+				{/* the kind's choices for its texts below 1024 px: a line of
+				    their own above the text's line, wrapping on a phone */}
+				{choices && !choicesInBar && (
+					<div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+						{choices}
+					</div>
+				)}
 				{credits.length > 0 ? (
 					<>
 						{/* the dropdown's description, for screen readers */}

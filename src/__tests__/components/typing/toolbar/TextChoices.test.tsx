@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { PageBarSlot } from '@/components/layout/header/PageBar';
@@ -706,5 +706,84 @@ describe("TextChoices, the text's line with a choice at its start (plan 12.5f)",
 		expect(line).toHaveClass('truncate');
 		// still the kind's description, for screen readers
 		expect(dropdown()).toHaveAccessibleDescription(en.TYPING.KIND_DRILL_HINT);
+	});
+});
+
+/**
+ * Makes the window as wide as 1024 px or more, or narrower, for the
+ * queries the row reads (`matchMedia`).
+ *
+ * @param wide - Whether the window is 1024 px wide or more.
+ */
+function windowWide(wide: boolean) {
+	vi.spyOn(window, 'matchMedia').mockImplementation(
+		(query: string) =>
+			({
+				matches: wide && query === '(min-width: 64rem)',
+				media: query,
+				addEventListener: () => {},
+				removeEventListener: () => {},
+			}) as unknown as MediaQueryList
+	);
+}
+
+/**
+ * Renders the row for News with its own choices (12.13a).
+ *
+ * @returns The choices' stand-in, a button.
+ */
+function renderWithChoices() {
+	renderWithProviders(
+		<>
+			<PageBarSlot />
+			<TextChoices
+				kind="article"
+				search={null}
+				addressOf={addressOf}
+				onSearch={() => {}}
+				choices={<button type="button">Paragraphs 2</button>}
+			/>
+		</>,
+		{ route: '/?kind=article' }
+	);
+	return screen.getByRole('button', { name: 'Paragraphs 2' });
+}
+
+describe("TextChoices, the kind's own choices (owner, 12.13: in the toolbar)", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it('draws them in the header\'s bar from 1024 px, after the search, before the gear (owner: "Bar from 1024")', () => {
+		windowWide(true);
+
+		const choices = renderWithChoices();
+
+		const bar = headerBar();
+		expect(bar).toContainElement(choices);
+		const search = within(bar).getByRole('search');
+		const gear = within(bar).getByRole('button', { name: en.TYPING.SETTINGS });
+		expect(
+			search.compareDocumentPosition(choices) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(
+			choices.compareDocumentPosition(gear) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+	});
+
+	it("draws them under the bar below 1024 px, on their own line above the text's line", () => {
+		windowWide(false);
+
+		const choices = renderWithChoices();
+
+		expect(headerBar()).not.toContainElement(choices);
+		const line = screen.getByText(
+			en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
+		);
+		expect(
+			choices.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		// a line of their own: the text's line isn't in it
+		expect(choices.parentElement).not.toContainElement(line);
 	});
 });

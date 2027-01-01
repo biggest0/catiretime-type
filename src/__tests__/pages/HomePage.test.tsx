@@ -742,6 +742,39 @@ function typeToTheEnd(container: HTMLElement) {
 }
 
 describe('HomePage, the paragraphs a run takes and Next (plan 11e)', () => {
+	it('offers the paragraphs on News, the saved count shown; 2 chosen types two (owner, 12.13)', async () => {
+		const user = userEvent.setup();
+		serve({ status: 200 });
+		const { drawnText } = renderAt(ARTICLE_ADDRESS);
+		await screen.findByRole('textbox');
+
+		const paragraphs = screen.getByRole('group', {
+			name: en.TYPING.SETTING_PARAGRAPHS,
+		});
+		// closed, the count shown; opened, the count pressed
+		const toggle = within(paragraphs).getByRole('button', {
+			name: `${en.TYPING.SETTING_PARAGRAPHS} ${en.TYPING.PARAGRAPHS_1}`,
+		});
+		await user.click(toggle);
+		expect(
+			within(paragraphs).getByRole('button', { name: en.TYPING.PARAGRAPHS_1 })
+		).toHaveAttribute('aria-pressed', 'true');
+		await user.click(
+			within(paragraphs).getByRole('button', { name: en.TYPING.PARAGRAPHS_2 })
+		);
+
+		expect(drawnText()).toContain('The cat won.');
+		expect(drawnText()).toContain('Nobody else ran.');
+	});
+
+	it('offers no paragraphs on a Practice text (owner, 12.13: each kind its own)', () => {
+		renderAt('/?kind=practice&id=1');
+
+		expect(
+			screen.queryByRole('group', { name: en.TYPING.SETTING_PARAGRAPHS })
+		).not.toBeInTheDocument();
+	});
+
 	it("types the article's first paragraph by default, Next to the second", async () => {
 		serve({ status: 200 });
 		const { drawnText, container } = renderAt(ARTICLE_ADDRESS);

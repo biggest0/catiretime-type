@@ -9,6 +9,7 @@ import TypingShortcuts from '@/components/typing/shortcuts/TypingShortcuts';
 import TypingPractice from '@/components/typing/TypingPractice';
 import DrillOptions from '@/components/typing/toolbar/DrillOptions';
 import DrillChunksChoice from '@/components/typing/toolbar/DrillChunksChoice';
+import ParagraphsChoice from '@/components/typing/toolbar/ParagraphsChoice';
 import TextChoices, {
 	type ShownKind,
 } from '@/components/typing/toolbar/TextChoices';
@@ -388,6 +389,8 @@ export default function HomePage() {
 							/>
 						) : undefined
 					}
+					// News' paragraphs, in the toolbar (owner, 12.13)
+					choices={kind === 'article' ? <ParagraphsChoice /> : undefined}
 					// how the lesson is typed, in the text's line (owner, 12.5f: 1a)
 					lineStart={
 						request.type === 'drill' ? (
