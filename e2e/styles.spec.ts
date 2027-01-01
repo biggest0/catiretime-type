@@ -266,17 +266,22 @@ for (const style of ['classic', 'modern'] as const) {
 			const menu = page.getByRole('dialog');
 			const home = menu.getByRole('link', { name: en.NAVIGATION.TYPE });
 			await expect(home).toBeVisible();
-			await menu.getByRole('button', { name: en.COMMON.LANGUAGE }).click();
-			const english = menu.getByRole('button', { name: 'English' });
+			const english = menu
+				.getByRole('group', { name: en.COMMON.LANGUAGE })
+				.getByRole('button', { name: 'English' });
 			await expect(english).toHaveAttribute('aria-pressed', 'true');
 
-			// Classic keeps their own weight (400) on the current one
-			const current = {
+			// Classic keeps their own weight on the current one: the page's
+			// link its 400, the language its row's 500, as the style row's
+			// (12.8: the language row drawn like it)
+			expect(await typeOf(home)).toMatchObject({
 				...EXPECTED[style].current,
 				...(style === 'classic' ? { weight: '400' } : {}),
-			};
-			expect(await typeOf(home)).toMatchObject(current);
-			expect(await typeOf(english)).toMatchObject(current);
+			});
+			expect(await typeOf(english)).toMatchObject({
+				...EXPECTED[style].current,
+				...(style === 'classic' ? { weight: '500' } : {}),
+			});
 		});
 
 		test("Browse's navigator: the section shown underlined, and only it (owner, after 12.5i-2)", async ({

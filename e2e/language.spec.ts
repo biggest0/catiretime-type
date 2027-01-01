@@ -240,9 +240,11 @@ test("the menu's language row translates the page, menu included", async ({
 	await page.getByRole('button', { name: en.NAVIGATION.MENU }).click();
 	const menu = page.getByRole('dialog');
 
-	// "Language" unfolds the languages beside it
-	await menu.getByRole('button', { name: 'Language' }).click();
-	await menu.getByRole('button', { name: 'Français' }).click();
+	// the languages beside "Language", as the styles beside "Style" (12.8)
+	await menu
+		.getByRole('group', { name: en.COMMON.LANGUAGE })
+		.getByRole('button', { name: 'Français' })
+		.click();
 
 	await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
 	await expect(page).toHaveURL(homeAddress('fr'));
@@ -251,7 +253,7 @@ test("the menu's language row translates the page, menu included", async ({
 		menu.getByRole('link', { name: fr.NAVIGATION.TYPE })
 	).toBeVisible();
 	await expect(
-		menu.getByRole('button', { name: fr.COMMON.LANGUAGE })
+		menu.getByRole('group', { name: fr.COMMON.LANGUAGE })
 	).toBeVisible();
 });
 
