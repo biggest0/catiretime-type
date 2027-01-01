@@ -349,9 +349,12 @@ export default function HomePage() {
 	};
 
 	return (
-		// the screen less the header (its clearance: on this page 7.875rem,
-		// the header holding the row of choices, a few px more than it)
-		<section className="py-6 md:flex md:min-h-[calc(100svh-var(--header-clearance))] md:flex-col">
+		// the screen less the header (its clearance: on this page 7.75rem,
+		// the header holding the row of choices, a few px more than it); 8 px
+		// under the header's bar, so the text's line sits just below the
+		// choices ("the description should be closer under the control bar",
+		// owner, 12.5j-2; 24 px until then), 24 px at the bottom
+		<section className="pt-2 pb-6 md:flex md:min-h-[calc(100svh-var(--header-clearance))] md:flex-col">
 			{/* no description: PageMeta uses the home description by default */}
 			<PageMeta title={t('SEO.HOME.TITLE')} />
 			<h1 className="sr-only">{t('SEO.HOME.TITLE')}</h1>
