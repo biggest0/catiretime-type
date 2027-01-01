@@ -434,6 +434,9 @@ test("Drills lists the lessons 10 a page, the backend's after the twenty, each r
 	page,
 }) => {
 	await stubDrillLessons(page);
+	// News, where Browse opens, with its cards: unstubbed, its request
+	// reached whatever answered at the test build's API address
+	await stubArticleList(page);
 	await page.goto('/browse/');
 
 	await page
@@ -441,7 +444,14 @@ test("Drills lists the lessons 10 a page, the backend's after the twenty, each r
 		.getByRole('link', { name: en.TYPING.KIND_DRILL })
 		.click();
 	await expect(page).toHaveURL(/\/browse\/\?section=drills$/);
-	// 1b: 10 a page, numbered from 1
+	// 1b: 10 a page, numbered from 1. Waited for by the first lesson's
+	// title, not a count: the address changes at the click and the switch
+	// is drawn a moment later, so until then News's 10 cards pass a count
+	// (failed so in a full run, Chromium; 2 runs in 5 with its CPU slowed
+	// 20 times)
+	await expect(
+		page.getByRole('heading', { level: 3, name: /^1\. / })
+	).toBeVisible();
 	await expect.poll(() => titlesShown(page)).toHaveLength(10);
 	const titles = await titlesShown(page);
 	expect(titles[0]).toMatch(/^1\. /);
