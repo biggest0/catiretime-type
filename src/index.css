@@ -153,13 +153,14 @@
 
 /*
  * The header is taller on a page that fills its bar under the brand row
- * (PageBar, 0.7.1: the typing page's kind, search and gear): 50 px more,
- * the bar's 48 and its line, so 6.875rem from md (110 px) and 6.75rem on
- * phones (108 px). The clearance rises with it, by the same 1rem, only
- * while the bar holds something: every other page keeps its own room.
+ * (PageBar, 0.7.1: the typing page's kind, search and gear): 48 px more,
+ * the bar's, with no line under it since 12.5j-2, so 6.75rem from md
+ * (108 px) and 6.625rem on phones (106 px). The clearance rises with it,
+ * keeping the same 1rem beyond the header, only while the bar holds
+ * something: every other page keeps its own room.
  */
 :root:has([data-page-bar] > *) {
-	--header-clearance: 7.875rem;
+	--header-clearance: 7.75rem;
 }
 
 /* Dark mode: same variable names, dark values. Components need no changes. */
