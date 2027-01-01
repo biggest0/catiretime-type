@@ -1,7 +1,8 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { stubLayout } from '@/__tests__/helpers/layoutStubs';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import ToolbarChoice from '@/components/typing/toolbar/ToolbarChoice';
 
@@ -150,5 +151,82 @@ describe("ToolbarChoice (12.13a: a kind's choices in the typing toolbar)", () =>
 
 	it("is as tall as the bar's other controls: 36 px (h-9)", () => {
 		expect(renderRow()).toHaveClass('h-9');
+	});
+
+	it('draws all its text in the dropdown\'s colour, the chosen option told by its chip and current-item (owner, 12.13a: "This extra contrast change is not needed")', async () => {
+		const group = renderRow();
+
+		const toggle = within(group).getByRole('button');
+		expect(toggle).toHaveClass('text-foreground');
+		expect(within(toggle).getByText('Alpha')).toHaveClass('text-foreground');
+		await openRow(group);
+		for (const name of ['Alpha', 'Beta']) {
+			const option = within(group).getByRole('button', { name });
+			expect(option).toHaveClass('text-foreground');
+			expect(option).not.toHaveClass('text-foreground-secondary');
+		}
+		expect(toggle).not.toHaveClass('text-foreground-secondary');
+	});
+});
+
+/**
+ * Renders the choice in a toolbar's row 300 px wide beside another item
+ * 100 px wide, the choice's box as wide as given, closed and open.
+ *
+ * @param closedWidth - The box's width closed.
+ * @param openWidth - The box's width open.
+ * @returns The group.
+ */
+function renderInRow(closedWidth: number, openWidth: number) {
+	stubLayout((element) => {
+		const box = (width: number) => ({ left: 0, top: 0, width, height: 36 });
+		if (element.hasAttribute('data-toolbar-row')) return box(300);
+		if (element.dataset.testid === 'other') return box(100);
+		if (element.getAttribute('role') === 'group') {
+			const open = element.querySelector('[aria-expanded="true"]');
+			return box(open ? openWidth : closedWidth);
+		}
+		return box(0);
+	});
+	renderWithProviders(
+		<div data-toolbar-row="">
+			<span data-testid="other">Kind</span>
+			<div>
+				<ToolbarChoice
+					label="Letter"
+					options={OPTIONS}
+					value="a"
+					onChoose={() => {}}
+				/>
+			</div>
+		</div>
+	);
+	return screen.getByRole('group', { name: 'Letter' });
+}
+
+describe("ToolbarChoice in a toolbar's row (owner, 12.13a: opened, it takes the row where it doesn't fit)", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it('opened wider than the room the row leaves, takes the row until closed', async () => {
+		// the row leaves 200 px: 300 less the other item's 100
+		const group = renderInRow(150, 260);
+		expect(group).not.toHaveAttribute('data-takes-row');
+
+		const toggle = await openRow(group);
+		expect(group).toHaveAttribute('data-takes-row');
+
+		await userEvent.keyboard('{Escape}');
+		expect(toggle).toHaveAttribute('aria-expanded', 'false');
+		expect(group).not.toHaveAttribute('data-takes-row');
+	});
+
+	it('opened within the room, stays beside the rest', async () => {
+		const group = renderInRow(150, 190);
+
+		await openRow(group);
+
+		expect(group).not.toHaveAttribute('data-takes-row');
 	});
 });

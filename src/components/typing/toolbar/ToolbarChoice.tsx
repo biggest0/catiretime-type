@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { LuChevronDown } from 'react-icons/lu';
 
 import { cn } from '@/lib/utils';
+import { roomLeft } from '@/utils/layout/rowRoom';
 
 /** One option: its value and the label drawn on its button. */
 export interface ToolbarOption<Value extends string> {
@@ -34,9 +35,15 @@ interface ToolbarChoiceProps<Value extends string> {
  * radio group: a radio's arrows choose as they move, and here a choice can
  * bring a new text. One box, its name inside it with the options (owner,
  * 12.13a: "should be in the same box"), drawn as the kind's dropdown and the
- * search are, and as tall (36 px), so the header keeps its height. A letter
- * typed on a button still goes to the text (`useTypeToFocus`: a button keeps
- * no letters), which closes it, focus having left.
+ * search are, and as tall (36 px), so the header keeps its height; all its
+ * text in the dropdown's colour (owner, 12.13a: "This extra contrast change
+ * is not needed"), the chosen option told by its chip and `current-item`.
+ * **In a toolbar's row** (`data-toolbar-row`, `TextChoices`'), opened wider
+ * than the room the row's other items leave, it takes the row until it
+ * closes (owner, 12.13a, as the phone's search does): it marks itself
+ * `data-takes-row`, and the row hides its other items. A letter typed on a
+ * button still goes to the text (`useTypeToFocus`: a button keeps no
+ * letters), which closes it, focus having left.
  *
  * @param props.label - The group's name, drawn before the options.
  * @param props.options - The options, in order.
@@ -55,10 +62,24 @@ export default function ToolbarChoice<Value extends string>({
 	const labelId = useId();
 	const optionsId = useId();
 	const [open, setOpen] = useState(false);
+	const [takesRow, setTakesRow] = useState(false);
 	const boxRef = useRef<HTMLDivElement>(null);
 	const toggleRef = useRef<HTMLButtonElement>(null);
 	const optionsRef = useRef<HTMLSpanElement>(null);
 	const chosen = options.find((option) => option.value === value);
+
+	// opened in a toolbar's row, measured before the page is drawn: wider
+	// than the room the row's other items leave, it takes the row; measured
+	// with them shown (closed, it never takes it)
+	useLayoutEffect(() => {
+		const box = boxRef.current;
+		const row = box?.closest<HTMLElement>('[data-toolbar-row]');
+		if (!open || !box || !row) {
+			setTakesRow(false);
+			return;
+		}
+		setTakesRow(box.getBoundingClientRect().width > roomLeft(row, box));
+	}, [open]);
 
 	// opened: focus on the chosen option (the first with none), as the
 	// kind's dropdown opens its list on the kind shown
@@ -120,6 +141,7 @@ export default function ToolbarChoice<Value extends string>({
 			ref={boxRef}
 			role="group"
 			aria-labelledby={labelId}
+			data-takes-row={open && takesRow ? '' : undefined}
 			onKeyDown={onKeyDown}
 			className={cn(
 				'flex h-9 shrink-0 items-center gap-0.5 rounded-lg bg-muted p-1 text-sm forced-colors:border',
@@ -129,11 +151,10 @@ export default function ToolbarChoice<Value extends string>({
 			{/* the name, and closed the chosen option and a chevron. Named as
 			    its text reads ("Paragraphs 1"), written out: from its two
 			    spans the name came out "Paragraphs1" (jsdom; browsers differ
-			    on the space). The options' own grey for the name, not the
-			    captions' (under 4.5:1 on bg-muted), at the regular weight, so
-			    it reads as the name. gap-1.5, the room the name's pr-1 and the
-			    box's gap-0.5 leave open, so the chosen option stays in place
-			    as it opens while it's the first */}
+			    on the space). The name at the regular weight, so it reads as
+			    the name. gap-1.5, the room the name's pr-1 and the box's
+			    gap-0.5 leave open, so the chosen option stays in place as it
+			    opens while it's the first */}
 			<button
 				ref={toggleRef}
 				type="button"
@@ -142,7 +163,7 @@ export default function ToolbarChoice<Value extends string>({
 				aria-controls={optionsId}
 				onClick={() => (open ? close() : setOpen(true))}
 				className={cn(
-					'flex h-full cursor-pointer items-center gap-1.5 rounded-md pl-2 whitespace-nowrap text-foreground-secondary transition-colors hover:text-foreground',
+					'flex h-full cursor-pointer items-center gap-1.5 rounded-md pl-2 whitespace-nowrap text-foreground',
 					open ? 'pr-1' : 'pr-2'
 				)}
 			>
@@ -180,13 +201,14 @@ export default function ToolbarChoice<Value extends string>({
 								close();
 							}}
 							className={cn(
-								'rounded-md px-2.5 py-1 whitespace-nowrap transition-colors',
+								// every option in the dropdown's colour, the chosen one's
+								// too (owner, 12.13a: "we'll keep the text color the same")
+								'rounded-md px-2.5 py-1 whitespace-nowrap text-foreground',
 								// current-item: underlined or bold, so the choice shows by
 								// more than its background
 								isChosen
-									? 'current-item bg-control-active text-foreground shadow-sm'
-									: // not muted-foreground: on bg-muted it is under 4.5:1
-										'cursor-pointer text-foreground-secondary hover:text-foreground'
+									? 'current-item bg-control-active shadow-sm'
+									: 'cursor-pointer'
 							)}
 						>
 							{option.label}
