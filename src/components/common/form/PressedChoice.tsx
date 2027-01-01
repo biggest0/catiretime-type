@@ -25,8 +25,11 @@ interface PressedChoiceProps<Value extends string> {
 /**
  * One choice of a few as a row of buttons, the chosen one pressed
  * (`aria-pressed`) and marked the way the style marks a current item
- * (underlined in Classic, bold in Modern): a label, then the buttons on a
- * track, as one named group. The style row's look (plan 3.1), and the
+ * (underlined in Classic, bold in Modern): the label on the left, the
+ * buttons on a track at the row's right end, as the typing settings' rows
+ * place their options (owner, 12.8: "aligned to the right like how the
+ * type settings align their options so its consistent throughout the
+ * site"), one named group. The style row's look (plan 3.1), and the
  * menu's language row's since 12.8 (owner: "lets just display language
  * options like style options does right now"), so the two stay the same.
  * Every option is always a Tab stop, and the one chosen keeps focus: no
@@ -54,15 +57,17 @@ export function PressedChoice<Value extends string>({
 		<div
 			role="group"
 			aria-labelledby={labelId}
-			className={cn('flex items-center gap-4', className)}
+			className={cn('flex items-center justify-between gap-4', className)}
 		>
-			<span id={labelId}>{label}</span>
+			<span id={labelId} className="min-w-0">
+				{label}
+			</span>
 			{/* font-medium here, not on each button: the chosen one inherits it
 			    in Classic (current-item sets the weight only in Modern). No
 			    overflow clipping: the focus ring is drawn outside a button,
 			    and p-1 leaves it room (12.8: a clipped box cut it to its
 			    sides) */}
-			<div className="flex items-center gap-1 rounded-lg bg-muted p-1 font-medium">
+			<div className="flex shrink-0 items-center gap-1 rounded-lg bg-muted p-1 font-medium">
 				{options.map((option) => {
 					const selected = option.value === value;
 					return (
