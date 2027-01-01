@@ -326,6 +326,7 @@
     "NO_MATCH_PROSE": "Aucun passage ne correspond à «\u00a0{{search}}\u00a0».",
     "NO_MATCH_POEM": "Aucun poème ne correspond à «\u00a0{{search}}\u00a0».",
     "SETTINGS": "Paramètres de frappe",
+    "SETTINGS_ADVANCED": "Paramètres avancés",
     "SETTING_ACCURACY": "Précision",
     "SETTING_ERROR_MODE": "Erreurs",
     "ERROR_LENIENT": "Souple",

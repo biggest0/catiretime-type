@@ -326,6 +326,7 @@
     "NO_MATCH_PROSE": "No passage matches “{{search}}”.",
     "NO_MATCH_POEM": "No poem matches “{{search}}”.",
     "SETTINGS": "Typing settings",
+    "SETTINGS_ADVANCED": "Advanced settings",
     "SETTING_ACCURACY": "Accuracy",
     "SETTING_ERROR_MODE": "Mistakes",
     "ERROR_LENIENT": "Lenient",

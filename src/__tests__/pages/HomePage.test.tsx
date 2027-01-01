@@ -846,6 +846,10 @@ describe('HomePage, the language switched around a run (plan 11h)', () => {
 		await screen.findByRole('region', { name: en.TYPING.RESULTS });
 
 		await user.click(screen.getByRole('button', { name: en.TYPING.SETTINGS }));
+		// the paragraphs under Advanced settings (12.10)
+		await user.click(
+			screen.getByRole('button', { name: en.TYPING.SETTINGS_ADVANCED })
+		);
 		await user.click(
 			within(
 				screen.getByRole('radiogroup', { name: en.TYPING.SETTING_PARAGRAPHS })
