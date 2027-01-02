@@ -305,6 +305,7 @@
     "LESSON_NAME": "{{number}}. {{title}}",
     "CHUNKS": "Chunks",
     "SECONDS": "Seconds",
+    "WORDS_CHOICE": "Words",
     "SEARCH": "Search",
     "SEARCH_PRACTICE": "Search Practice texts",
     "SEARCH_ARTICLE": "Search the news",

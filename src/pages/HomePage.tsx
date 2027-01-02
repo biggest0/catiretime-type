@@ -8,7 +8,7 @@ import { TextStatus } from '@/components/typing/content/TextStatus';
 import TypingShortcuts from '@/components/typing/shortcuts/TypingShortcuts';
 import TypingPractice from '@/components/typing/TypingPractice';
 import DrillOptions from '@/components/typing/toolbar/DrillOptions';
-import DrillLengthChoices from '@/components/typing/toolbar/DrillLengthChoices';
+import TestLengthChoices from '@/components/typing/toolbar/TestLengthChoices';
 import LengthBandChoice from '@/components/typing/toolbar/LengthBandChoice';
 import ParagraphsChoice from '@/components/typing/toolbar/ParagraphsChoice';
 import TextChoices, {
@@ -33,6 +33,7 @@ import {
 	type DrillTest,
 	drillQuery,
 	passageQuery,
+	type PracticeLength,
 	practiceQuery,
 	quoteQuery,
 	readSearch,
@@ -186,6 +187,12 @@ export default function HomePage() {
 		font,
 	} = appSetting.typing;
 	const request = useChosenText(readTextRequest(params), search);
+	// a Practice test's length, kept by New Text, Next and the search
+	// (12.13e); none for the whole text or another kind
+	const practiceLength =
+		request.type === 'practice' || request.type === 'noMatch'
+			? (request.length ?? null)
+			: null;
 	// the kind asked for: the row shows it, and "not found" uses its words
 	const kind: ShownKind =
 		request.type === 'notFound' || request.type === 'noMatch'
@@ -254,7 +261,8 @@ export default function HomePage() {
 				query = passageQuery(next.type, next.id ?? undefined, search);
 				break;
 			default:
-				query = practiceQuery(undefined, search);
+				// a new text, a test's length kept (12.13e)
+				query = practiceQuery(undefined, search, next.length ?? null);
 		}
 		return {
 			to: { pathname: localePath(PAGE_ROUTES.HOME, language), search: query },
@@ -276,7 +284,7 @@ export default function HomePage() {
 		pathname: localePath(PAGE_ROUTES.HOME, language),
 		search:
 			shown === 'practice'
-				? practiceQuery(undefined, withSearch)
+				? practiceQuery(undefined, withSearch, practiceLength)
 				: shown === 'quote'
 					? quoteQuery(undefined, withSearch)
 					: shown === 'prose' || shown === 'poem'
@@ -288,6 +296,22 @@ export default function HomePage() {
 
 	// the drill's test, if it's typed as one (12.5f)
 	const drillTest = request.type === 'drill' ? request.test : null;
+
+	/**
+	 * The Practice text shown as a test of that length (12.13e), or whole.
+	 *
+	 * @param length - The test's length, or `null` for the whole text.
+	 * @returns Its address, e.g.
+	 *   `{ pathname: '/', search: '?kind=practice&id=7&words=25' }`.
+	 */
+	const practiceAddress = (length: PracticeLength | null) => ({
+		pathname: localePath(PAGE_ROUTES.HOME, language),
+		search: practiceQuery(
+			request.type === 'practice' ? request.id : undefined,
+			search,
+			length
+		),
+	});
 
 	/**
 	 * A drill lesson's address (12.5e): as written, or, during a random test,
@@ -401,11 +425,21 @@ export default function HomePage() {
 						) : lengthKind !== null ? (
 							<LengthBandChoice newText={kindAddress(lengthKind, search)} />
 						) : request.type === 'drill' ? (
-							<DrillLengthChoices
-								test={drillTest}
-								addressOf={testAddress}
+							<TestLengthChoices
+								count="chunks"
+								length={drillTest?.length ?? null}
+								addressOf={(length) =>
+									testAddress(length && { length, seed: null })
+								}
 								// remembered: Drills opens with it next time (12.5h)
 								onChoose={(length) => updateTyping(rememberedFields(length))}
+							/>
+						) : kind === 'practice' ? (
+							// Words and Seconds (owner, 12.13e)
+							<TestLengthChoices
+								count="words"
+								length={practiceLength}
+								addressOf={practiceAddress}
 							/>
 						) : undefined
 					}

@@ -27,6 +27,11 @@ import type { QuoteDTO } from '@/types/quoteDto';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
 import { getAppSetting } from '@/utils/storage/localStorageUtils';
 import { drillText, timedDrillText } from '@/utils/typing/drills';
+import {
+	practiceWordsText,
+	timedPracticeText,
+} from '@/utils/typing/practiceRun';
+import { prepareText } from '@/utils/typing/prepareText';
 import { matchesSearch } from '@/utils/typing/textSearch';
 
 /**
@@ -933,6 +938,89 @@ async function chooseKind(
 	await user.click(kindDropdown());
 	await user.click(await screen.findByRole('option', { name }));
 }
+
+/**
+ * A text as the surface draws it, prepared as the run prepares it
+ * (relaxed: an ellipsis as three dots), one line.
+ *
+ * @param text - The text.
+ * @returns What's drawn.
+ */
+const drawnLine = (text: string) =>
+	prepareText([{ text, breakAfter: 'end' }], 'relaxed').graphemes.join('');
+
+/**
+ * Picks a length in one of a kind's groups in the toolbar: opened, then
+ * the length.
+ *
+ * @param user - The test's user.
+ * @param group - The group's name.
+ * @param length - The length, as its button reads: `'25'`.
+ */
+async function pickIn(
+	user: ReturnType<typeof userEvent.setup>,
+	group: string,
+	length: string
+) {
+	const choice = screen.getByRole('group', { name: group });
+	await user.click(within(choice).getByRole('button', { expanded: false }));
+	await user.click(within(choice).getByRole('button', { name: length }));
+}
+
+describe("HomePage, Practice's Words and Seconds (owner, 12.13e)", () => {
+	it('offers Words and Seconds on Practice, the whole text until one is on', () => {
+		const { drawnText } = renderAt('/?kind=practice&id=7');
+
+		expect(
+			screen.getByRole('group', { name: en.TYPING.WORDS_CHOICE })
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole('group', { name: en.TYPING.SECONDS })
+		).toBeInTheDocument();
+		// the whole text, its two paragraphs: a break between them
+		expect(drawnText()).toContain(PRACTICE_TEXTS[6].segments.en[1].text);
+		expect(
+			document.querySelectorAll('main [data-index] + br')
+		).not.toHaveLength(0);
+	});
+
+	it('types the first 25 words of the text, one line, once Words 25 is picked (owner: "we only show the first 25 words")', async () => {
+		const user = userEvent.setup();
+		const { drawnText, address } = renderAt('/?kind=practice&id=7');
+
+		await pickIn(user, en.TYPING.WORDS_CHOICE, '25');
+
+		await waitFor(() => expect(address()).toBe('?kind=practice&id=7&words=25'));
+		expect(drawnText()).toBe(drawnLine(practiceWordsText(7, 'en', 25)));
+		expect(document.querySelectorAll('main [data-index] + br')).toHaveLength(0);
+		// New Text: another text, the same 25 words
+		expect(
+			screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
+		).toHaveAttribute('href', '/?kind=practice&words=25');
+	});
+
+	it('types a timed test once Seconds 30 is picked, the time left under the text', async () => {
+		const user = userEvent.setup();
+		const { drawnText, address } = renderAt('/?kind=practice&id=7');
+
+		await pickIn(user, en.TYPING.SECONDS, '30');
+
+		await waitFor(() => expect(address()).toBe('?kind=practice&id=7&time=30'));
+		expect(drawnText()).toBe(drawnLine(timedPracticeText(7, 'en')));
+		expect(
+			screen.getByText(en.TYPING.TIME_LEFT).parentElement
+		).toHaveTextContent(`${en.TYPING.TIME_LEFT} 0:30`);
+	});
+
+	it('goes back to the whole text when the length on is pressed again', async () => {
+		const user = userEvent.setup();
+		const { address } = renderAt('/?kind=practice&id=7&words=25');
+
+		await pickIn(user, en.TYPING.WORDS_CHOICE, '25');
+
+		await waitFor(() => expect(address()).toBe('?kind=practice&id=7'));
+	});
+});
 
 describe('HomePage, the row above the text (plan 11g-3a)', () => {
 	it("draws the row in the header's bar, and the text's line above the text (owner, 0.7.1)", () => {

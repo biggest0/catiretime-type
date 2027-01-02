@@ -4,12 +4,12 @@ import { useLocation, useNavigationType } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
-import DrillLengthChoices from '@/components/typing/toolbar/DrillLengthChoices';
+import TestLengthChoices from '@/components/typing/toolbar/TestLengthChoices';
 import i18n from '@/i18n/config';
 import en from '@/i18n/en/common.json';
 import fr from '@/i18n/fr/common.json';
 import { isInPageNavigation } from '@/utils/a11y/inPageNavigation';
-import type { DrillTest, SeededTest } from '@/utils/typing/typingQuery';
+import type { DrillLength, PracticeLength } from '@/utils/typing/typingQuery';
 
 /**
  * Shows the address, and how it last changed.
@@ -33,30 +33,31 @@ function Address() {
 /**
  * Each test's address, as the home page gives it (simplified).
  *
- * @param test - The test, or `null` for the lesson as written.
+ * @param length - The test's length, or `null` for the lesson as written.
  * @returns Its address.
  */
-const addressOf = (test: DrillTest | null) => ({
+const addressOf = (length: DrillLength | null) => ({
 	search:
-		test === null
+		length === null
 			? '?kind=drill&id=7'
-			: test.length.type === 'chunks'
-				? `?kind=drill&id=7&chunks=${test.length.count}`
-				: `?kind=drill&id=7&time=${test.length.seconds}`,
+			: length.type === 'chunks'
+				? `?kind=drill&id=7&chunks=${length.count}`
+				: `?kind=drill&id=7&time=${length.seconds}`,
 });
 
 /**
- * Renders the choices for a lesson typed as written or as a test.
+ * Renders a drill's choices for a lesson typed as written or as a test.
  *
- * @param test - The test shown, or `null` for the lesson as written.
+ * @param length - The test's length, or `null` for the lesson as written.
  * @returns What was chosen, as the page is told.
  */
-function renderChoices(test: SeededTest | null) {
+function renderChoices(length: DrillLength | null) {
 	const onChoose = vi.fn();
 	renderWithProviders(
 		<>
-			<DrillLengthChoices
-				test={test}
+			<TestLengthChoices
+				count="chunks"
+				length={length}
 				addressOf={addressOf}
 				onChoose={onChoose}
 			/>
@@ -88,7 +89,7 @@ afterEach(async () => {
 	await i18n.changeLanguage('en');
 });
 
-describe('DrillLengthChoices (owner, 12.13: Chunks, then Seconds; 12.13c-2: As written folded into the lesson)', () => {
+describe("TestLengthChoices, a drill's (owner, 12.13: Chunks, then Seconds; 12.13c-2: As written folded into the lesson)", () => {
 	it('shows the lesson as written as Chunks and Seconds closed with their names alone, no As written box (owner, 12.13c-2)', () => {
 		renderChoices(null);
 
@@ -103,7 +104,7 @@ describe('DrillLengthChoices (owner, 12.13: Chunks, then Seconds; 12.13c-2: As w
 	});
 
 	it('shows a test of 25 chunks in Chunks, one chosen across the two: Seconds its name alone', async () => {
-		renderChoices({ length: { type: 'chunks', count: 25 }, seed: 5 });
+		renderChoices({ type: 'chunks', count: 25 });
 
 		const chunks = within(group(en.TYPING.CHUNKS)).getByRole('button');
 		expect(chunks).toHaveAccessibleName(`${en.TYPING.CHUNKS} 25`);
@@ -125,7 +126,7 @@ describe('DrillLengthChoices (owner, 12.13: Chunks, then Seconds; 12.13c-2: As w
 	});
 
 	it('shows a timed test of 30 seconds in Seconds, offering 15 to 120', async () => {
-		renderChoices({ length: { type: 'time', seconds: 30 }, seed: 5 });
+		renderChoices({ type: 'time', seconds: 30 });
 
 		const seconds = within(group(en.TYPING.SECONDS)).getByRole('button');
 		expect(seconds).toHaveAccessibleName(`${en.TYPING.SECONDS} 30`);
@@ -151,10 +152,7 @@ describe('DrillLengthChoices (owner, 12.13: Chunks, then Seconds; 12.13c-2: As w
 	});
 
 	it('goes to a timed test of the seconds picked, from a test of chunks', async () => {
-		const onChoose = renderChoices({
-			length: { type: 'chunks', count: 25 },
-			seed: 5,
-		});
+		const onChoose = renderChoices({ type: 'chunks', count: 25 });
 
 		await pick(en.TYPING.SECONDS, '15');
 
@@ -165,10 +163,7 @@ describe('DrillLengthChoices (owner, 12.13: Chunks, then Seconds; 12.13c-2: As w
 	});
 
 	it('turns the count on off when it is pressed again: the lesson as written (owner, 12.13c-2)', async () => {
-		const onChoose = renderChoices({
-			length: { type: 'chunks', count: 25 },
-			seed: 5,
-		});
+		const onChoose = renderChoices({ type: 'chunks', count: 25 });
 
 		await pick(en.TYPING.CHUNKS, '25');
 
@@ -180,10 +175,7 @@ describe('DrillLengthChoices (owner, 12.13: Chunks, then Seconds; 12.13c-2: As w
 	});
 
 	it('turns the seconds on off the same way', async () => {
-		const onChoose = renderChoices({
-			length: { type: 'time', seconds: 30 },
-			seed: 5,
-		});
+		const onChoose = renderChoices({ type: 'time', seconds: 30 });
 
 		await pick(en.TYPING.SECONDS, '30');
 
@@ -200,5 +192,67 @@ describe('DrillLengthChoices (owner, 12.13: Chunks, then Seconds; 12.13c-2: As w
 
 		expect(group(fr.TYPING.CHUNKS)).toBeInTheDocument();
 		expect(group(fr.TYPING.SECONDS)).toBeInTheDocument();
+	});
+});
+
+describe("TestLengthChoices, Practice's (owner, 12.13e: Words and Seconds)", () => {
+	/**
+	 * Renders Practice's choices for text 7, whole or as a test.
+	 *
+	 * @param length - The test's length, or `null` for the whole text.
+	 */
+	function renderPractice(length: PracticeLength | null) {
+		renderWithProviders(
+			<>
+				<TestLengthChoices
+					count="words"
+					length={length}
+					addressOf={(picked) => ({
+						search:
+							picked === null
+								? '?kind=practice&id=7'
+								: picked.type === 'words'
+									? `?kind=practice&id=7&words=${picked.count}`
+									: `?kind=practice&id=7&time=${picked.seconds}`,
+					})}
+				/>
+				<Address />
+			</>,
+			{ route: '/?kind=practice&id=7' }
+		);
+	}
+
+	it('names its count group Words, offering 10 to 100, and goes to the words picked', async () => {
+		renderPractice(null);
+
+		expect(
+			within(group(en.TYPING.WORDS_CHOICE)).getByRole('button')
+		).toHaveAccessibleName(en.TYPING.WORDS_CHOICE);
+		await pick(en.TYPING.WORDS_CHOICE, '25');
+
+		expect(screen.getByTestId('address')).toHaveTextContent(
+			'?kind=practice&id=7&words=25'
+		);
+	});
+
+	it('shows a test of 50 words, and turns it off when pressed again', async () => {
+		renderPractice({ type: 'words', count: 50 });
+
+		expect(
+			within(group(en.TYPING.WORDS_CHOICE)).getByRole('button')
+		).toHaveAccessibleName(`${en.TYPING.WORDS_CHOICE} 50`);
+		await pick(en.TYPING.WORDS_CHOICE, '50');
+
+		expect(screen.getByTestId('address')).toHaveTextContent(
+			/^\?kind=practice&id=7$/
+		);
+	});
+
+	it('is named in French on a French page', async () => {
+		await i18n.changeLanguage('fr');
+
+		renderPractice(null);
+
+		expect(group(fr.TYPING.WORDS_CHOICE)).toBeInTheDocument();
 	});
 });
