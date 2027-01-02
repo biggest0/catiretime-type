@@ -33,12 +33,18 @@ import {
 	growTimedDrill,
 	timedDrillText,
 } from '@/utils/typing/drills';
+import {
+	growTimedPractice,
+	practiceWordsText,
+	timedPracticeText,
+} from '@/utils/typing/practiceRun';
 import { paragraphRun } from '@/utils/typing/paragraphRun';
 import {
 	type ChosenRequest,
 	type DrillTest,
 	isArticleId,
 	type PassageKind,
+	type PracticeLength,
 } from '@/utils/typing/typingQuery';
 
 /**
@@ -52,7 +58,7 @@ import {
  */
 export type NextText =
 	| { type: 'article'; ids: readonly string[]; from: number }
-	| { type: 'practice' }
+	| { type: 'practice'; length?: PracticeLength }
 	| { type: 'quote' }
 	| { type: PassageKind; id: string | null }
 	| { type: 'drill'; id: string | null; test: DrillTest | null };
@@ -321,6 +327,31 @@ export function useTypingContent(
 		const keys = { keys: testKeys, newKeys: testNewKeys };
 		return (run) => growTimedDrill(run, keys, testSeed);
 	}, [testKeys, testNewKeys, testSeed, testSeconds]);
+	// a Practice test (12.13e): so many words of the texts from the one
+	// chosen on, or those texts timed, growing as they're typed; made once
+	// for the text, the length and the language
+	const practice = request.type === 'practice' ? request : null;
+	const practiceId = practice?.id ?? null;
+	const practiceCount =
+		practice?.length?.type === 'words' ? practice.length.count : null;
+	const practiceSeconds =
+		practice?.length?.type === 'time' ? practice.length.seconds : null;
+	const practiceSegments = useMemo((): readonly TextSegment[] | null => {
+		if (practiceId === null) return null;
+		let text: string;
+		if (practiceCount !== null) {
+			text = practiceWordsText(practiceId, language, practiceCount);
+		} else if (practiceSeconds !== null) {
+			text = timedPracticeText(practiceId, language);
+		} else {
+			return null;
+		}
+		return text === '' ? [] : [{ text, breakAfter: 'end' }];
+	}, [practiceId, practiceCount, practiceSeconds, language]);
+	const practiceGrow = useMemo((): GrowRun | undefined => {
+		if (practiceId === null || practiceSeconds === null) return undefined;
+		return (run) => growTimedPractice(run, practiceId, language);
+	}, [practiceId, practiceSeconds, language]);
 	const ids = request.type === 'article' ? request.ids : NO_IDS;
 	const from = request.type === 'article' ? request.from : 1;
 	const listed = useListedArticles(ids, language);
@@ -390,13 +421,31 @@ export function useTypingContent(
 	);
 
 	if (request.type === 'practice') {
-		const practice = PRACTICE_TEXTS.find(({ id }) => id === request.id);
-		if (!practice) return { status: 'notFound' };
+		const practiceText = PRACTICE_TEXTS.find(({ id }) => id === request.id);
+		if (!practiceText) return { status: 'notFound' };
+		// a test's Next is a new text of the same length (as a drill's)
+		const { length } = request;
+		const next: NextText = length
+			? { type: 'practice', length }
+			: { type: 'practice' };
+		if (length && practiceSegments) {
+			if (length.type === 'time' && practiceGrow) {
+				return {
+					status: 'ready',
+					segments: practiceSegments,
+					texts: [],
+					next,
+					timeLimitMs: length.seconds * 1000,
+					grow: practiceGrow,
+				};
+			}
+			return { status: 'ready', segments: practiceSegments, texts: [], next };
+		}
 		return {
 			status: 'ready',
-			segments: practice.segments[language],
+			segments: practiceText.segments[language],
 			texts: [],
-			next: { type: 'practice' },
+			next,
 		};
 	}
 	if (request.type === 'notFound') return { status: 'notFound' };

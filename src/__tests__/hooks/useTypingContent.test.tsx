@@ -18,6 +18,10 @@ import {
 	timedDrillText,
 } from '@/utils/typing/drills';
 import { applyEvent, createRun } from '@/utils/typing/engine';
+import {
+	practiceWordsText,
+	timedPracticeText,
+} from '@/utils/typing/practiceRun';
 import { prepareText } from '@/utils/typing/prepareText';
 import {
 	type ChosenRequest,
@@ -410,6 +414,47 @@ describe('useTypingContent', () => {
 		rerender(<Probe request={ARTICLE} paragraphs={1} />);
 
 		expect(textOf(last())).toBe('First paragraph (en).');
+	});
+});
+
+describe('useTypingContent, a Practice test (owner, 12.13e)', () => {
+	const WORDS = { type: 'words', count: 25 } as const;
+	const TIME = { type: 'time', seconds: 30 } as const;
+
+	it('gives the first 25 words of the texts from 7 on, one line, Next a new text of 25 words', () => {
+		const { last } = renderProbe({ type: 'practice', id: 7, length: WORDS });
+
+		expect(last()).toEqual({
+			status: 'ready',
+			segments: [{ text: practiceWordsText(7, 'en', 25), breakAfter: 'end' }],
+			texts: [],
+			next: { type: 'practice', length: WORDS },
+		});
+	});
+
+	it('gives a timed test: the texts from 7 on, its time limit, and how it grows', () => {
+		const { last } = renderProbe({ type: 'practice', id: 7, length: TIME });
+
+		const ready = last();
+		expect(textOf(ready)).toBe(timedPracticeText(7, 'en'));
+		expect(ready.status === 'ready' && ready.timeLimitMs).toBe(30_000);
+		expect(ready.status === 'ready' && typeof ready.grow).toBe('function');
+		expect(nextOf(ready)).toEqual({ type: 'practice', length: TIME });
+	});
+
+	it('keeps one array while the text stays, a new one in another language', async () => {
+		const { last, rerender } = renderProbe({
+			type: 'practice',
+			id: 7,
+			length: WORDS,
+		});
+		const first = segmentsOf(last());
+
+		rerender(<Probe request={{ type: 'practice', id: 7, length: WORDS }} />);
+		expect(segmentsOf(last())).toBe(first);
+
+		await act(() => i18n.changeLanguage('fr'));
+		expect(textOf(last())).toBe(practiceWordsText(7, 'fr', 25));
 	});
 });
 
