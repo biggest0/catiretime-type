@@ -312,6 +312,7 @@
     "CHUNKS_SECONDS_one": "{{count}} seconde",
     "CHUNKS_SECONDS_other": "{{count}} secondes",
     "CHUNKS_SECONDS_HINT": "Les touches de la leçon, mélangées, contre la montre.",
+    "SECONDS": "Secondes",
     "SEARCH": "Rechercher",
     "SEARCH_PRACTICE": "Chercher un texte",
     "SEARCH_ARTICLE": "Chercher une nouvelle",

@@ -312,6 +312,7 @@
     "CHUNKS_SECONDS_one": "{{count}} second",
     "CHUNKS_SECONDS_other": "{{count}} seconds",
     "CHUNKS_SECONDS_HINT": "The lesson's keys, mixed, against the clock.",
+    "SECONDS": "Seconds",
     "SEARCH": "Search",
     "SEARCH_PRACTICE": "Search Practice texts",
     "SEARCH_ARTICLE": "Search the news",
