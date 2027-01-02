@@ -895,15 +895,15 @@ describe('HomePage, the language switched around a run (plan 11h)', () => {
 		typeToTheEnd(container);
 		await screen.findByRole('region', { name: en.TYPING.RESULTS });
 
-		await user.click(screen.getByRole('button', { name: en.TYPING.SETTINGS }));
-		// the paragraphs under Advanced settings (12.10)
+		// in the toolbar, the dialog's row gone (12.13d)
+		const paragraphs = screen.getByRole('group', {
+			name: en.TYPING.SETTING_PARAGRAPHS,
+		});
 		await user.click(
-			screen.getByRole('button', { name: en.TYPING.SETTINGS_ADVANCED })
+			within(paragraphs).getByRole('button', { expanded: false })
 		);
 		await user.click(
-			within(
-				screen.getByRole('radiogroup', { name: en.TYPING.SETTING_PARAGRAPHS })
-			).getByRole('radio', { name: en.TYPING.PARAGRAPHS_2 })
+			within(paragraphs).getByRole('button', { name: en.TYPING.PARAGRAPHS_2 })
 		);
 
 		// the whole article, a new run: the count is part of the text asked for

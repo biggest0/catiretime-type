@@ -20,37 +20,6 @@ import {
 } from '@/constants/typingFonts';
 import { useAppSettings } from '@/hooks/useAppSettings';
 import { cn } from '@/lib/utils';
-import type { LengthChoice, ParagraphCount } from '@/types/localStorageTypes';
-
-/** The paragraph counts offered (plan 11e), as the setting holds them. */
-const PARAGRAPH_COUNTS: readonly ParagraphCount[] = [1, 2, 3, 4];
-
-/**
- * The lengths offered for quotes and passages (plan 12.5d), in order, with
- * their names and limits (each kind's own: `LENGTH_SHORT_HINT`).
- */
-const LENGTH_CHOICES = [
-	{ value: 'any', label: 'TYPING.LENGTH_ANY', hint: 'TYPING.LENGTH_ANY_HINT' },
-	{
-		value: 'short',
-		label: 'TYPING.LENGTH_SHORT',
-		hint: 'TYPING.LENGTH_SHORT_HINT',
-	},
-	{
-		value: 'medium',
-		label: 'TYPING.LENGTH_MEDIUM',
-		hint: 'TYPING.LENGTH_MEDIUM_HINT',
-	},
-	{
-		value: 'long',
-		label: 'TYPING.LENGTH_LONG',
-		hint: 'TYPING.LENGTH_LONG_HINT',
-	},
-] as const satisfies readonly {
-	value: LengthChoice;
-	label: string;
-	hint: string;
-}[];
 
 /**
  * The typing settings (plan 10a): a gear at the right end of the row of
@@ -68,9 +37,7 @@ const LENGTH_CHOICES = [
  * settings (punctuation and accents, line ends), the rest of the display
  * ones (the caret's look and motion, 10d; the live accuracy, 10e; the
  * lines, 10f; the font, a `SelectChoice` dropdown, 10g), all applied at
- * once, never a new run; then the paragraphs an article's run takes (11e,
- * a new run on a change), the length of quotes and passages (12.5d: the
- * next random one's, never a new run), then the keyboard shortcuts (10a:
+ * once, never a new run; then the keyboard shortcuts (10a:
  * Esc, Backspace and a word's; Tab then Enter to Restart until 12.9, owner:
  * "we don't need tab then enter as a shortcut"). An accuracy change
  * starts a new run: the home page passes the saved settings to the run, which
@@ -90,8 +57,6 @@ export default function TypingSettingsDialog() {
 	const { appSetting, updateTyping } = useAppSettings();
 	const { typing } = appSetting;
 	const accuracyId = useId();
-	const articlesId = useId();
-	const lengthsId = useId();
 	const displayId = useId();
 	// the advanced settings shown or not: closed at first, then as left
 	// while the page stays (the gear outlives the dialog)
@@ -383,79 +348,10 @@ export default function TypingSettingsDialog() {
 							/>
 						</div>
 					</section>
-					{/* how much of an article a run takes (11e): it chooses the
-					    text, so a change starts a new run */}
-					<section
-						aria-labelledby={articlesId}
-						className="border-t border-border-subtle p-6"
-					>
-						<h3
-							id={articlesId}
-							className="label-size label-case label-tracking font-semibold text-foreground"
-						>
-							{t('TYPING.SETTING_ARTICLES')}
-						</h3>
-						<div className="mt-4 space-y-5">
-							<SegmentedChoice
-								label={t('TYPING.SETTING_PARAGRAPHS')}
-								value={String(typing.paragraphsPerRun)}
-								onChange={(count) =>
-									updateTyping({
-										paragraphsPerRun:
-											PARAGRAPH_COUNTS.find((n) => String(n) === count) ?? 1,
-									})
-								}
-								options={[
-									{
-										value: '1',
-										label: t('TYPING.PARAGRAPHS_1'),
-										description: t('TYPING.PARAGRAPHS_1_HINT'),
-									},
-									{
-										value: '2',
-										label: t('TYPING.PARAGRAPHS_2'),
-										description: t('TYPING.PARAGRAPHS_2_HINT'),
-									},
-									{
-										value: '3',
-										label: t('TYPING.PARAGRAPHS_3'),
-										description: t('TYPING.PARAGRAPHS_3_HINT'),
-									},
-									{
-										value: '4',
-										label: t('TYPING.PARAGRAPHS_4'),
-										description: t('TYPING.PARAGRAPHS_4_HINT'),
-									},
-								]}
-							/>
-						</div>
-					</section>
-					{/* the length of quotes and passages (12.5d; owner: 1a, here):
-					    it chooses the next random one, never the text on screen
-					    (2b), so it starts no new run */}
-					<section
-						aria-labelledby={lengthsId}
-						className="border-t border-border-subtle p-6"
-					>
-						<h3
-							id={lengthsId}
-							className="label-size label-case label-tracking font-semibold text-foreground"
-						>
-							{t('TYPING.SETTING_LENGTHS')}
-						</h3>
-						<div className="mt-4 space-y-5">
-							<SegmentedChoice
-								label={t('TYPING.SETTING_LENGTH')}
-								value={typing.lengthBand}
-								onChange={(lengthBand) => updateTyping({ lengthBand })}
-								options={LENGTH_CHOICES.map(({ value, label, hint }) => ({
-									value,
-									label: t(label),
-									description: t(hint),
-								}))}
-							/>
-						</div>
-					</section>
+					{/* the paragraphs an article's run takes (11e) and the length of
+					    quotes and passages (12.5d) were here until 12.13d: each
+					    kind's own now, in the toolbar (owner, 12.13: "Remove them
+					    from the dialog"; ParagraphsChoice, LengthBandChoice) */}
 					{/* a line between the settings and the shortcuts; the panel's
 					    own width decides their layout (@container) */}
 					<section
