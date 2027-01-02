@@ -223,6 +223,43 @@ describe('useChosenText', () => {
 	});
 });
 
+describe('useChosenText, a Practice test (owner, 12.13e)', () => {
+	it("keeps a test's length as it picks a text and writes it in", async () => {
+		pickFirstUnseen();
+		renderWithProviders(<Probe />, { route: '/?kind=practice&words=25' });
+
+		expect(chosen()).toEqual({
+			type: 'practice',
+			id: 1,
+			length: { type: 'words', count: 25 },
+		});
+		await waitFor(() => expect(address()).toBe('?kind=practice&id=1&words=25'));
+	});
+
+	it('keeps the length with no text holding the search, so the toolbar still shows it', () => {
+		renderWithProviders(<Probe />, {
+			route: '/?kind=practice&words=25&q=zzzz',
+		});
+
+		expect(chosen()).toEqual({
+			type: 'noMatch',
+			kind: 'practice',
+			length: { type: 'words', count: 25 },
+		});
+	});
+
+	it('keeps the text and length an address names, writing nothing', () => {
+		renderWithProviders(<Probe />, { route: '/?kind=practice&id=7&time=60' });
+
+		expect(chosen()).toEqual({
+			type: 'practice',
+			id: 7,
+			length: { type: 'time', seconds: 60 },
+		});
+		expect(address()).toBe('?kind=practice&id=7&time=60');
+	});
+});
+
 describe('useChosenText, drills (plan 12.5e)', () => {
 	it('gives lesson 1 when Drills names none, and writes it in, as the page own (owner, 12.5e: 2a)', async () => {
 		renderWithProviders(<Probe />, { route: '/?kind=drill' });

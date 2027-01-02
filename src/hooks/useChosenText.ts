@@ -123,6 +123,11 @@ export function useChosenText(
 
 	let chosen: ChosenRequest;
 	let pickedId: number | null = null;
+	// a Practice test's length, kept with the text chosen (12.13e)
+	const practiceTest =
+		request.type === 'practice' && request.length
+			? { length: request.length }
+			: {};
 	// the drill's address with what was chosen for it: lesson 1, a seed (a
 	// string, so the effect below runs once for it, not for each render's
 	// new request)
@@ -137,7 +142,7 @@ export function useChosenText(
 	} else if (request.type !== 'practice') {
 		chosen = request;
 	} else if (request.id !== null) {
-		chosen = { type: 'practice', id: request.id };
+		chosen = { type: 'practice', id: request.id, ...practiceTest };
 	} else {
 		// one pick per entry: kept for it, a new one for a new entry
 		const current =
@@ -146,23 +151,28 @@ export function useChosenText(
 				: { key: location.key, id: pickPractice(search, language) };
 		if (current !== pick) setPick(current);
 		if (current.id === null) {
-			chosen = { type: 'noMatch', kind: 'practice' };
+			chosen = { type: 'noMatch', kind: 'practice', ...practiceTest };
 		} else {
-			chosen = { type: 'practice', id: current.id };
+			chosen = { type: 'practice', id: current.id, ...practiceTest };
 			pickedId = current.id;
 		}
 	}
 	const practiceId = chosen.type === 'practice' ? chosen.id : null;
 
 	// the pick goes into the address, in place, as the page's own change,
-	// the search kept
+	// the search and a test's length kept (a string, so the effect runs once
+	// for it, not for each render's new request)
+	const pickedQuery =
+		pickedId === null
+			? null
+			: practiceQuery(pickedId, search, practiceTest.length ?? null);
 	useEffect(() => {
-		if (pickedId === null) return;
+		if (pickedQuery === null) return;
 		navigate(
-			{ search: practiceQuery(pickedId, search), hash: location.hash },
+			{ search: pickedQuery, hash: location.hash },
 			{ replace: true, state: IN_PAGE_NAVIGATION }
 		);
-	}, [pickedId, search, navigate, location.hash]);
+	}, [pickedQuery, navigate, location.hash]);
 
 	// lesson 1 and a test's seed go into the address the same way (12.5e,
 	// 12.5f)

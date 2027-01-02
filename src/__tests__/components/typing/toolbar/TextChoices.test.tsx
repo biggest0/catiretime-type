@@ -1,9 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import {
+	stubLayout,
+	stubResizeObserver,
+} from '@/__tests__/helpers/layoutStubs';
 import { renderWithProviders } from '@/__tests__/helpers/renderWithProviders';
 import { PageBarSlot } from '@/components/layout/header/PageBar';
 import type { Credit } from '@/components/typing/content/AttributionLine';
@@ -58,8 +62,8 @@ function Address() {
  * @param search - The search on, if any.
  * @param credits - The text's credits, if it has any (an article's).
  * @param options - The kind's own choices, if it has any (a drill's).
- * @param lineStart - What starts the text's line, if anything (a drill's
- *   test).
+ * @param choices - The kind's choices for its texts, if it has any (a
+ *   drill's lengths, 12.13c).
  * @returns Testing Library's result.
  */
 const renderRow = (
@@ -67,7 +71,7 @@ const renderRow = (
 	search: string | null = null,
 	credits?: readonly Credit[],
 	options?: ReactNode,
-	lineStart?: ReactNode
+	choices?: ReactNode
 ) => {
 	searched = 0;
 	return renderWithProviders(
@@ -80,7 +84,7 @@ const renderRow = (
 				onSearch={() => (searched += 1)}
 				credits={credits}
 				options={options}
-				lineStart={lineStart}
+				choices={choices}
 			/>
 			<Address />
 		</>,
@@ -683,28 +687,178 @@ describe('TextChoices, drills (plan 12.5e)', () => {
 	});
 });
 
-describe("TextChoices, the text's line with a choice at its start (plan 12.5f)", () => {
-	it("draws it in the page, before what the kind is, on the line's one line (owner, 12.5f: 1a)", () => {
+describe("TextChoices, a drill's lesson and its choices (owner, 12.13c)", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	/**
+	 * Renders Drills with its lesson's dropdown and its choices' stand-in,
+	 * the row laid out: 343 px, the kind, the lesson and the gear 80 px each.
+	 *
+	 * @param choicesWidth - The choices' width.
+	 * @returns The lesson's stand-in.
+	 */
+	function renderDrill(choicesWidth: number) {
+		layRowOut(() => 343, choicesWidth);
 		renderRow(
 			'drill',
 			null,
 			undefined,
 			<button type="button">Lesson 7</button>,
-			<button type="button">25 chunks</button>
+			<button type="button" data-testid="choice">
+				As written
+			</button>
 		);
+		return screen.getByRole('button', { name: 'Lesson 7' });
+	}
 
-		const test = screen.getByRole('button', { name: '25 chunks' });
-		expect(headerBar()).not.toContainElement(test);
-		const line = screen.getByText(en.TYPING.KIND_DRILL_HINT);
+	it("keeps the lesson's dropdown at its own width while the choices are in the row (shrink-0), so the room measured is the room there is", () => {
+		// the row leaves 343 - 3 × 80 = 103 px
+		const lesson = renderDrill(90);
+
+		expect(headerBar()).toContainElement(screen.getByTestId('choice'));
+		expect(lesson.parentElement).toHaveClass('shrink-0');
+		expect(lesson.parentElement).not.toHaveClass('min-w-0');
+		// 8 px between a drill's three boxes, as the row between its items
+		expect(screen.getByTestId('choice').parentElement).toHaveClass('gap-2');
+	});
+
+	it('lets it shrink with the row on a phone once the choices are below (min-w-0)', () => {
+		const lesson = renderDrill(150);
+
+		expect(headerBar()).not.toContainElement(screen.getByTestId('choice'));
+		expect(lesson.parentElement).toHaveClass('min-w-0');
+		// 8 px apart on the line below too (gap-x-4 until 12.13c)
+		expect(screen.getByTestId('choice').parentElement).toHaveClass('gap-2');
+		// as wide as they are there, not the line (w-fit, up to the line): the
+		// line's width, measured in their place, never fitted the row again
+		// once the window widened (the owner's bug, 12.13c)
+		expect(screen.getByTestId('choice').parentElement).toHaveClass(
+			'w-fit',
+			'max-w-full'
+		);
+		expect(screen.getByTestId('choice').parentElement).not.toHaveClass(
+			'gap-x-4'
+		);
+	});
+});
+
+/**
+ * Lays the bar's row out as a browser would, as far as the choices need:
+ * the row as wide as given, each item in it 80 px (the search 0, as on a
+ * phone, where it's hidden), the choices' stand-in as wide as given.
+ *
+ * @param rowWidth - The row's width.
+ * @param choicesWidth - The choices' width.
+ */
+function layRowOut(rowWidth: () => number, choicesWidth: number) {
+	stubLayout((element) => {
+		const box = (width: number) => ({ left: 0, top: 0, width, height: 36 });
+		if (element.hasAttribute('data-toolbar-row')) return box(rowWidth());
+		if (element.querySelector('[data-testid="choice"]')) {
+			return box(choicesWidth);
+		}
+		if (element.parentElement?.hasAttribute('data-toolbar-row')) {
+			return box(element.getAttribute('role') === 'search' ? 0 : 80);
+		}
+		return box(0);
+	});
+}
+
+/**
+ * Renders the row for News with its own choices (12.13a).
+ *
+ * @returns The choices' stand-in, a button.
+ */
+function renderWithChoices() {
+	renderWithProviders(
+		<>
+			<PageBarSlot />
+			<TextChoices
+				kind="article"
+				search={null}
+				addressOf={addressOf}
+				onSearch={() => {}}
+				choices={
+					<button type="button" data-testid="choice">
+						Paragraphs 2
+					</button>
+				}
+			/>
+		</>,
+		{ route: '/?kind=article' }
+	);
+	return screen.getByRole('button', { name: 'Paragraphs 2' });
+}
+
+/**
+ * Whether the choices are on their own line under the bar, above the
+ * text's line.
+ *
+ * @param choices - The choices' stand-in.
+ * @returns Whether they are.
+ */
+function onTheLineBelow(choices: HTMLElement) {
+	const line = screen.getByText(
+		en.TYPING.KIND_ARTICLE_HINT.replace('{{parentSite}}', PARENT_SITE.name)
+	);
+	return (
+		!headerBar().contains(choices) &&
+		Boolean(
+			choices.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING
+		) &&
+		// a line of their own: the text's line isn't in it
+		!choices.parentElement?.contains(line)
+	);
+}
+
+describe('TextChoices, the kind\'s own choices (owner, 12.13a: "Row where it fits")', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	});
+
+	it("draws them in the bar's row where they fit, after the search, before the gear, 8 px after it as the search after the kind (gap-2)", () => {
+		// the row leaves 343 - 80 - 80 = 183 px (no gap in jsdom)
+		layRowOut(() => 343, 150);
+
+		const choices = renderWithChoices();
+
+		const bar = headerBar();
+		expect(bar).toContainElement(choices);
+		const search = within(bar).getByRole('search');
+		const gear = within(bar).getByRole('button', { name: en.TYPING.SETTINGS });
 		expect(
-			test.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING
+			search.compareDocumentPosition(choices) & Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
-		// one row: the choice, then the description, cut with "…" as before
-		// (its hidden overflow lets it shrink in the row)
-		expect(test.parentElement).toBe(line.parentElement);
-		expect(line.parentElement).toHaveClass('flex', 'items-center');
-		expect(line).toHaveClass('truncate');
-		// still the kind's description, for screen readers
-		expect(dropdown()).toHaveAccessibleDescription(en.TYPING.KIND_DRILL_HINT);
+		expect(
+			choices.compareDocumentPosition(gear) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		// the row's own gap, nothing more (ml-2 made it 16 px)
+		expect(choices.parentElement).not.toHaveClass('ml-2');
+		expect(choices.parentElement?.parentElement).toHaveClass('gap-2');
+	});
+
+	it("draws them under the bar where they don't fit, on their own line above the text's line", () => {
+		layRowOut(() => 343, 200);
+
+		expect(onTheLineBelow(renderWithChoices())).toBe(true);
+	});
+
+	it('moves them into the row when the room grows, and back out when it shrinks', () => {
+		let rowWidth = 300;
+		layRowOut(() => rowWidth, 150);
+		const { resizeAll } = stubResizeObserver();
+
+		expect(onTheLineBelow(renderWithChoices())).toBe(true);
+
+		rowWidth = 400;
+		act(() => resizeAll());
+		expect(headerBar()).toContainElement(screen.getByTestId('choice'));
+
+		rowWidth = 300;
+		act(() => resizeAll());
+		expect(onTheLineBelow(screen.getByTestId('choice'))).toBe(true);
 	});
 });

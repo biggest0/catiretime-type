@@ -56,8 +56,12 @@ const isPassageKind = (kind: string | null): kind is PassageKind =>
 
 /** What the typing page's address asks to type (plan D21, 11d, 11g). */
 export type TextRequest =
-	/** A Practice text by its number, or `null`: one to pick (a bare address). */
-	| { type: 'practice'; id: number | null }
+	/**
+	 * A Practice text by its number, or `null`: one to pick (a bare
+	 * address); as a test of so many words or seconds (12.13e), none for the
+	 * whole text.
+	 */
+	| { type: 'practice'; id: number | null; length?: PracticeLength }
 	/**
 	 * The articles a run takes its paragraphs from, in order, from paragraph
 	 * `from` (1+) of the first; none: random ones, to be written in (11g-2).
@@ -88,10 +92,13 @@ export type TextRequest =
  */
 export type ChosenRequest =
 	| Exclude<TextRequest, { type: 'practice' } | { type: 'drill' }>
-	| { type: 'practice'; id: number }
+	| { type: 'practice'; id: number; length?: PracticeLength }
 	| { type: 'drill'; id: string; test: SeededTest | null }
-	/** No Practice text holds the search (plan 11g-3b). */
-	| { type: 'noMatch'; kind: 'practice' };
+	/**
+	 * No Practice text holds the search (plan 11g-3b); a test's length kept
+	 * (12.13e), so the toolbar shows it and clearing the search keeps it.
+	 */
+	| { type: 'noMatch'; kind: 'practice'; length?: PracticeLength };
 
 /**
  * Reads what the typing page's query asks to type (`/?kind=practice&id=7`,
@@ -119,9 +126,13 @@ export function readTextRequest(params: URLSearchParams): TextRequest {
 	const kind = params.get(TYPING_QUERY.KIND);
 	const id = params.get(TYPING_QUERY.ID);
 
-	if (kind === 'practice' && id) {
+	if (kind === 'practice') {
+		// a test of it, so many words or seconds (12.13e), none for the whole
+		const length = readPracticeLength(params);
+		const test = length === null ? {} : { length };
+		if (!id) return { type: 'practice', id: null, ...test };
 		return PRACTICE_ID.test(id)
-			? { type: 'practice', id: Number(id) }
+			? { type: 'practice', id: Number(id), ...test }
 			: { type: 'notFound', kind: 'practice' };
 	}
 	if (kind === 'article') {
@@ -182,19 +193,27 @@ export function articleQuery(
 /**
  * The typing page's query for a Practice text (plan 11g): by its number,
  * or, with none, one to pick (Next's address on a Practice text), as
- * `readTextRequest` reads it back.
+ * `readTextRequest` reads it back; as a test of so many words or seconds
+ * after it (12.13e).
  *
  * @param id - The text's number; none for one to pick.
  * @param search - The search, kept last (11g-3b); none by default.
- * @returns The query, e.g. `'?kind=practice&id=7'`, `'?kind=practice'` or
- *   `'?kind=practice&id=7&q=cat'`.
+ * @param length - Its test's length; none for the whole text.
+ * @returns The query, e.g. `'?kind=practice&id=7'`, `'?kind=practice'`,
+ *   `'?kind=practice&id=7&words=25'` or `'?kind=practice&id=7&q=cat'`.
  */
 export function practiceQuery(
 	id?: number,
-	search: string | null = null
+	search: string | null = null,
+	length: PracticeLength | null = null
 ): string {
 	const params = new URLSearchParams({ [TYPING_QUERY.KIND]: 'practice' });
 	if (id !== undefined) params.set(TYPING_QUERY.ID, String(id));
+	if (length?.type === 'time') {
+		params.set(TYPING_QUERY.TIME, String(length.seconds));
+	} else if (length?.type === 'words') {
+		params.set(TYPING_QUERY.WORDS, String(length.count));
+	}
 	if (search !== null) params.set(TYPING_QUERY.SEARCH, search);
 	return `?${params}`;
 }
@@ -295,11 +314,32 @@ export const DRILL_CHUNKS = [10, 25, 50, 100] as const;
 /** A random test's length in chunks: one of `DRILL_CHUNKS`. */
 export type DrillChunks = (typeof DRILL_CHUNKS)[number];
 
+/**
+ * A Practice test's lengths in words (owner, 12.13e), a drill's chunks'
+ * four; its seconds are a drill's too (`DRILL_SECONDS`). An address's other
+ * value is read as `DEFAULT_PRACTICE_WORDS`.
+ */
+export const PRACTICE_WORDS = [10, 25, 50, 100] as const;
+
+/** A Practice test's length in words: one of `PRACTICE_WORDS`. */
+export type PracticeWords = (typeof PRACTICE_WORDS)[number];
+
+/**
+ * How long a Practice test is (owner, 12.13e): so many seconds, the texts
+ * from the one chosen on until the time is up, or so many words of them.
+ */
+export type PracticeLength =
+	| { type: 'time'; seconds: DrillSeconds }
+	| { type: 'words'; count: PracticeWords };
+
 /** A timed test's length when the address's isn't offered (owner, 3a). */
 const DEFAULT_DRILL_SECONDS: DrillSeconds = 30;
 
 /** A test's chunks when the address's count isn't offered (plan §3.5). */
 const DEFAULT_DRILL_CHUNKS: DrillChunks = 25;
+
+/** A Practice test's words when the address's count isn't offered. */
+const DEFAULT_PRACTICE_WORDS: PracticeWords = 25;
 
 /**
  * The highest seed an address holds (owner, 12.4c: 4a): six digits, so it
@@ -380,6 +420,32 @@ function readDrillTest(params: URLSearchParams): DrillTest | null {
 		length,
 		seed: seed !== null && SEED.test(seed) ? Number(seed) : null,
 	};
+}
+
+/**
+ * Reads a Practice test's length from its address (owner, 12.13e), as a
+ * drill's: `time` before `words` (the page never writes both), a length
+ * not offered its kind's default.
+ *
+ * @param params - The address's query.
+ * @returns The length, or `null` with none: the whole text.
+ */
+function readPracticeLength(params: URLSearchParams): PracticeLength | null {
+	const time = params.get(TYPING_QUERY.TIME);
+	if (time !== null) {
+		return {
+			type: 'time',
+			seconds: offered(DRILL_SECONDS, time) ?? DEFAULT_DRILL_SECONDS,
+		};
+	}
+	const words = params.get(TYPING_QUERY.WORDS);
+	if (words !== null) {
+		return {
+			type: 'words',
+			count: offered(PRACTICE_WORDS, words) ?? DEFAULT_PRACTICE_WORDS,
+		};
+	}
+	return null;
 }
 
 /**

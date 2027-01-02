@@ -1,4 +1,10 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import {
+	expect,
+	test,
+	type Locator,
+	type Page,
+	type Route,
+} from '@playwright/test';
 
 import { APP_SETTING } from '../src/constants/keys';
 import { TYPING_QUERY } from '../src/constants/routes';
@@ -13,6 +19,7 @@ import {
 	TEST_ARTICLES,
 } from './support/stubApi';
 import { clickNext, homeAddress } from './support/home';
+import { findTabKey } from './support/keyboard';
 import { spaceBetween } from './support/layout';
 
 // An article on the typing page, from its address (plan 11d): loaded in the
@@ -724,9 +731,19 @@ for (const viewport of [
 
 		// the text's line in the page, 8 px under the header, just below the
 		// choices ("the description should be closer under the control bar",
-		// 12.5j-2; 24 px from 0.7.1)
+		// 12.5j-2; 24 px from 0.7.1); on a phone, Practice's Words and
+		// Seconds (12.13e) on a line of their own first, 8 px under the
+		// header, the text's line 8 px under them
 		const line = page.getByRole('main').getByText(en.TYPING.KIND_PRACTICE_HINT);
-		expect(await spaceBetween(banner, line)).toBe(8);
+		if (wide) {
+			expect(await spaceBetween(banner, line)).toBe(8);
+		} else {
+			const choices = page
+				.getByRole('main')
+				.getByRole('group', { name: en.TYPING.WORDS_CHOICE });
+			expect(await spaceBetween(banner, choices)).toBe(8);
+			expect(await spaceBetween(choices, line)).toBe(8);
+		}
 		const window = page
 			.locator('main [aria-hidden="true"].overflow-hidden')
 			.filter({ has: page.locator('[data-index]') });
@@ -764,6 +781,213 @@ for (const viewport of [
 		expect(headerAfter!.height).toBeCloseTo(rowAfter!.height, 0);
 	});
 }
+
+// News' paragraphs in the toolbar (owner, 12.13: "if news is selected, it
+// should have another selection bar there that lets users pick 1 2 3 4
+// paragraphs"): in the header's bar's row where the closed box fits (owner,
+// 12.13a: "Row where it fits"), 8 px after the item before it, as the search
+// after the kind, the header as tall as before; opened, where it doesn't fit
+// beside the rest (375 px), it takes the row until closed
+for (const viewport of [
+	{ width: 1280, height: 900 },
+	{ width: 1024, height: 800 },
+	{ width: 768, height: 1024 },
+	{ width: 375, height: 667 },
+]) {
+	test(`News' paragraphs, in the bar's row where they fit, at ${viewport.width} px; 2 chosen types two (owner, 12.13)`, async ({
+		page,
+	}) => {
+		const tabKey = await findTabKey(page);
+		await stubArticle(page);
+		await page.setViewportSize(viewport);
+		await page.goto(ARTICLE_ADDRESS);
+		await expect(page.getByRole('textbox')).toBeAttached();
+		const banner = page.getByRole('banner');
+		const bar = banner.locator('[data-page-bar]');
+		const paragraphs = bar.getByRole('group', {
+			name: en.TYPING.SETTING_PARAGRAPHS,
+		});
+		await expect(paragraphs).toBeVisible();
+		const phone = viewport.width < 768;
+		const kind = page.getByRole('combobox', { name: en.TYPING.KIND });
+		const gear = page.getByRole('button', { name: en.TYPING.SETTINGS });
+
+		// 8 px after the search (the kind on a phone, the search hidden), as
+		// the search after the kind; the header as tall as with none
+		const before = phone ? kind : bar.getByRole('search');
+		const [previous, group, header, kindBox] = await Promise.all([
+			before.boundingBox(),
+			paragraphs.boundingBox(),
+			banner.boundingBox(),
+			kind.boundingBox(),
+		]);
+		expect(group!.x - (previous!.x + previous!.width)).toBeCloseTo(8, 0);
+		if (!phone) {
+			expect(previous!.x - (kindBox!.x + kindBox!.width)).toBeCloseTo(8, 0);
+		}
+		expect(header!.height).toBeCloseTo(phone ? 106 : 108, 0);
+
+		// closed, 1 shown (owner, 12.13a: "when clicked it'll expand out");
+		// opened by keyboard (WebKit gives a clicked button no focus), focus
+		// on 1, pressed; 2 chosen: it closes showing 2, focus back on it, and
+		// the run takes the article's two paragraphs
+		// the box's first button, open or closed
+		const toggle = paragraphs.getByRole('button').first();
+		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+		await expect(toggle).toHaveAccessibleName(
+			`${en.TYPING.SETTING_PARAGRAPHS} ${en.TYPING.PARAGRAPHS_1}`
+		);
+		await expect(paragraphs.getByRole('button')).toHaveCount(1);
+		expect(await drawnText(page)).not.toContain(TEST_ARTICLE.paragraphs.en[1]);
+		const [closedBox, gearClosed] = await Promise.all([
+			paragraphs.boundingBox(),
+			gear.boundingBox(),
+		]);
+		// the kind's colour read while it's shown (a phone's open choice hides
+		// it, and a hidden element has no role to find it by)
+		const colour = (element: Locator) =>
+			element.evaluate((node) => getComputedStyle(node).color);
+		const kindColour = await colour(kind);
+		await toggle.focus();
+		await page.keyboard.press('Enter');
+		const one = paragraphs.getByRole('button', {
+			name: en.TYPING.PARAGRAPHS_1,
+		});
+		const two = paragraphs.getByRole('button', {
+			name: en.TYPING.PARAGRAPHS_2,
+		});
+		await expect(one).toHaveAttribute('aria-pressed', 'true');
+		await expect(one).toBeFocused();
+
+		// all its text in the kind's dropdown's colour (owner, 12.13a: "we'll
+		// keep the text color the same"), the chosen number too
+		expect(await colour(toggle)).toBe(kindColour);
+		expect(await colour(one)).toBe(kindColour);
+		expect(await colour(two)).toBe(kindColour);
+
+		// open: wider, as tall, on one line
+		const openBox = await paragraphs.boundingBox();
+		expect(openBox!.width).toBeGreaterThan(closedBox!.width);
+		expect(openBox!.height).toBeCloseTo(36, 0);
+		if (phone) {
+			// too wide beside the rest: it takes the row, the kind, the
+			// search's button and the gear hidden until it closes
+			await expect(kind).toBeHidden();
+			await expect(gear).toBeHidden();
+			await expect(
+				page.getByRole('button', { name: en.TYPING.SEARCH })
+			).toBeHidden();
+			expect(openBox!.x + openBox!.width).toBeLessThanOrEqual(
+				viewport.width - 16
+			);
+		} else {
+			// beside the rest: the gear where it was, the box before it
+			expect(await gear.boundingBox()).toEqual(gearClosed);
+			expect(openBox!.x + openBox!.width).toBeLessThan(gearClosed!.x);
+		}
+		expect((await banner.boundingBox())!.height).toBeCloseTo(header!.height, 0);
+
+		await page.keyboard.press(tabKey);
+		await expect(two).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(toggle).toHaveAccessibleName(
+			`${en.TYPING.SETTING_PARAGRAPHS} ${en.TYPING.PARAGRAPHS_2}`
+		);
+		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+		await expect(toggle).toBeFocused();
+		await expect(kind).toBeVisible();
+		await expect(gear).toBeVisible();
+		await expect
+			.poll(() => drawnText(page))
+			.toContain(TEST_ARTICLE.paragraphs.en[1]);
+	});
+}
+
+// where the closed box doesn't fit in the row (320 px: the row leaves 82
+// to 112 px for 141 to 155, measured), on a line of its own under the bar,
+// 8 px above the credit, opening there
+test("News' paragraphs at 320 px: under the bar, above the credit, opening in place (owner, 12.13a)", async ({
+	page,
+}) => {
+	await stubArticle(page);
+	await page.setViewportSize({ width: 320, height: 640 });
+	await page.goto(ARTICLE_ADDRESS);
+	await expect(page.getByRole('textbox')).toBeAttached();
+	const banner = page.getByRole('banner');
+	const paragraphs = page.getByRole('group', {
+		name: en.TYPING.SETTING_PARAGRAPHS,
+	});
+	await expect(paragraphs).toBeVisible();
+
+	await expect(banner.getByRole('group')).toHaveCount(0);
+	const credit = page
+		.getByRole('main')
+		.getByText(`${en.TYPING.CREDIT_FROM} ${PARENT_SITE.name}`, {
+			exact: true,
+		});
+	expect(await spaceBetween(paragraphs, credit)).toBe(8);
+
+	// opened: in place on its line, the row as it was
+	const toggle = paragraphs.getByRole('button').first();
+	await toggle.focus();
+	await page.keyboard.press('Enter');
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+	await expect(
+		page.getByRole('combobox', { name: en.TYPING.KIND })
+	).toBeVisible();
+	const open = await paragraphs.boundingBox();
+	expect(open!.x + open!.width).toBeLessThanOrEqual(320 - 16);
+	expect(open!.height).toBeCloseTo(36, 0);
+});
+
+// narrowed, the paragraphs go below; widened again, back into the row (the
+// owner's bug, found on Drills, 12.13c: the line below's box, as wide as
+// the line, was measured in their place)
+test("News' paragraphs go back into the row when the window widens again (12.13c)", async ({
+	page,
+}) => {
+	await stubArticle(page);
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto(ARTICLE_ADDRESS);
+	await expect(page.getByRole('textbox')).toBeAttached();
+	const inBar = page
+		.getByRole('banner')
+		.locator('[data-page-bar]')
+		.getByRole('group', { name: en.TYPING.SETTING_PARAGRAPHS });
+	await expect(inBar).toBeVisible();
+
+	await page.setViewportSize({ width: 320, height: 900 });
+	await expect(inBar).toHaveCount(0);
+
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await expect(inBar).toBeVisible();
+});
+
+// open, a letter typed goes to the text, which starts the run, and closes
+// the choice, focus having left it (useTypeToFocus)
+test("News' paragraphs: a letter typed while open goes to the text and closes them (owner, 12.13a)", async ({
+	page,
+}) => {
+	await stubArticle(page);
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto(ARTICLE_ADDRESS);
+	await expect(page.getByRole('textbox')).toBeAttached();
+	const paragraphs = page.getByRole('group', {
+		name: en.TYPING.SETTING_PARAGRAPHS,
+	});
+	const toggle = paragraphs.getByRole('button').first();
+	await toggle.focus();
+	await page.keyboard.press('Enter');
+	await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+	await page.keyboard.type(TEST_ARTICLE.paragraphs.en[0][0]);
+
+	await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+	await expect(page.getByRole('textbox')).toBeFocused();
+	await expect(page.locator('main [data-index="0"]')).toHaveClass(
+		/text-typing-correct/
+	);
+});
 
 // the keyboard shortcuts on the page (owner, 12.11: "in the space between
 // the restart and new text buttons and the footer"; then, "lets space them

@@ -27,6 +27,11 @@ import type { QuoteDTO } from '@/types/quoteDto';
 import { MAIN_CONTENT_ID } from '@/utils/a11y/pageFocus';
 import { getAppSetting } from '@/utils/storage/localStorageUtils';
 import { drillText, timedDrillText } from '@/utils/typing/drills';
+import {
+	practiceWordsText,
+	timedPracticeText,
+} from '@/utils/typing/practiceRun';
+import { prepareText } from '@/utils/typing/prepareText';
 import { matchesSearch } from '@/utils/typing/textSearch';
 
 /**
@@ -742,6 +747,39 @@ function typeToTheEnd(container: HTMLElement) {
 }
 
 describe('HomePage, the paragraphs a run takes and Next (plan 11e)', () => {
+	it('offers the paragraphs on News, the saved count shown; 2 chosen types two (owner, 12.13)', async () => {
+		const user = userEvent.setup();
+		serve({ status: 200 });
+		const { drawnText } = renderAt(ARTICLE_ADDRESS);
+		await screen.findByRole('textbox');
+
+		const paragraphs = screen.getByRole('group', {
+			name: en.TYPING.SETTING_PARAGRAPHS,
+		});
+		// closed, the count shown; opened, the count pressed
+		const toggle = within(paragraphs).getByRole('button', {
+			name: `${en.TYPING.SETTING_PARAGRAPHS} ${en.TYPING.PARAGRAPHS_1}`,
+		});
+		await user.click(toggle);
+		expect(
+			within(paragraphs).getByRole('button', { name: en.TYPING.PARAGRAPHS_1 })
+		).toHaveAttribute('aria-pressed', 'true');
+		await user.click(
+			within(paragraphs).getByRole('button', { name: en.TYPING.PARAGRAPHS_2 })
+		);
+
+		expect(drawnText()).toContain('The cat won.');
+		expect(drawnText()).toContain('Nobody else ran.');
+	});
+
+	it('offers no paragraphs on a Practice text (owner, 12.13: each kind its own)', () => {
+		renderAt('/?kind=practice&id=1');
+
+		expect(
+			screen.queryByRole('group', { name: en.TYPING.SETTING_PARAGRAPHS })
+		).not.toBeInTheDocument();
+	});
+
 	it("types the article's first paragraph by default, Next to the second", async () => {
 		serve({ status: 200 });
 		const { drawnText, container } = renderAt(ARTICLE_ADDRESS);
@@ -862,15 +900,15 @@ describe('HomePage, the language switched around a run (plan 11h)', () => {
 		typeToTheEnd(container);
 		await screen.findByRole('region', { name: en.TYPING.RESULTS });
 
-		await user.click(screen.getByRole('button', { name: en.TYPING.SETTINGS }));
-		// the paragraphs under Advanced settings (12.10)
+		// in the toolbar, the dialog's row gone (12.13d)
+		const paragraphs = screen.getByRole('group', {
+			name: en.TYPING.SETTING_PARAGRAPHS,
+		});
 		await user.click(
-			screen.getByRole('button', { name: en.TYPING.SETTINGS_ADVANCED })
+			within(paragraphs).getByRole('button', { expanded: false })
 		);
 		await user.click(
-			within(
-				screen.getByRole('radiogroup', { name: en.TYPING.SETTING_PARAGRAPHS })
-			).getByRole('radio', { name: en.TYPING.PARAGRAPHS_2 })
+			within(paragraphs).getByRole('button', { name: en.TYPING.PARAGRAPHS_2 })
 		);
 
 		// the whole article, a new run: the count is part of the text asked for
@@ -900,6 +938,162 @@ async function chooseKind(
 	await user.click(kindDropdown());
 	await user.click(await screen.findByRole('option', { name }));
 }
+
+/**
+ * A text as the surface draws it, prepared as the run prepares it
+ * (relaxed: an ellipsis as three dots), one line.
+ *
+ * @param text - The text.
+ * @returns What's drawn.
+ */
+const drawnLine = (text: string) =>
+	prepareText([{ text, breakAfter: 'end' }], 'relaxed').graphemes.join('');
+
+/**
+ * Picks a length in one of a kind's groups in the toolbar: opened, then
+ * the length.
+ *
+ * @param user - The test's user.
+ * @param group - The group's name.
+ * @param length - The length, as its button reads: `'25'`.
+ */
+async function pickIn(
+	user: ReturnType<typeof userEvent.setup>,
+	group: string,
+	length: string
+) {
+	const choice = screen.getByRole('group', { name: group });
+	await user.click(within(choice).getByRole('button', { expanded: false }));
+	await user.click(within(choice).getByRole('button', { name: length }));
+}
+
+describe("HomePage, Practice's Words and Seconds (owner, 12.13e)", () => {
+	it('offers Words and Seconds on Practice, the whole text until one is on', () => {
+		const { drawnText } = renderAt('/?kind=practice&id=7');
+
+		expect(
+			screen.getByRole('group', { name: en.TYPING.WORDS_CHOICE })
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole('group', { name: en.TYPING.SECONDS })
+		).toBeInTheDocument();
+		// the whole text, its two paragraphs: a break between them
+		expect(drawnText()).toContain(PRACTICE_TEXTS[6].segments.en[1].text);
+		expect(
+			document.querySelectorAll('main [data-index] + br')
+		).not.toHaveLength(0);
+	});
+
+	it('types the first 25 words of the text, one line, once Words 25 is picked (owner: "we only show the first 25 words")', async () => {
+		const user = userEvent.setup();
+		const { drawnText, address } = renderAt('/?kind=practice&id=7');
+
+		await pickIn(user, en.TYPING.WORDS_CHOICE, '25');
+
+		await waitFor(() => expect(address()).toBe('?kind=practice&id=7&words=25'));
+		expect(drawnText()).toBe(drawnLine(practiceWordsText(7, 'en', 25)));
+		expect(document.querySelectorAll('main [data-index] + br')).toHaveLength(0);
+		// New Text: another text, the same 25 words
+		expect(
+			screen.getByRole('link', { name: en.TYPING.NEW_TEXT })
+		).toHaveAttribute('href', '/?kind=practice&words=25');
+	});
+
+	it('types a timed test once Seconds 30 is picked, the time left under the text', async () => {
+		const user = userEvent.setup();
+		const { drawnText, address } = renderAt('/?kind=practice&id=7');
+
+		await pickIn(user, en.TYPING.SECONDS, '30');
+
+		await waitFor(() => expect(address()).toBe('?kind=practice&id=7&time=30'));
+		expect(drawnText()).toBe(drawnLine(timedPracticeText(7, 'en')));
+		expect(
+			screen.getByText(en.TYPING.TIME_LEFT).parentElement
+		).toHaveTextContent(`${en.TYPING.TIME_LEFT} 0:30`);
+	});
+
+	it('goes back to the whole text when the length on is pressed again', async () => {
+		const user = userEvent.setup();
+		const { address } = renderAt('/?kind=practice&id=7&words=25');
+
+		await pickIn(user, en.TYPING.WORDS_CHOICE, '25');
+
+		await waitFor(() => expect(address()).toBe('?kind=practice&id=7'));
+	});
+});
+
+describe('HomePage, Practice\'s last choice remembered (owner, 12.13f: "Remember it, as Drills")', () => {
+	it('saves a pick, and the home page opens with it the next time, a new text picked', async () => {
+		const user = userEvent.setup();
+		const first = renderAt('/?kind=practice&id=7');
+
+		await pickIn(user, en.TYPING.SECONDS, '30');
+
+		await waitFor(() =>
+			expect(getAppSetting().typing).toMatchObject({
+				practiceMode: 'time',
+				practiceSeconds: 30,
+			})
+		);
+		first.unmount();
+
+		// another visit, to the bare address: a Practice text, timed
+		const { address } = renderAt('/');
+		await waitFor(() =>
+			expect(address()).toMatch(/^\?kind=practice&id=\d+&time=30$/)
+		);
+	});
+
+	it('opens Practice with it when Practice is chosen from another kind', async () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { practiceMode: 'words', practiceWords: 50 } })
+		);
+		const user = userEvent.setup();
+		serveDrills();
+		const { address } = renderAt('/?kind=drill&id=7');
+		await screen.findByRole('textbox');
+
+		await chooseKind(user, en.TYPING.KIND_PRACTICE);
+
+		await waitFor(() =>
+			expect(address()).toMatch(/^\?kind=practice&id=\d+&words=50$/)
+		);
+	});
+
+	it("types a shared link's text as it names it, whole, changing nothing saved", async () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { practiceMode: 'words', practiceWords: 25 } })
+		);
+		const { address } = renderAt('/?kind=practice&id=7');
+		await act(async () => {});
+
+		expect(address()).toBe('?kind=practice&id=7');
+		expect(
+			document.querySelectorAll('main [data-index] + br')
+		).not.toHaveLength(0);
+		expect(getAppSetting().typing).toMatchObject({
+			practiceMode: 'words',
+			practiceWords: 25,
+		});
+	});
+
+	it('saves the whole text when the length on is turned off', async () => {
+		const user = userEvent.setup();
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { practiceMode: 'words', practiceWords: 25 } })
+		);
+		renderAt('/?kind=practice&id=7&words=25');
+
+		await pickIn(user, en.TYPING.WORDS_CHOICE, '25');
+
+		await waitFor(() =>
+			expect(getAppSetting().typing.practiceMode).toBe('whole')
+		);
+	});
+});
 
 describe('HomePage, the row above the text (plan 11g-3a)', () => {
 	it("draws the row in the header's bar, and the text's line above the text (owner, 0.7.1)", () => {
@@ -1623,6 +1817,88 @@ describe('HomePage, a length chosen in the settings (plan 12.5d)', () => {
 	});
 });
 
+/**
+ * Picks a length in the toolbar's Length choice: opened, then the length.
+ *
+ * @param name - The length's name.
+ */
+async function pickLength(name: string) {
+	const group = screen.getByRole('group', { name: en.TYPING.SETTING_LENGTH });
+	await userEvent.click(within(group).getByRole('button', { expanded: false }));
+	await userEvent.click(within(group).getByRole('button', { name }));
+}
+
+describe('HomePage, the length in the toolbar (owner, 12.13)', () => {
+	it('offers the length on Quotes, Prose and Poems, Any shown; none on Practice or News', async () => {
+		const lengthShown = () =>
+			screen.queryByRole('button', {
+				name: `${en.TYPING.SETTING_LENGTH} ${en.TYPING.LENGTH_ANY}`,
+			});
+		servePassages();
+		for (const kind of ['poem', 'prose']) {
+			const { unmount } = renderAt(`/?kind=${kind}`);
+			await screen.findByRole('textbox');
+			expect(lengthShown()).toBeInTheDocument();
+			unmount();
+		}
+		serveQuote();
+		const quote = renderAt('/?kind=quote');
+		await screen.findByRole('textbox');
+		expect(lengthShown()).toBeInTheDocument();
+		quote.unmount();
+
+		const practice = renderAt('/?kind=practice&id=1');
+		expect(
+			screen.queryByRole('group', { name: en.TYPING.SETTING_LENGTH })
+		).not.toBeInTheDocument();
+		practice.unmount();
+		serve({ status: 200 });
+		renderAt(ARTICLE_ADDRESS);
+		await screen.findByRole('textbox');
+		expect(
+			screen.queryByRole('group', { name: en.TYPING.SETTING_LENGTH })
+		).not.toBeInTheDocument();
+	});
+
+	it('a length picked asks at once for a random poem of it, in place of the one the address names (owner, 12.13: "A new text at once")', async () => {
+		const received = servePassages();
+		const { address, drawnText } = renderAt(POEM_ADDRESS);
+		await screen.findByRole('textbox');
+		expect(received.some(({ url }) => url.includes('/random'))).toBe(false);
+
+		await pickLength(en.TYPING.LENGTH_SHORT);
+
+		await waitFor(() =>
+			expect(
+				received
+					.map(({ url }) => new URL(url))
+					.find(({ pathname }) => pathname.endsWith('/random'))
+					?.searchParams.get('length')
+			).toBe('short')
+		);
+		expect(getAppSetting().typing.lengthBand).toBe('short');
+		// the random one written in, typed
+		await waitFor(() => expect(address()).toBe(`?kind=poem&id=${POEM_ID}`));
+		await screen.findByRole('textbox');
+		expect(drawnText()).toContain('The kettle sings,');
+	});
+
+	it('a length no poem has: says so, with Any Length (owner, 12.5d: 3a)', async () => {
+		servePassages();
+		const { status } = renderAt(POEM_ADDRESS);
+		await screen.findByRole('textbox');
+
+		await pickLength(en.TYPING.LENGTH_LONG);
+
+		await waitFor(() =>
+			expect(status()).toHaveTextContent(en.TYPING.NO_LENGTH_POEM)
+		);
+		expect(
+			screen.getByRole('button', { name: en.TYPING.LENGTH_ANY_ACTION })
+		).toBeInTheDocument();
+	});
+});
+
 /** The backend's two lessons (plan 12.5e), in its order. */
 const BACKEND_DRILLS: DrillDTO[] = [
 	{
@@ -1702,6 +1978,9 @@ describe('HomePage, drills (plan 12.5e)', () => {
 		expect(lessonDropdown()).toHaveTextContent(
 			`1. ${DRILL_LESSONS[0].title.en}`
 		);
+		// one line, no break between its paragraphs, as a random test (owner,
+		// 12.13c-3: "lets just have them be continuous")
+		expect(document.querySelectorAll('main [data-index] + br')).toHaveLength(0);
 		// the kind's description in the text's line (the list closing holds it
 		// too); no search for drills
 		expect(
@@ -1829,18 +2108,31 @@ describe('HomePage, drills (plan 12.5e)', () => {
 	});
 });
 
-/** The test's dropdown (plan 12.5f: owner, 1a), in the text's line. */
-const chunksDropdown = () =>
-	screen.getByRole('combobox', { name: en.TYPING.CHUNKS });
+/**
+ * A drill's group of lengths in the toolbar (12.13c): Chunks or Seconds.
+ *
+ * @param name - The group's name.
+ * @returns The group.
+ */
+const drillGroup = (name: string) => screen.getByRole('group', { name });
 
 /**
- * A count of chunks as the test's dropdown names it.
+ * Picks how the lesson is typed in the toolbar (12.13c): a group's
+ * length, the group opened first.
  *
- * @param count - The chunks.
- * @returns E.g. `'25 chunks'`.
+ * @param user - The test's user.
+ * @param group - The group's name: Chunks or Seconds.
+ * @param length - The length, as its button reads: `'25'`.
  */
-const chunksName = (count: number) =>
-	en.TYPING.CHUNKS_RANDOM_other.replace('{{count}}', String(count));
+async function pickDrillLength(
+	user: ReturnType<typeof userEvent.setup>,
+	group: string,
+	length: string
+) {
+	const choice = drillGroup(group);
+	await user.click(within(choice).getByRole('button', { expanded: false }));
+	await user.click(within(choice).getByRole('button', { name: length }));
+}
 
 /**
  * The seed in a random test's address.
@@ -1854,19 +2146,21 @@ const seedIn = (query: string | null) => {
 };
 
 describe('HomePage, a random test of chunks (plan 12.5f)', () => {
-	it("types a test of 25 chunks once chosen in the text's line, its seed written in (owner, 12.5f: 1a)", async () => {
+	it('types a test of 25 chunks once chosen in the toolbar, its seed written in (owner, 12.13c; 12.5f: 1a)', async () => {
 		const user = userEvent.setup();
 		serveDrills();
 		const { drawnText, address } = renderAt('/?kind=drill&id=7');
 		await screen.findByRole('textbox');
-		// in the text's line, in the page: not in the header's bar
-		expect(screen.getByRole('main')).toContainElement(chunksDropdown());
-		expect(chunksDropdown()).toHaveTextContent(en.TYPING.CHUNKS_AS_WRITTEN);
-
-		await user.click(chunksDropdown());
-		await user.click(
-			await screen.findByRole('option', { name: chunksName(25) })
+		// in the header's bar (the row where it fits; jsdom measures
+		// nothing), the lesson as written: Chunks with its name alone
+		expect(document.querySelector('[data-page-bar]')).toContainElement(
+			drillGroup(en.TYPING.CHUNKS)
 		);
+		expect(
+			within(drillGroup(en.TYPING.CHUNKS)).getByRole('button')
+		).toHaveAccessibleName(en.TYPING.CHUNKS);
+
+		await pickDrillLength(user, en.TYPING.CHUNKS, '25');
 
 		await waitFor(() =>
 			expect(address()).toMatch(/^\?kind=drill&id=7&chunks=25&seed=\d+$/)
@@ -1874,7 +2168,9 @@ describe('HomePage, a random test of chunks (plan 12.5f)', () => {
 		const seed = seedIn(address())!;
 		// one line of chunks: no line's end to type
 		expect(drawnText()).toBe(drillText(DRILL_LESSONS[6], seed, 25));
-		expect(chunksDropdown()).toHaveTextContent(chunksName(25));
+		expect(
+			within(drillGroup(en.TYPING.CHUNKS)).getByRole('button')
+		).toHaveAccessibleName(`${en.TYPING.CHUNKS} 25`);
 	});
 
 	it('starts the same test again with Restart, and a new one with New Text (12.4c: 5a)', async () => {
@@ -1970,7 +2266,7 @@ describe('HomePage, a random test of chunks (plan 12.5f)', () => {
 		expect(lineStarting('\\d+ words')).toHaveTextContent(/characters$/);
 	});
 
-	it('goes back to the lesson as written with As written', async () => {
+	it('goes back to the lesson as written when its count is pressed again (owner, 12.13c-2)', async () => {
 		const user = userEvent.setup();
 		serveDrills();
 		const { drawnText, address } = renderAt(
@@ -1978,10 +2274,7 @@ describe('HomePage, a random test of chunks (plan 12.5f)', () => {
 		);
 		await screen.findByRole('textbox');
 
-		await user.click(chunksDropdown());
-		await user.click(
-			await screen.findByRole('option', { name: en.TYPING.CHUNKS_AS_WRITTEN })
-		);
+		await pickDrillLength(user, en.TYPING.CHUNKS, '25');
 
 		await waitFor(() => expect(address()).toBe('?kind=drill&id=7'));
 		expect(drawnText()).toBe(drawnLesson(DRILL_LESSONS[6].paragraphs));
@@ -1995,12 +2288,7 @@ describe('HomePage, a timed test (plan 12.5g)', () => {
 		const { drawnText, address } = renderAt('/?kind=drill&id=7');
 		await screen.findByRole('textbox');
 
-		await user.click(chunksDropdown());
-		await user.click(
-			await screen.findByRole('option', {
-				name: en.TYPING.CHUNKS_SECONDS_other.replace('{{count}}', '30'),
-			})
-		);
+		await pickDrillLength(user, en.TYPING.SECONDS, '30');
 
 		await waitFor(() =>
 			expect(address()).toMatch(/^\?kind=drill&id=7&time=30&seed=\d+$/)
@@ -2026,12 +2314,7 @@ describe('HomePage, the last drill choice remembered (plan 12.5h)', () => {
 		const first = renderAt('/?kind=drill&id=7');
 		await screen.findByRole('textbox');
 
-		await user.click(chunksDropdown());
-		await user.click(
-			await screen.findByRole('option', {
-				name: en.TYPING.CHUNKS_SECONDS_other.replace('{{count}}', '30'),
-			})
-		);
+		await pickDrillLength(user, en.TYPING.SECONDS, '30');
 
 		await waitFor(() =>
 			expect(getAppSetting().typing).toMatchObject({

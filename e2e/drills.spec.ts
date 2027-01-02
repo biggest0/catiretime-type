@@ -1,9 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { APP_SETTING } from '../src/constants/keys';
 import { TYPING_QUERY } from '../src/constants/routes';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
 import fr from '../src/i18n/fr/common.json' with { type: 'json' };
 import { clickNext } from './support/home';
+import { findTabKey } from './support/keyboard';
+import { spaceBetween } from './support/layout';
 import {
 	stubAnonymousVisitor,
 	stubDrillLessons,
@@ -50,8 +53,8 @@ function drawnText(page: Page): Promise<string> {
 }
 
 /**
- * A backend lesson as drawn: its paragraphs, a space between them (where
- * a line ends, the default since 12.9; a ↵ with Enter chosen).
+ * A backend lesson as drawn: its paragraphs, a space between them, one
+ * line (12.13c-3: no break between them, as a random test).
  *
  * @param lesson - One of `TEST_DRILLS`.
  * @returns The text drawn.
@@ -218,13 +221,29 @@ test("a language switch keeps the lesson and its run, its title in French (a les
 });
 
 /**
- * A count of chunks as the test's dropdown names it.
+ * Picks how the lesson is typed in the toolbar (12.13c): a group's length,
+ * the group opened first.
  *
- * @param count - The chunks.
- * @returns E.g. `'25 chunks'`.
+ * @param page - The typing page.
+ * @param group - The group's name: Chunks or Seconds.
+ * @param length - The length, as its button reads: `'25'`.
  */
-const chunksName = (count: number) =>
-	en.TYPING.CHUNKS_RANDOM_other.replace('{{count}}', String(count));
+async function pickLength(page: Page, group: string, length: string) {
+	const choice = page.getByRole('group', { name: group });
+	await choice.getByRole('button').first().click();
+	await choice.getByRole('button', { name: length, exact: true }).click();
+}
+
+/**
+ * A group's button, which names what it shows: `Chunks 25`, or the group's
+ * name alone when its lengths aren't in use.
+ *
+ * @param page - The typing page.
+ * @param group - The group's name.
+ * @returns Its locator.
+ */
+const groupButton = (page: Page, group: string) =>
+	page.getByRole('group', { name: group }).getByRole('button').first();
 
 /**
  * The seed in the page's address.
@@ -240,13 +259,12 @@ test('a random test of 25 chunks: its seed written in, Restart the same test, Ne
 	await page.goto(lessonAddress('7'));
 	await expect.poll(() => drawnText(page)).not.toBe('');
 
-	// in the text's line, at the top of the page (1a)
-	const testChoice = page
-		.getByRole('main')
-		.getByRole('combobox', { name: en.TYPING.CHUNKS });
-	await expect(testChoice).toHaveText(en.TYPING.CHUNKS_AS_WRITTEN);
-	await testChoice.click();
-	await page.getByRole('option', { name: chunksName(25) }).click();
+	// in the toolbar (12.13c): as written, Chunks its name alone; then 25
+	// chunks picked
+	await expect(groupButton(page, en.TYPING.CHUNKS)).toHaveAccessibleName(
+		en.TYPING.CHUNKS
+	);
+	await pickLength(page, en.TYPING.CHUNKS, '25');
 
 	await expect(page).toHaveURL(/\?kind=drill&id=7&chunks=25&seed=\d+$/);
 	await expect
@@ -280,7 +298,9 @@ test('a random test of 25 chunks: its seed written in, Restart the same test, Ne
 	await lessonDropdown(page).click();
 	await page.getByRole('option', { name: /^8\. / }).click();
 	await expect(page).toHaveURL(/\?kind=drill&id=8&chunks=25&seed=\d+$/);
-	await expect(testChoice).toHaveText(chunksName(25));
+	await expect(groupButton(page, en.TYPING.CHUNKS)).toHaveAccessibleName(
+		`${en.TYPING.CHUNKS} 25`
+	);
 
 	// Next after the finish: a new test of the same lesson (2a)
 	const eighthSeed = seedOf(page);
@@ -291,15 +311,6 @@ test('a random test of 25 chunks: its seed written in, Restart the same test, Ne
 	expect(seedOf(page)).not.toBe(eighthSeed);
 });
 
-/**
- * A timed test's length as the dropdown names it (12.5g).
- *
- * @param count - The seconds.
- * @returns E.g. `'15 seconds'`.
- */
-const secondsName = (count: number) =>
-	en.TYPING.CHUNKS_SECONDS_other.replace('{{count}}', String(count));
-
 test('a timed test of 15 seconds: the whole time until the first key, then counting down, the text growing, the run ending by itself, Restart its start (owner, 12.5g: 1a, 2a)', async ({
 	page,
 }) => {
@@ -309,11 +320,7 @@ test('a timed test of 15 seconds: the whole time until the first key, then count
 	await page.goto(lessonAddress('7'));
 	await expect.poll(() => drawnText(page)).not.toBe('');
 
-	await page
-		.getByRole('main')
-		.getByRole('combobox', { name: en.TYPING.CHUNKS })
-		.click();
-	await page.getByRole('option', { name: secondsName(15) }).click();
+	await pickLength(page, en.TYPING.SECONDS, '15');
 
 	await expect(page).toHaveURL(/\?kind=drill&id=7&time=15&seed=\d+$/);
 	// under the text, where the length is for other texts (1a), the whole
@@ -347,11 +354,7 @@ test('the last test chosen opens Drills the next time, after a reload (owner, 12
 }) => {
 	await page.goto(lessonAddress('7'));
 	await expect.poll(() => drawnText(page)).not.toBe('');
-	const choice = page
-		.getByRole('main')
-		.getByRole('combobox', { name: en.TYPING.CHUNKS });
-	await choice.click();
-	await page.getByRole('option', { name: secondsName(30) }).click();
+	await pickLength(page, en.TYPING.SECONDS, '30');
 	await expect(page).toHaveURL(/\?kind=drill&id=7&time=30&seed=\d+$/);
 
 	// another visit, on another kind: Drills opens lesson 1 with that test
@@ -361,5 +364,154 @@ test('the last test chosen opens Drills the next time, after a reload (owner, 12
 	await page.getByRole('option', { name: en.TYPING.KIND_DRILL }).click();
 
 	await expect(page).toHaveURL(/\?kind=drill&id=1&time=30&seed=\d+$/);
-	await expect(choice).toHaveText(secondsName(30));
+	await expect(groupButton(page, en.TYPING.SECONDS)).toHaveAccessibleName(
+		`${en.TYPING.SECONDS} 30`
+	);
+});
+
+// how the lesson is typed, in the toolbar (owner, 12.13: Chunks, then
+// Seconds; 12.13c-2: no As written box, the lesson itself as written): in
+// the bar's row after the lesson's dropdown where they fit (1280), 8 px
+// after it and apart; on a phone on a line of their own, 8 px above
+// Drills' description; a count pressed again turns it off
+for (const viewport of [
+	{ width: 1280, height: 900 },
+	{ width: 375, height: 667 },
+]) {
+	test(`a drill's Chunks and Seconds: in the row where they fit, else below, 8 px apart, at ${viewport.width} px (owner, 12.13c)`, async ({
+		page,
+	}) => {
+		await page.setViewportSize(viewport);
+		await page.goto(lessonAddress('7'));
+		await expect.poll(() => drawnText(page)).not.toBe('');
+		const chunks = page.getByRole('group', { name: en.TYPING.CHUNKS });
+		const seconds = page.getByRole('group', { name: en.TYPING.SECONDS });
+		await expect(groupButton(page, en.TYPING.CHUNKS)).toHaveAccessibleName(
+			en.TYPING.CHUNKS
+		);
+		const bar = page.getByRole('banner').locator('[data-page-bar]');
+		const [chunksBox, secondsBox] = await Promise.all([
+			chunks.boundingBox(),
+			seconds.boundingBox(),
+		]);
+		expect(secondsBox!.x - (chunksBox!.x + chunksBox!.width)).toBeCloseTo(8, 0);
+		if (viewport.width >= 1024) {
+			await expect(bar.getByRole('group')).toHaveCount(2);
+			const lesson = await lessonDropdown(page).boundingBox();
+			expect(chunksBox!.x - (lesson!.x + lesson!.width)).toBeCloseTo(8, 0);
+		} else {
+			await expect(bar.getByRole('group')).toHaveCount(0);
+			expect(
+				await spaceBetween(chunks, page.getByText(en.TYPING.KIND_DRILL_HINT))
+			).toBe(8);
+		}
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth - window.innerWidth
+			)
+		).toBe(0);
+
+		// 10 picked, then 10 again: off, the lesson as written
+		await pickLength(page, en.TYPING.CHUNKS, '10');
+		await expect(page).toHaveURL(/\?kind=drill&id=7&chunks=10&seed=\d+$/);
+		await pickLength(page, en.TYPING.CHUNKS, '10');
+		await expect(page).toHaveURL(/\?kind=drill&id=7$/);
+		await expect(groupButton(page, en.TYPING.CHUNKS)).toHaveAccessibleName(
+			en.TYPING.CHUNKS
+		);
+	});
+}
+
+// opened too wide beside the rest (768 px in French Modern, lesson 15's
+// long title: Seconds open 240 px, the row leaving it about 183, measured;
+// in English and in Classic it opens in place since 12.13c-2), a drill's
+// group takes the row: the kind, the lesson, Chunks and the gear hidden
+// until it closes (12.13c)
+test("a drill's Seconds opened where it doesn't fit beside the rest takes the row, Chunks hidden too, at 768 px in French Modern (12.13c)", async ({
+	page,
+}) => {
+	const tabKey = await findTabKey(page);
+	await page.addInitScript(
+		([key, visualStyle]) =>
+			localStorage.setItem(key, JSON.stringify({ visualStyle })),
+		[APP_SETTING, 'modern']
+	);
+	await page.setViewportSize({ width: 768, height: 1024 });
+	await page.goto('/fr/?kind=drill&id=15&chunks=25&seed=1');
+	await expect.poll(() => drawnText(page)).not.toBe('');
+	const bar = page.getByRole('banner').locator('[data-page-bar]');
+	const seconds = bar.getByRole('group', { name: fr.TYPING.SECONDS });
+	const others = [
+		page.getByRole('combobox', { name: fr.TYPING.KIND }),
+		lessonDropdown(page, fr.TYPING.LESSON),
+		bar.getByRole('group', { name: fr.TYPING.CHUNKS }),
+		page.getByRole('button', { name: fr.TYPING.SETTINGS }),
+	];
+	const toggle = seconds.getByRole('button').first();
+
+	await toggle.focus();
+	await page.keyboard.press('Enter');
+
+	for (const other of others) await expect(other).toBeHidden();
+	const open = await seconds.boundingBox();
+	expect(open!.x + open!.width).toBeLessThanOrEqual(768 - 16);
+	expect(open!.height).toBeCloseTo(36, 0);
+
+	// 30 picked (15 focused first, then on): a timed test, everything back
+	await page.keyboard.press(tabKey);
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/\?kind=drill&id=15&time=30&seed=\d+$/);
+	for (const other of others) await expect(other).toBeVisible();
+	await expect(toggle).toHaveAccessibleName(`${fr.TYPING.SECONDS} 30`);
+});
+
+// narrowed, the two go below; widened again, back into the row (the
+// owner's bug, 12.13c: the line below's box, as wide as the line, was
+// measured in their place, 1,248 px at 1280, so they never fit again)
+test("a drill's Chunks and Seconds go back into the row when the window widens again (12.13c)", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto(lessonAddress('7'));
+	await expect.poll(() => drawnText(page)).not.toBe('');
+	const inBar = page
+		.getByRole('banner')
+		.locator('[data-page-bar]')
+		.getByRole('group');
+	await expect(inBar).toHaveCount(2);
+
+	await page.setViewportSize({ width: 320, height: 800 });
+	await expect(inBar).toHaveCount(0);
+
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await expect(inBar).toHaveCount(2);
+});
+
+// a lesson as written is one line, its paragraphs a space apart, as a random
+// test (owner, 12.13c-3: "the built in 23, we don't need a line break, lets
+// just have them be continuous like the text generated from the chunks or
+// seconds runs"): with Enter chosen for a line's end, no ↵ and no break
+// drawn, and typed through with spaces alone
+test('a lesson as written is typed as one line, no line breaks, even with Enter chosen for line ends (owner, 12.13c-3)', async ({
+	page,
+}) => {
+	await page.addInitScript(
+		([key]) =>
+			localStorage.setItem(
+				key,
+				JSON.stringify({ typing: { lineBreaks: 'enter' } })
+			),
+		[APP_SETTING]
+	);
+	await page.goto(lessonAddress('7'));
+	await expect.poll(() => drawnText(page)).not.toBe('');
+	const drawn = await drawnText(page);
+
+	expect(drawn).not.toContain('↵');
+	await expect(page.locator('main [data-index] + br')).toHaveCount(0);
+	// typed with spaces alone to its end: the results
+	await page.keyboard.type(drawn);
+	await expect(
+		page.getByRole('region', { name: en.TYPING.RESULTS })
+	).toBeVisible();
 });

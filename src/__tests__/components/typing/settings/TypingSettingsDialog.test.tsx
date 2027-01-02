@@ -188,6 +188,9 @@ describe('TypingSettingsDialog', () => {
 			drillMode: 'written',
 			drillChunks: 25,
 			drillSeconds: 30,
+			practiceMode: 'whole',
+			practiceWords: 25,
+			practiceSeconds: 30,
 			caretStyle: 'line',
 			smoothCaret: true,
 			showLiveWpm: true,
@@ -200,78 +203,21 @@ describe('TypingSettingsDialog', () => {
 		expect(screen.getByRole('dialog')).toBeInTheDocument();
 	});
 
-	it('shows the paragraphs per article run, 1 by default, and saves a choice (plan 11e)', async () => {
+	it('has no paragraphs or length any more: each kind\'s own, in the toolbar (owner, 12.13: "Remove them from the dialog")', async () => {
 		await userEvent.click(renderSettings());
 		await openAdvanced();
 		const dialog = screen.getByRole('dialog');
-		const group = within(
-			within(dialog).getByRole('region', { name: en.TYPING.SETTING_ARTICLES })
-		).getByRole('radiogroup', { name: en.TYPING.SETTING_PARAGRAPHS });
 
 		expect(
-			within(group)
-				.getAllByRole('radio')
-				.map((radio) => radio.textContent)
-		).toEqual([
-			en.TYPING.PARAGRAPHS_1,
-			en.TYPING.PARAGRAPHS_2,
-			en.TYPING.PARAGRAPHS_3,
-			en.TYPING.PARAGRAPHS_4,
-		]);
+			within(dialog).queryByRole('radiogroup', {
+				name: en.TYPING.SETTING_PARAGRAPHS,
+			})
+		).not.toBeInTheDocument();
 		expect(
-			within(group).getByRole('radio', { checked: true })
-		).toHaveAccessibleName(en.TYPING.PARAGRAPHS_1);
-
-		await userEvent.click(
-			within(group).getByRole('radio', { name: en.TYPING.PARAGRAPHS_3 })
-		);
-
-		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
-			{ paragraphsPerRun: 3 }
-		);
-	});
-
-	it('shows the length of quotes, prose and poems, Any by default, each with its limits, and saves a choice (plan 12.5d)', async () => {
-		await userEvent.click(renderSettings());
-		await openAdvanced();
-		const dialog = screen.getByRole('dialog');
-		const section = within(dialog).getByRole('region', {
-			name: en.TYPING.SETTING_LENGTHS,
-		});
-		const group = within(section).getByRole('radiogroup', {
-			name: en.TYPING.SETTING_LENGTH,
-		});
-
-		// after the articles' paragraphs: both choose the text
-		const regions = within(dialog)
-			.getAllByRole('region')
-			.map((region) => region.getAttribute('aria-labelledby'));
-		const articles = within(dialog).getByRole('region', {
-			name: en.TYPING.SETTING_ARTICLES,
-		});
-		expect(regions.indexOf(section.getAttribute('aria-labelledby'))).toBe(
-			regions.indexOf(articles.getAttribute('aria-labelledby')) + 1
-		);
-		const radios = within(group).getAllByRole('radio');
-		expect(radios.map((radio) => radio.textContent)).toEqual([
-			en.TYPING.LENGTH_ANY,
-			en.TYPING.LENGTH_SHORT,
-			en.TYPING.LENGTH_MEDIUM,
-			en.TYPING.LENGTH_LONG,
-		]);
-		expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
-			'true',
-			'false',
-			'false',
-			'false',
-		]);
-		expect(radios[1]).toHaveAccessibleDescription(en.TYPING.LENGTH_SHORT_HINT);
-
-		await userEvent.click(radios[3]);
-
-		expect(JSON.parse(localStorage.getItem(APP_SETTING)!).typing).toMatchObject(
-			{ lengthBand: 'long' }
-		);
+			within(dialog).queryByRole('radiogroup', {
+				name: en.TYPING.SETTING_LENGTH,
+			})
+		).not.toBeInTheDocument();
 	});
 
 	it('shows the display settings with the saved choices (plan 10d)', async () => {
@@ -405,12 +351,11 @@ describe('TypingSettingsDialog', () => {
 		).toEqual([
 			en.TYPING.SETTING_ACCURACY,
 			en.TYPING.SETTING_DISPLAY,
-			en.TYPING.SETTING_ARTICLES,
-			en.TYPING.SETTING_LENGTHS,
 			en.TYPING.SHORTCUTS,
 		]);
-		// the general three still first, the others after them
-		expect(within(dialog).getAllByRole('radiogroup')).toHaveLength(11);
+		// the general three still first, the others after them (Articles' and
+		// the lengths' sections gone to the toolbar, 12.13d)
+		expect(within(dialog).getAllByRole('radiogroup')).toHaveLength(9);
 		expect(
 			within(dialog).getByRole('combobox', { name: en.TYPING.SETTING_FONT })
 		).toBeInTheDocument();

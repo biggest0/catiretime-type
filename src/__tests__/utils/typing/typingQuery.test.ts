@@ -236,6 +236,47 @@ describe('practiceQuery', () => {
 	});
 });
 
+describe('a Practice test in the address (owner, 12.13e: Words and Seconds)', () => {
+	it.each([
+		['?kind=practice&id=7&words=25', 7, { type: 'words', count: 25 }],
+		['?kind=practice&id=7&time=60', 7, { type: 'time', seconds: 60 }],
+		// New Text's and Next's address: a text to pick, the length kept
+		['?kind=practice&words=100', null, { type: 'words', count: 100 }],
+		// time before words, as a drill's (the page never writes both)
+		['?kind=practice&id=7&time=15&words=10', 7, { type: 'time', seconds: 15 }],
+		// a length not offered: its kind's default, as a drill's
+		['?kind=practice&id=7&words=33', 7, { type: 'words', count: 25 }],
+		['?kind=practice&id=7&time=45', 7, { type: 'time', seconds: 30 }],
+	])('reads %s', (query, id, length) => {
+		expect(requestFor(query)).toEqual({ type: 'practice', id, length });
+	});
+
+	it('reads no length for the whole text, and none on another kind', () => {
+		expect(requestFor('?kind=practice&id=7')).toEqual({
+			type: 'practice',
+			id: 7,
+		});
+		expect(requestFor('?words=25')).toEqual({ type: 'practice', id: null });
+	});
+
+	it('writes the length after the number, the search last, and reads it back', () => {
+		const words = { type: 'words', count: 25 } as const;
+		const time = { type: 'time', seconds: 30 } as const;
+
+		expect(practiceQuery(7, null, words)).toBe('?kind=practice&id=7&words=25');
+		expect(practiceQuery(undefined, 'cat', time)).toBe(
+			'?kind=practice&time=30&q=cat'
+		);
+		for (const length of [words, time]) {
+			expect(requestFor(practiceQuery(7, null, length))).toEqual({
+				type: 'practice',
+				id: 7,
+				length,
+			});
+		}
+	});
+});
+
 describe('the search in the address (plan 11g-3b)', () => {
 	it('reads the search, its spaces tidied', () => {
 		expect(readSearch(new URLSearchParams('?kind=article&q=cat'))).toBe('cat');

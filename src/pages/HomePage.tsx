@@ -8,7 +8,9 @@ import { TextStatus } from '@/components/typing/content/TextStatus';
 import TypingShortcuts from '@/components/typing/shortcuts/TypingShortcuts';
 import TypingPractice from '@/components/typing/TypingPractice';
 import DrillOptions from '@/components/typing/toolbar/DrillOptions';
-import DrillChunksChoice from '@/components/typing/toolbar/DrillChunksChoice';
+import TestLengthChoices from '@/components/typing/toolbar/TestLengthChoices';
+import LengthBandChoice from '@/components/typing/toolbar/LengthBandChoice';
+import ParagraphsChoice from '@/components/typing/toolbar/ParagraphsChoice';
 import TextChoices, {
 	type ShownKind,
 } from '@/components/typing/toolbar/TextChoices';
@@ -27,10 +29,15 @@ import { localePath } from '@/i18n/languageAddress';
 import { focusPageStart } from '@/utils/a11y/pageFocus';
 import { rememberedFields, rememberedTest } from '@/utils/typing/drillSetting';
 import {
+	rememberedPracticeFields,
+	rememberedPracticeLength,
+} from '@/utils/typing/practiceSetting';
+import {
 	articleQuery,
 	type DrillTest,
 	drillQuery,
 	passageQuery,
+	type PracticeLength,
 	practiceQuery,
 	quoteQuery,
 	readSearch,
@@ -144,13 +151,14 @@ const NO_LENGTH_TEXT = {
  * the last back to lesson 1. The lessons come from `useDrillLessons`: the
  * twenty built in, their file loaded only now, then the backend's. **A
  * random test** (12.5f; owner: 1a, 2a, 3a): 10, 25, 50 or 100 chunks of
- * the lesson's keys, chosen in the text's line (`DrillChunksChoice`), its
+ * the lesson's keys, chosen in the toolbar (`DrillLengthChoices`, 12.13c:
+ * As written, Chunks, Seconds; the text's line's dropdown until then), its
  * seed written in (`useChosenText`); Restart the same test, New Text and
  * Next a new one of the same lesson; another lesson keeps the length. **A
  * timed test** (12.5g; owner: 1a, 2a): 15, 30, 60 or 120 seconds, its
  * limit one of the run's settings and its text growing (the content's
  * `timeLimitMs` and `grow`), the time left under the text. **The last
- * choice is remembered** (12.5h; owner: 1a, 2a): a choice in the dropdown
+ * choice is remembered** (12.5h; owner: 1a, 2a): a pick in the toolbar
  * saves it (`rememberedFields`), and Drills chosen opens lesson 1 with it
  * (`rememberedTest`); an address with another test changes nothing saved.
  *
@@ -182,7 +190,26 @@ export default function HomePage() {
 		fontSize,
 		font,
 	} = appSetting.typing;
-	const request = useChosenText(readTextRequest(params), search);
+	// Practice's last pick (12.13f): a Practice text to pick with no length
+	// in the address (the home page, New Text with the length off) opens
+	// with it; an address naming a text is typed as it names it
+	const rememberedPractice = rememberedPracticeLength(appSetting.typing);
+	const addressed = readTextRequest(params);
+	const request = useChosenText(
+		addressed.type === 'practice' &&
+			addressed.id === null &&
+			!addressed.length &&
+			rememberedPractice
+			? { ...addressed, length: rememberedPractice }
+			: addressed,
+		search
+	);
+	// a Practice test's length, kept by New Text, Next and the search
+	// (12.13e); none for the whole text or another kind
+	const practiceLength =
+		request.type === 'practice' || request.type === 'noMatch'
+			? (request.length ?? null)
+			: null;
 	// the kind asked for: the row shows it, and "not found" uses its words
 	const kind: ShownKind =
 		request.type === 'notFound' || request.type === 'noMatch'
@@ -251,7 +278,8 @@ export default function HomePage() {
 				query = passageQuery(next.type, next.id ?? undefined, search);
 				break;
 			default:
-				query = practiceQuery(undefined, search);
+				// a new text, a test's length kept (12.13e)
+				query = practiceQuery(undefined, search, next.length ?? null);
 		}
 		return {
 			to: { pathname: localePath(PAGE_ROUTES.HOME, language), search: query },
@@ -273,7 +301,13 @@ export default function HomePage() {
 		pathname: localePath(PAGE_ROUTES.HOME, language),
 		search:
 			shown === 'practice'
-				? practiceQuery(undefined, withSearch)
+				? practiceQuery(
+						undefined,
+						withSearch,
+						// the length shown, or from another kind the last one
+						// picked (12.13f)
+						kind === 'practice' ? practiceLength : rememberedPractice
+					)
 				: shown === 'quote'
 					? quoteQuery(undefined, withSearch)
 					: shown === 'prose' || shown === 'poem'
@@ -285,6 +319,22 @@ export default function HomePage() {
 
 	// the drill's test, if it's typed as one (12.5f)
 	const drillTest = request.type === 'drill' ? request.test : null;
+
+	/**
+	 * The Practice text shown as a test of that length (12.13e), or whole.
+	 *
+	 * @param length - The test's length, or `null` for the whole text.
+	 * @returns Its address, e.g.
+	 *   `{ pathname: '/', search: '?kind=practice&id=7&words=25' }`.
+	 */
+	const practiceAddress = (length: PracticeLength | null) => ({
+		pathname: localePath(PAGE_ROUTES.HOME, language),
+		search: practiceQuery(
+			request.type === 'practice' ? request.id : undefined,
+			search,
+			length
+		),
+	});
 
 	/**
 	 * A drill lesson's address (12.5e): as written, or, during a random test,
@@ -388,14 +438,35 @@ export default function HomePage() {
 							/>
 						) : undefined
 					}
-					// how the lesson is typed, in the text's line (owner, 12.5f: 1a)
-					lineStart={
-						request.type === 'drill' ? (
-							<DrillChunksChoice
-								test={drillTest}
-								addressOf={testAddress}
+					// each kind's own, in the toolbar (owner, 12.13): News' paragraphs;
+					// the length of quotes, prose and poems, a pick a new text at
+					// once; how a drill's lesson is typed (12.13c; 12.5f's dropdown
+					// in the text's line until then)
+					choices={
+						kind === 'article' ? (
+							<ParagraphsChoice />
+						) : lengthKind !== null ? (
+							<LengthBandChoice newText={kindAddress(lengthKind, search)} />
+						) : request.type === 'drill' ? (
+							<TestLengthChoices
+								count="chunks"
+								length={drillTest?.length ?? null}
+								addressOf={(length) =>
+									testAddress(length && { length, seed: null })
+								}
 								// remembered: Drills opens with it next time (12.5h)
 								onChoose={(length) => updateTyping(rememberedFields(length))}
+							/>
+						) : kind === 'practice' ? (
+							// Words and Seconds (owner, 12.13e)
+							<TestLengthChoices
+								count="words"
+								length={practiceLength}
+								addressOf={practiceAddress}
+								// remembered: Practice opens with it next time (12.13f)
+								onChoose={(length) =>
+									updateTyping(rememberedPracticeFields(length))
+								}
 							/>
 						) : undefined
 					}

@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { TYPING_QUERY } from '../src/constants/routes';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
-import { clickNext, openAdvanced } from './support/home';
+import { clickNext } from './support/home';
+import { findTabKey } from './support/keyboard';
 import {
 	stubAnonymousVisitor,
 	stubPassage,
@@ -179,52 +180,85 @@ for (const width of [320, 375]) {
 	});
 }
 
-/**
- * Chooses a length for quotes and passages in the settings, then closes
- * them.
- *
- * @param page - The typing page.
- * @param name - The length's name.
- */
-async function chooseLength(page: Page, name: string) {
-	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
-	// the lengths under Advanced settings (12.10)
-	await openAdvanced(page);
-	await page.getByRole('radio', { name }).click();
-	await page.keyboard.press('Escape');
-	await expect(page.getByRole('dialog')).toBeHidden();
+// the length in the toolbar (owner, 12.13: "If quotes, prose, poems are
+// selected a selection of all, short, medium, long"; "A new text at once"):
+// in the bar's row where it fits, opened in place where there's room (1280)
+// or taking the row (375: the kind and the gear hidden while it's open);
+// a length picked saves it and brings a random passage of it at once
+for (const viewport of [
+	{ width: 1280, height: 900 },
+	{ width: 375, height: 667 },
+]) {
+	test(`the toolbar's Length brings a passage of the length picked at once, at ${viewport.width} px (owner, 12.13)`, async ({
+		page,
+	}) => {
+		const tabKey = await findTabKey(page);
+		const random = await stubRandomPassages(page);
+		await page.setViewportSize(viewport);
+		await page.goto(passageAddress('prose', SECOND._id));
+		await expect.poll(() => drawnText(page)).toBe(drawnProse(SECOND));
+		const length = page
+			.locator('[data-page-bar]')
+			.getByRole('group', { name: en.TYPING.SETTING_LENGTH });
+		const toggle = length.getByRole('button').first();
+		await expect(toggle).toHaveAccessibleName(
+			`${en.TYPING.SETTING_LENGTH} ${en.TYPING.LENGTH_ANY}`
+		);
+		const kind = page.getByRole('combobox', { name: en.TYPING.KIND });
+		const gear = page.getByRole('button', { name: en.TYPING.SETTINGS });
+		const gearClosed = await gear.boundingBox();
+
+		await toggle.focus();
+		await page.keyboard.press('Enter');
+		await expect(
+			length.getByRole('button', { name: en.TYPING.LENGTH_ANY })
+		).toBeFocused();
+		if (viewport.width >= 1024) {
+			// room beside the rest: the gear where it was, the box before it
+			const open = await length.boundingBox();
+			expect(await gear.boundingBox()).toEqual(gearClosed);
+			expect(open!.x + open!.width).toBeLessThan(gearClosed!.x);
+		} else {
+			await expect(kind).toBeHidden();
+			await expect(gear).toBeHidden();
+		}
+		await page.keyboard.press(tabKey);
+		await page.keyboard.press('Enter');
+
+		// saved, and a short passage at once (the one the address named was
+		// medium): its id written in, the choice closed showing Short
+		await expect(page).toHaveURL(new RegExp(`\\?kind=prose&id=${FIRST._id}$`));
+		await expect.poll(() => drawnText(page)).toBe(drawnProse(FIRST));
+		expect(random().at(-1)!.searchParams.get('length')).toBe('short');
+		await expect(toggle).toHaveAccessibleName(
+			`${en.TYPING.SETTING_LENGTH} ${en.TYPING.LENGTH_SHORT}`
+		);
+		await expect(toggle).toBeFocused();
+		await expect(kind).toBeVisible();
+		await expect(gear).toBeVisible();
+		// Back returns to the passage the length replaced
+		await page.goBack();
+		await expect.poll(() => drawnText(page)).toBe(drawnProse(SECOND));
+	});
 }
 
-test('a length chosen in the settings applies from the next text: the passage on screen stays (owner, 12.5d: 2b)', async ({
+test("the toolbar's Length with no poem of it: says so, and Any Length brings one, the choice showing Any (owner, 12.13)", async ({
 	page,
 }) => {
-	const random = await stubRandomPassages(page);
-	await page.goto(passageAddress('prose', SECOND._id));
-	await expect.poll(() => drawnText(page)).toBe(drawnProse(SECOND));
-
-	await chooseLength(page, en.TYPING.LENGTH_SHORT);
-
-	expect(await drawnText(page)).toBe(drawnProse(SECOND));
-	await page.getByRole('link', { name: en.TYPING.NEW_TEXT }).click();
-
-	await expect(page).toHaveURL(new RegExp(`\\?kind=prose&id=${FIRST._id}$`));
-	await expect.poll(() => drawnText(page)).toBe(drawnProse(FIRST));
-	expect(random().at(-1)!.searchParams.get('length')).toBe('short');
-});
-
-test('no poem of that length: says so, and Any Length brings one (owner, 12.5d: 3a)', async ({
-	page,
-}) => {
+	await page.setViewportSize({ width: 1280, height: 900 });
 	await page.goto(passageAddress('poem', POEM._id));
 	await expect.poll(() => drawnText(page)).toBe(POEM_DRAWN);
-	await chooseLength(page, en.TYPING.LENGTH_LONG);
+	const length = page.getByRole('group', { name: en.TYPING.SETTING_LENGTH });
 
-	await page.getByRole('link', { name: en.TYPING.NEW_TEXT }).click();
+	await length.getByRole('button').first().click();
+	await length.getByRole('button', { name: en.TYPING.LENGTH_LONG }).click();
 
 	await expect(page.getByRole('main')).toContainText(en.TYPING.NO_LENGTH_POEM);
 	await page.getByRole('button', { name: en.TYPING.LENGTH_ANY_ACTION }).click();
-
 	await expect.poll(() => drawnText(page)).toBe(POEM_DRAWN);
+	await expect(length.getByRole('button').first()).toHaveAccessibleName(
+		`${en.TYPING.SETTING_LENGTH} ${en.TYPING.LENGTH_ANY}`
+	);
 });
 
 test('a search finds a matching prose passage, or says none matches', async ({
