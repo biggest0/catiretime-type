@@ -174,17 +174,20 @@ describe("ToolbarChoice (12.13a: a kind's choices in the typing toolbar)", () =>
 
 /**
  * Renders the choice in a toolbar's row 300 px wide beside another item
- * 100 px wide, the choice's box as wide as given, closed and open.
+ * 100 px wide, the choice's box as wide as given, closed and open, and
+ * beside it in its slot a box as wide as given (none: 0).
  *
  * @param closedWidth - The box's width closed.
  * @param openWidth - The box's width open.
+ * @param siblingWidth - The width of the box beside it in its slot.
  * @returns The group.
  */
-function renderInRow(closedWidth: number, openWidth: number) {
+function renderInRow(closedWidth: number, openWidth: number, siblingWidth = 0) {
 	stubLayout((element) => {
 		const box = (width: number) => ({ left: 0, top: 0, width, height: 36 });
 		if (element.hasAttribute('data-toolbar-row')) return box(300);
 		if (element.dataset.testid === 'other') return box(100);
+		if (element.dataset.testid === 'sibling') return box(siblingWidth);
 		if (element.getAttribute('role') === 'group') {
 			const open = element.querySelector('[aria-expanded="true"]');
 			return box(open ? openWidth : closedWidth);
@@ -195,6 +198,7 @@ function renderInRow(closedWidth: number, openWidth: number) {
 		<div data-toolbar-row="">
 			<span data-testid="other">Kind</span>
 			<div>
+				<span data-testid="sibling">Beside</span>
 				<ToolbarChoice
 					label="Letter"
 					options={OPTIONS}
@@ -223,6 +227,15 @@ describe("ToolbarChoice in a toolbar's row (owner, 12.13a: opened, it takes the 
 		await userEvent.keyboard('{Escape}');
 		expect(toggle).toHaveAttribute('aria-expanded', 'false');
 		expect(group).not.toHaveAttribute('data-takes-row');
+	});
+
+	it("counts the boxes beside it in its slot as taken room (12.13c: a drill's three)", async () => {
+		// 300 less the other item's 100 and the box beside it's 60: 140
+		const group = renderInRow(100, 150, 60);
+
+		await openRow(group);
+
+		expect(group).toHaveAttribute('data-takes-row');
 	});
 
 	it('opened within the room, stays beside the rest', async () => {

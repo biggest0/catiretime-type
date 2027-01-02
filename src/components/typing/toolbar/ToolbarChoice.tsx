@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { LuChevronDown } from 'react-icons/lu';
 
+import { TOOLBAR_CLASSES } from '@/components/typing/toolbar/toolbarClasses';
 import { cn } from '@/lib/utils';
 import { roomLeft } from '@/utils/layout/rowRoom';
 
@@ -134,22 +135,16 @@ export default function ToolbarChoice<Value extends string>({
 
 	return (
 		// one box, the name and the options inside it (owner, 12.13a: "the
-		// label ... and the 1 2 3 4 selector should be in the same box"), drawn
-		// as the kind's dropdown is (Select's trigger): bg-muted, rounded,
-		// 36 px; a border in forced colours, where the fill vanishes. Never
-		// wider than its line: where the line is narrower than it, open (the
-		// line under the bar, French at 320 px: 333 to 360 px on 288), it
-		// wraps, taller, rather than scroll the page sideways (12.13b)
+		// label ... and the 1 2 3 4 selector should be in the same box"): the
+		// toolbar's box (TOOLBAR_CLASSES: the kind dropdown's look, 36 px,
+		// never wider than its line)
 		<div
 			ref={boxRef}
 			role="group"
 			aria-labelledby={labelId}
 			data-takes-row={open && takesRow ? '' : undefined}
 			onKeyDown={onKeyDown}
-			className={cn(
-				'flex min-h-9 max-w-full shrink-0 flex-wrap items-center gap-0.5 rounded-lg bg-muted p-1 text-sm forced-colors:border',
-				className
-			)}
+			className={cn(TOOLBAR_CLASSES.box, className)}
 		>
 			{/* the name, and closed the chosen option and a chevron. Named as
 			    its text reads ("Paragraphs 1"), written out: from its two
@@ -173,7 +168,13 @@ export default function ToolbarChoice<Value extends string>({
 			>
 				<span id={labelId}>{label}</span>
 				{!open && chosen && (
-					<span className="current-item rounded-md bg-control-active px-2.5 py-1 font-medium text-foreground shadow-sm">
+					<span
+						className={cn(
+							TOOLBAR_CLASSES.option,
+							TOOLBAR_CLASSES.chosen,
+							'font-medium'
+						)}
+					>
 						{chosen.label}
 					</span>
 				)}
@@ -205,14 +206,8 @@ export default function ToolbarChoice<Value extends string>({
 								close();
 							}}
 							className={cn(
-								// every option in the dropdown's colour, the chosen one's
-								// too (owner, 12.13a: "we'll keep the text color the same")
-								'rounded-md px-2.5 py-1 whitespace-nowrap text-foreground',
-								// current-item: underlined or bold, so the choice shows by
-								// more than its background
-								isChosen
-									? 'current-item bg-control-active shadow-sm'
-									: 'cursor-pointer'
+								TOOLBAR_CLASSES.option,
+								isChosen ? TOOLBAR_CLASSES.chosen : TOOLBAR_CLASSES.notChosen
 							)}
 						>
 							{option.label}
