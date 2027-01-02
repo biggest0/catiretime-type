@@ -763,7 +763,7 @@ for (const visualStyle of ['classic', 'modern'] as const) {
 			await description.evaluate((p) => p.scrollWidth > p.clientWidth)
 		).toBe(true);
 
-		// how the lesson is typed (12.13c: As written, Blocs, Secondes): on a
+		// how the lesson is typed (12.13c: Blocs, Secondes): on a
 		// line of their own under the bar (the row leaves them too little),
 		// each box inside the gutters; opened, the page never scrolls
 		// sideways
@@ -778,7 +778,6 @@ for (const visualStyle of ['classic', 'modern'] as const) {
 			await page.evaluate(() => document.fonts.ready);
 			await expect(page.getByRole('banner').getByRole('group')).toHaveCount(0);
 			for (const box of [
-				page.getByRole('button', { name: fr.TYPING.CHUNKS_AS_WRITTEN }),
 				page.getByRole('group', { name: fr.TYPING.CHUNKS }),
 				page.getByRole('group', { name: fr.TYPING.SECONDS }),
 			]) {
