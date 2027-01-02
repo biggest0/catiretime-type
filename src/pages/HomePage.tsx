@@ -29,6 +29,10 @@ import { localePath } from '@/i18n/languageAddress';
 import { focusPageStart } from '@/utils/a11y/pageFocus';
 import { rememberedFields, rememberedTest } from '@/utils/typing/drillSetting';
 import {
+	rememberedPracticeFields,
+	rememberedPracticeLength,
+} from '@/utils/typing/practiceSetting';
+import {
 	articleQuery,
 	type DrillTest,
 	drillQuery,
@@ -186,7 +190,20 @@ export default function HomePage() {
 		fontSize,
 		font,
 	} = appSetting.typing;
-	const request = useChosenText(readTextRequest(params), search);
+	// Practice's last pick (12.13f): a Practice text to pick with no length
+	// in the address (the home page, New Text with the length off) opens
+	// with it; an address naming a text is typed as it names it
+	const rememberedPractice = rememberedPracticeLength(appSetting.typing);
+	const addressed = readTextRequest(params);
+	const request = useChosenText(
+		addressed.type === 'practice' &&
+			addressed.id === null &&
+			!addressed.length &&
+			rememberedPractice
+			? { ...addressed, length: rememberedPractice }
+			: addressed,
+		search
+	);
 	// a Practice test's length, kept by New Text, Next and the search
 	// (12.13e); none for the whole text or another kind
 	const practiceLength =
@@ -284,7 +301,13 @@ export default function HomePage() {
 		pathname: localePath(PAGE_ROUTES.HOME, language),
 		search:
 			shown === 'practice'
-				? practiceQuery(undefined, withSearch, practiceLength)
+				? practiceQuery(
+						undefined,
+						withSearch,
+						// the length shown, or from another kind the last one
+						// picked (12.13f)
+						kind === 'practice' ? practiceLength : rememberedPractice
+					)
 				: shown === 'quote'
 					? quoteQuery(undefined, withSearch)
 					: shown === 'prose' || shown === 'poem'
@@ -440,6 +463,10 @@ export default function HomePage() {
 								count="words"
 								length={practiceLength}
 								addressOf={practiceAddress}
+								// remembered: Practice opens with it next time (12.13f)
+								onChoose={(length) =>
+									updateTyping(rememberedPracticeFields(length))
+								}
 							/>
 						) : undefined
 					}

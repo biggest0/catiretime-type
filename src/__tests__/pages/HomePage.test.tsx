@@ -1022,6 +1022,79 @@ describe("HomePage, Practice's Words and Seconds (owner, 12.13e)", () => {
 	});
 });
 
+describe('HomePage, Practice\'s last choice remembered (owner, 12.13f: "Remember it, as Drills")', () => {
+	it('saves a pick, and the home page opens with it the next time, a new text picked', async () => {
+		const user = userEvent.setup();
+		const first = renderAt('/?kind=practice&id=7');
+
+		await pickIn(user, en.TYPING.SECONDS, '30');
+
+		await waitFor(() =>
+			expect(getAppSetting().typing).toMatchObject({
+				practiceMode: 'time',
+				practiceSeconds: 30,
+			})
+		);
+		first.unmount();
+
+		// another visit, to the bare address: a Practice text, timed
+		const { address } = renderAt('/');
+		await waitFor(() =>
+			expect(address()).toMatch(/^\?kind=practice&id=\d+&time=30$/)
+		);
+	});
+
+	it('opens Practice with it when Practice is chosen from another kind', async () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { practiceMode: 'words', practiceWords: 50 } })
+		);
+		const user = userEvent.setup();
+		serveDrills();
+		const { address } = renderAt('/?kind=drill&id=7');
+		await screen.findByRole('textbox');
+
+		await chooseKind(user, en.TYPING.KIND_PRACTICE);
+
+		await waitFor(() =>
+			expect(address()).toMatch(/^\?kind=practice&id=\d+&words=50$/)
+		);
+	});
+
+	it("types a shared link's text as it names it, whole, changing nothing saved", async () => {
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { practiceMode: 'words', practiceWords: 25 } })
+		);
+		const { address } = renderAt('/?kind=practice&id=7');
+		await act(async () => {});
+
+		expect(address()).toBe('?kind=practice&id=7');
+		expect(
+			document.querySelectorAll('main [data-index] + br')
+		).not.toHaveLength(0);
+		expect(getAppSetting().typing).toMatchObject({
+			practiceMode: 'words',
+			practiceWords: 25,
+		});
+	});
+
+	it('saves the whole text when the length on is turned off', async () => {
+		const user = userEvent.setup();
+		localStorage.setItem(
+			APP_SETTING,
+			JSON.stringify({ typing: { practiceMode: 'words', practiceWords: 25 } })
+		);
+		renderAt('/?kind=practice&id=7&words=25');
+
+		await pickIn(user, en.TYPING.WORDS_CHOICE, '25');
+
+		await waitFor(() =>
+			expect(getAppSetting().typing.practiceMode).toBe('whole')
+		);
+	});
+});
+
 describe('HomePage, the row above the text (plan 11g-3a)', () => {
 	it("draws the row in the header's bar, and the text's line above the text (owner, 0.7.1)", () => {
 		renderAt('/?kind=practice&id=3');
