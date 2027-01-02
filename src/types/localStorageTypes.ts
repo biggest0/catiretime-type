@@ -4,7 +4,11 @@
 
 import type { LengthBand } from '@/types/contentTypes';
 import type { ErrorMode, LineBreaks, Typography } from '@/types/typingTypes';
-import type { DrillChunks, DrillSeconds } from '@/utils/typing/typingQuery';
+import type {
+	DrillChunks,
+	DrillSeconds,
+	PracticeWords,
+} from '@/utils/typing/typingQuery';
 
 /** The theme the visitor picked. `system` follows the OS setting. */
 export type ThemeMode = 'light' | 'dark' | 'system';
@@ -44,6 +48,13 @@ export type LengthChoice = 'any' | LengthBand;
  * random test of so many chunks, or a timed one. Drills opens with it.
  */
 export type DrillMode = 'written' | 'chunks' | 'time';
+
+/**
+ * How Practice was last typed (12.13f; owner: "Remember it, as Drills"):
+ * its whole text, a test of so many words, or a timed one. Practice opens
+ * with it.
+ */
+export type PracticeMode = 'whole' | 'words' | 'time';
 
 /**
  * The typing text's size (plan 10f)
@@ -91,6 +102,15 @@ export interface TypingSetting {
 	drillChunks: DrillChunks;
 	/** The last timed test's seconds (12.5h): kept the same way. */
 	drillSeconds: DrillSeconds;
+	/**
+	 * How Practice was last typed (12.13f, saved when picked in its toolbar):
+	 * the home page and Practice chosen open with it.
+	 */
+	practiceMode: PracticeMode;
+	/** Practice's last test's words (12.13f): kept while it's timed. */
+	practiceWords: PracticeWords;
+	/** Practice's last timed test's seconds (12.13f): kept the same way. */
+	practiceSeconds: DrillSeconds;
 	/** The caret's look (display). */
 	caretStyle: CaretStyle;
 	/**

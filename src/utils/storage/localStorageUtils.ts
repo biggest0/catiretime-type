@@ -6,6 +6,7 @@ import type {
 	FontSize,
 	LengthChoice,
 	ParagraphCount,
+	PracticeMode,
 	ThemeMode,
 	TypingFont,
 	TypingSetting,
@@ -18,6 +19,8 @@ import {
 	DRILL_SECONDS,
 	type DrillChunks,
 	type DrillSeconds,
+	PRACTICE_WORDS,
+	type PracticeWords,
 } from '@/utils/typing/typingQuery';
 
 /** The typing settings a first-time visitor gets (plan §3.5). */
@@ -34,6 +37,10 @@ const DEFAULT_TYPING: TypingSetting = {
 	drillMode: 'written',
 	drillChunks: 25,
 	drillSeconds: 30,
+	// Practice's whole text; 25 words, 30 seconds for its tests (12.13f)
+	practiceMode: 'whole',
+	practiceWords: 25,
+	practiceSeconds: 30,
 	caretStyle: 'line',
 	smoothCaret: true,
 	showLiveWpm: true,
@@ -175,6 +182,27 @@ function isDrillMode(value: unknown): value is DrillMode {
 }
 
 /**
+ * Checks that a stored value is one of the ways Practice is typed (12.13f).
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `'whole'`, `'words'` or `'time'`.
+ */
+function isPracticeMode(value: unknown): value is PracticeMode {
+	return value === 'whole' || value === 'words' || value === 'time';
+}
+
+/**
+ * Checks that a stored value is one of the word counts offered (12.13f,
+ * `PRACTICE_WORDS`), as a number.
+ *
+ * @param value - Whatever was found in storage.
+ * @returns `true` for `10`, `25`, `50` or `100`.
+ */
+function isPracticeWords(value: unknown): value is PracticeWords {
+	return PRACTICE_WORDS.some((count) => count === value);
+}
+
+/**
  * Checks that a stored value is one of the chunk counts offered (plan
  * 12.5h, `DRILL_CHUNKS`), as a number.
  *
@@ -249,6 +277,9 @@ function readTyping(stored: unknown): TypingSetting {
 		drillMode,
 		drillChunks,
 		drillSeconds,
+		practiceMode,
+		practiceWords,
+		practiceSeconds,
 		caretStyle,
 		smoothCaret,
 		showLiveWpm,
@@ -278,6 +309,16 @@ function readTyping(stored: unknown): TypingSetting {
 		drillSeconds: isDrillSeconds(drillSeconds)
 			? drillSeconds
 			: DEFAULT_TYPING.drillSeconds,
+		practiceMode: isPracticeMode(practiceMode)
+			? practiceMode
+			: DEFAULT_TYPING.practiceMode,
+		practiceWords: isPracticeWords(practiceWords)
+			? practiceWords
+			: DEFAULT_TYPING.practiceWords,
+		// the same four durations as a drill's
+		practiceSeconds: isDrillSeconds(practiceSeconds)
+			? practiceSeconds
+			: DEFAULT_TYPING.practiceSeconds,
 		caretStyle: isCaretStyle(caretStyle)
 			? caretStyle
 			: DEFAULT_TYPING.caretStyle,
