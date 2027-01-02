@@ -61,4 +61,26 @@ describe('roomLeft (12.13a: the room a toolbar row leaves an item)', () => {
 			300 - 20 - 58 - 88
 		);
 	});
+
+	it("leaves out the items beside it inside its own child too, with that child's gap (12.13c: a drill's three boxes in one slot)", () => {
+		stubLayout((element) => ({
+			left: 0,
+			top: 0,
+			width: Number(element.dataset.width ?? 0),
+			height: 36,
+		}));
+		const { element, children } = row([50, 200]);
+		const slot = children[1];
+		slot.style.columnGap = '4px';
+		const boxes = [60, 80, 40].map((width) => {
+			const box = document.createElement('div');
+			box.dataset.width = String(width);
+			slot.append(box);
+			return box;
+		});
+
+		// the middle one: 300 - 20 of padding - (50 + 8) in the row - (60 + 4)
+		// - (40 + 4) in the slot
+		expect(roomLeft(element, boxes[1])).toBe(300 - 20 - 58 - 64 - 44);
+	});
 });
