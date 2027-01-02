@@ -92,11 +92,18 @@ export const TYPING_QUERY = {
 	SEARCH: 'q',
 	/**
 	 * A drill's random test, timed: its seconds (plan 12.4c). It or `chunks`
-	 * makes a random test; with neither, the lesson is typed as written.
+	 * makes a random test; with neither, the lesson is typed as written. A
+	 * Practice test's too (12.13e), with `words`.
 	 */
 	TIME: 'time',
 	/** A drill's random test of so many chunks (owner, 12.4c: "chunks"). */
 	CHUNKS: 'chunks',
+	/**
+	 * A Practice test of so many words (owner, 12.13e: "if user selects lets
+	 * say 25 words we only show the first 25 words"); with neither it nor
+	 * `time`, the whole text.
+	 */
+	WORDS: 'words',
 	/** The random test's seed: the same seed, the same test (plan 12.4c). */
 	SEED: 'seed',
 } as const;
