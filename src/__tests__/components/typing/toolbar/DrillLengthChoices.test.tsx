@@ -70,10 +70,6 @@ function renderChoices(test: SeededTest | null) {
 /** The group of a test's lengths, by its name. */
 const group = (name: string) => screen.getByRole('group', { name });
 
-/** As written's button. */
-const asWritten = (name = en.TYPING.CHUNKS_AS_WRITTEN) =>
-	screen.getByRole('button', { name });
-
 /**
  * Picks a length in a group: opened, then the length.
  *
@@ -92,25 +88,23 @@ afterEach(async () => {
 	await i18n.changeLanguage('en');
 });
 
-describe('DrillLengthChoices (owner, 12.13: "An As written button first", then Chunks, then Seconds)', () => {
-	it('presses As written for the lesson as written, Chunks and Seconds closed with their names alone', () => {
+describe('DrillLengthChoices (owner, 12.13: Chunks, then Seconds; 12.13c-2: As written folded into the lesson)', () => {
+	it('shows the lesson as written as Chunks and Seconds closed with their names alone, no As written box (owner, 12.13c-2)', () => {
 		renderChoices(null);
 
-		expect(asWritten()).toHaveAttribute('aria-pressed', 'true');
-		expect(asWritten()).toHaveClass('current-item');
 		expect(
 			within(group(en.TYPING.CHUNKS)).getByRole('button')
 		).toHaveAccessibleName(en.TYPING.CHUNKS);
 		expect(
 			within(group(en.TYPING.SECONDS)).getByRole('button')
 		).toHaveAccessibleName(en.TYPING.SECONDS);
+		// the two groups' buttons only
+		expect(screen.getAllByRole('button')).toHaveLength(2);
 	});
 
-	it('shows a test of 25 chunks in Chunks, one chosen across the three: As written not pressed, Seconds its name alone', async () => {
+	it('shows a test of 25 chunks in Chunks, one chosen across the two: Seconds its name alone', async () => {
 		renderChoices({ length: { type: 'chunks', count: 25 }, seed: 5 });
 
-		expect(asWritten()).toHaveAttribute('aria-pressed', 'false');
-		expect(asWritten()).not.toHaveClass('current-item');
 		const chunks = within(group(en.TYPING.CHUNKS)).getByRole('button');
 		expect(chunks).toHaveAccessibleName(`${en.TYPING.CHUNKS} 25`);
 		expect(
@@ -156,7 +150,7 @@ describe('DrillLengthChoices (owner, 12.13: "An As written button first", then C
 		expect(screen.getByTestId('how')).toHaveTextContent('PUSH, in the page');
 	});
 
-	it('goes to a timed test of the seconds picked', async () => {
+	it('goes to a timed test of the seconds picked, from a test of chunks', async () => {
 		const onChoose = renderChoices({
 			length: { type: 'chunks', count: 25 },
 			seed: 5,
@@ -170,13 +164,13 @@ describe('DrillLengthChoices (owner, 12.13: "An As written button first", then C
 		);
 	});
 
-	it('goes back to the lesson as written with As written', async () => {
+	it('turns the count on off when it is pressed again: the lesson as written (owner, 12.13c-2)', async () => {
 		const onChoose = renderChoices({
-			length: { type: 'time', seconds: 30 },
+			length: { type: 'chunks', count: 25 },
 			seed: 5,
 		});
 
-		await userEvent.click(asWritten());
+		await pick(en.TYPING.CHUNKS, '25');
 
 		expect(onChoose).toHaveBeenCalledWith(null);
 		expect(screen.getByTestId('address')).toHaveTextContent(
@@ -185,30 +179,18 @@ describe('DrillLengthChoices (owner, 12.13: "An As written button first", then C
 		expect(screen.getByTestId('how')).toHaveTextContent('PUSH, in the page');
 	});
 
-	it('does nothing for the one already chosen: As written as written, 25 on a test of 25', async () => {
-		const written = renderChoices(null);
-		await userEvent.click(asWritten());
-		expect(written).not.toHaveBeenCalled();
-		expect(screen.getByTestId('how')).toHaveTextContent('POP');
-	});
-
-	it('does nothing for the count already chosen', async () => {
+	it('turns the seconds on off the same way', async () => {
 		const onChoose = renderChoices({
-			length: { type: 'chunks', count: 25 },
+			length: { type: 'time', seconds: 30 },
 			seed: 5,
 		});
 
-		await pick(en.TYPING.CHUNKS, '25');
+		await pick(en.TYPING.SECONDS, '30');
 
-		expect(onChoose).not.toHaveBeenCalled();
-		expect(screen.getByTestId('how')).toHaveTextContent('POP');
-	});
-
-	it("draws As written as the other boxes: 36 px at least, the dropdown's colour", () => {
-		renderChoices(null);
-
-		expect(asWritten().parentElement).toHaveClass('bg-muted', 'min-h-9');
-		expect(asWritten()).toHaveClass('text-foreground');
+		expect(onChoose).toHaveBeenCalledWith(null);
+		expect(screen.getByTestId('address')).toHaveTextContent(
+			/^\?kind=drill&id=7$/
+		);
 	});
 
 	it('is named in French on a French page', async () => {
@@ -216,7 +198,6 @@ describe('DrillLengthChoices (owner, 12.13: "An As written button first", then C
 
 		renderChoices(null);
 
-		expect(asWritten(fr.TYPING.CHUNKS_AS_WRITTEN)).toBeInTheDocument();
 		expect(group(fr.TYPING.CHUNKS)).toBeInTheDocument();
 		expect(group(fr.TYPING.SECONDS)).toBeInTheDocument();
 	});

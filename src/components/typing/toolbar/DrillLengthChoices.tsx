@@ -2,9 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { type To, useNavigate } from 'react-router-dom';
 
 import ToolbarChoice from '@/components/typing/toolbar/ToolbarChoice';
-import { TOOLBAR_CLASSES } from '@/components/typing/toolbar/toolbarClasses';
 import { useLanguage } from '@/hooks/useLanguage';
-import { cn } from '@/lib/utils';
 import { IN_PAGE_NAVIGATION } from '@/utils/a11y/inPageNavigation';
 import {
 	DRILL_CHUNKS,
@@ -47,25 +45,29 @@ const sameLength = (a: DrillLength | null, b: DrillLength | null) =>
 /**
  * How a drill lesson is typed, in the typing toolbar (owner, 12.13: "Drills
  * can be 2 selection bars of chunks, seconds, where only 1 is selected at a
- * time"; "An As written button first"; 12.13c, in the place of 12.5f's
- * dropdown in the text's line): **As written**, a box of one button,
- * pressed while the lesson is typed as written; **Chunks** (10, 25, 50 or
- * 100 random chunks, `DRILL_CHUNKS`) and **Seconds** (15, 30, 60 or 120,
- * `DRILL_SECONDS`), each a `ToolbarChoice`. One is chosen across the three:
- * the group in use shows its length ("Chunks 25"), the other its name alone
- * ("Seconds"). No grey for the group not in use (Claude's call, the owner
- * leaving it: its name alone tells it apart, and one text colour stays,
- * 12.13a-2).
+ * time"; 12.13c, in the place of 12.5f's dropdown in the text's line):
+ * **Chunks** (10, 25, 50 or 100 random chunks of the lesson's keys,
+ * `DRILL_CHUNKS`) and **Seconds** (15, 30, 60 or 120, `DRILL_SECONDS`),
+ * each a `ToolbarChoice`, one chosen across the two: the group in use shows
+ * its length ("Chunks 25"), the other its name alone ("Seconds"; no grey,
+ * Claude's call, the owner leaving it). **The lesson as written is neither
+ * on** (owner, 12.13c-2: "as written is not needed, we can combine it into
+ * the 1-23 drills dropdown"): the lesson chosen is typed as written until a
+ * length is picked, and **the length on, pressed again, turns it off**,
+ * back to the lesson as written (a pressed button's own way; 12.13c's As
+ * written box until then). Tests stay random (owner, of three: not the
+ * lesson cut to the count, whose first chunks are its easiest, the same
+ * every time).
  *
  * A pick goes to its test's address, its seed left for the page to pick
  * (`useChosenText`), as the page's own change (`IN_PAGE_NAVIGATION`: focus
  * stays, the page doesn't scroll), and the page is told, to remember it
- * (12.5h); the one already chosen does nothing.
+ * (12.5h).
  *
  * @param props.test - The test shown.
  * @param props.addressOf - Each test's address.
  * @param props.onChoose - Told what was picked.
- * @returns The three boxes, side by side (the caller spaces them).
+ * @returns The two boxes, side by side (the caller spaces them).
  */
 export default function DrillLengthChoices({
 	test,
@@ -79,34 +81,21 @@ export default function DrillLengthChoices({
 	const shown = test?.length ?? null;
 
 	/**
-	 * Goes to the lesson typed that way, unless it's typed that way already.
+	 * Goes to the lesson typed that way, or, for the length on, as written
+	 * (pressed again, it turns off).
 	 *
-	 * @param length - The way picked, or `null` for as written.
+	 * @param length - The length picked.
 	 */
-	const pick = (length: DrillLength | null) => {
-		if (sameLength(length, shown)) return;
-		onChoose?.(length);
-		navigate(addressOf(length === null ? null : { length, seed: null }), {
+	const pick = (length: DrillLength) => {
+		const to = sameLength(length, shown) ? null : length;
+		onChoose?.(to);
+		navigate(addressOf(to === null ? null : { length: to, seed: null }), {
 			state: IN_PAGE_NAVIGATION,
 		});
 	};
 
 	return (
 		<>
-			{/* As written: the toolbar's box, one button in it */}
-			<div className={cn(TOOLBAR_CLASSES.box, 'font-medium')}>
-				<button
-					type="button"
-					aria-pressed={shown === null}
-					onClick={() => pick(null)}
-					className={cn(
-						TOOLBAR_CLASSES.option,
-						shown === null ? TOOLBAR_CLASSES.chosen : TOOLBAR_CLASSES.notChosen
-					)}
-				>
-					{t('TYPING.CHUNKS_AS_WRITTEN')}
-				</button>
-			</div>
 			<ToolbarChoice
 				label={t('TYPING.CHUNKS')}
 				options={DRILL_CHUNKS.map((count) => ({

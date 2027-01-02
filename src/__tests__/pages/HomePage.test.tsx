@@ -1952,10 +1952,6 @@ describe('HomePage, drills (plan 12.5e)', () => {
  */
 const drillGroup = (name: string) => screen.getByRole('group', { name });
 
-/** The drill's As written button in the toolbar (12.13c). */
-const asWritten = () =>
-	screen.getByRole('button', { name: en.TYPING.CHUNKS_AS_WRITTEN });
-
 /**
  * Picks how the lesson is typed in the toolbar (12.13c): a group's
  * length, the group opened first.
@@ -1992,11 +1988,13 @@ describe('HomePage, a random test of chunks (plan 12.5f)', () => {
 		const { drawnText, address } = renderAt('/?kind=drill&id=7');
 		await screen.findByRole('textbox');
 		// in the header's bar (the row where it fits; jsdom measures
-		// nothing), As written pressed
+		// nothing), the lesson as written: Chunks with its name alone
 		expect(document.querySelector('[data-page-bar]')).toContainElement(
-			asWritten()
+			drillGroup(en.TYPING.CHUNKS)
 		);
-		expect(asWritten()).toHaveAttribute('aria-pressed', 'true');
+		expect(
+			within(drillGroup(en.TYPING.CHUNKS)).getByRole('button')
+		).toHaveAccessibleName(en.TYPING.CHUNKS);
 
 		await pickDrillLength(user, en.TYPING.CHUNKS, '25');
 
@@ -2009,7 +2007,6 @@ describe('HomePage, a random test of chunks (plan 12.5f)', () => {
 		expect(
 			within(drillGroup(en.TYPING.CHUNKS)).getByRole('button')
 		).toHaveAccessibleName(`${en.TYPING.CHUNKS} 25`);
-		expect(asWritten()).toHaveAttribute('aria-pressed', 'false');
 	});
 
 	it('starts the same test again with Restart, and a new one with New Text (12.4c: 5a)', async () => {
@@ -2105,7 +2102,7 @@ describe('HomePage, a random test of chunks (plan 12.5f)', () => {
 		expect(lineStarting('\\d+ words')).toHaveTextContent(/characters$/);
 	});
 
-	it('goes back to the lesson as written with As written', async () => {
+	it('goes back to the lesson as written when its count is pressed again (owner, 12.13c-2)', async () => {
 		const user = userEvent.setup();
 		serveDrills();
 		const { drawnText, address } = renderAt(
@@ -2113,7 +2110,7 @@ describe('HomePage, a random test of chunks (plan 12.5f)', () => {
 		);
 		await screen.findByRole('textbox');
 
-		await user.click(asWritten());
+		await pickDrillLength(user, en.TYPING.CHUNKS, '25');
 
 		await waitFor(() => expect(address()).toBe('?kind=drill&id=7'));
 		expect(drawnText()).toBe(drawnLesson(DRILL_LESSONS[6].paragraphs));
