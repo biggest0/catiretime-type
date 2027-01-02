@@ -197,3 +197,21 @@ test("Practice's length on, pressed again, gives the whole text back", async ({
 	await expect(page).toHaveURL(/\?kind=practice&id=7$/);
 	await expect(page.locator('main [data-index] + br').first()).toBeAttached();
 });
+
+// the last choice remembered (owner, 12.13f: "Remember it, as Drills"): a
+// reload of the home page opens a Practice text as that test
+test("Practice's last choice opens the home page the next time (owner, 12.13f)", async ({
+	page,
+}) => {
+	await page.goto('/?kind=practice&id=7');
+	await expect.poll(() => drawnText(page)).not.toBe('');
+
+	await pickLength(page, en.TYPING.SECONDS, '30');
+	await expect(page).toHaveURL(/\?kind=practice&id=7&time=30$/);
+
+	await page.goto('/');
+	await expect(page).toHaveURL(/\?kind=practice&id=\d+&time=30$/);
+	await expect(page.getByText(en.TYPING.TIME_LEFT).locator('..')).toHaveText(
+		`${en.TYPING.TIME_LEFT} 0:30`
+	);
+});
