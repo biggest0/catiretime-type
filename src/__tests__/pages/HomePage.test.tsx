@@ -1817,6 +1817,9 @@ describe('HomePage, drills (plan 12.5e)', () => {
 		expect(lessonDropdown()).toHaveTextContent(
 			`1. ${DRILL_LESSONS[0].title.en}`
 		);
+		// one line, no break between its paragraphs, as a random test (owner,
+		// 12.13c-3: "lets just have them be continuous")
+		expect(document.querySelectorAll('main [data-index] + br')).toHaveLength(0);
 		// the kind's description in the text's line (the list closing holds it
 		// too); no search for drills
 		expect(

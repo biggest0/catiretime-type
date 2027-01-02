@@ -1091,17 +1091,17 @@ const lesson = (id: string): ChosenRequest => ({
 });
 
 describe('useTypingContent, a drill lesson (plan 12.5e)', () => {
-	it('types a built-in lesson as written: a paragraph break between its paragraphs, no credit, Next the next lesson', async () => {
+	it('types a built-in lesson as written: one line, its paragraphs a space apart (owner, 12.13c-3), no credit, Next the next lesson', async () => {
 		fakeDrillServer();
 		const { last } = renderProbe(lesson('7'));
 
 		await waitFor(() => expect(last().status).toBe('ready'));
 		const ready = last();
-		expect(textOf(ready)).toBe(DRILL_LESSONS[6].paragraphs.join(' | '));
+		expect(textOf(ready)).toBe(DRILL_LESSONS[6].paragraphs.join(' '));
 		expect(
 			ready.status === 'ready' &&
 				ready.segments.map(({ breakAfter }) => breakAfter)
-		).toEqual(['paragraph', 'paragraph', 'end']);
+		).toEqual(['end']);
 		expect(creditedIds(ready)).toEqual([]);
 		expect(nextOf(ready)).toEqual({ type: 'drill', id: '8', test: null });
 	});
@@ -1111,7 +1111,7 @@ describe('useTypingContent, a drill lesson (plan 12.5e)', () => {
 		const { last } = renderProbe(lesson('1'));
 
 		await waitFor(() => expect(last().status).toBe('ready'));
-		expect(textOf(last())).toBe(DRILL_LESSONS[0].paragraphs.join(' | '));
+		expect(textOf(last())).toBe(DRILL_LESSONS[0].paragraphs.join(' '));
 	});
 
 	it('types a backend lesson once its list comes, by its id, Next the one after it', async () => {
@@ -1119,7 +1119,7 @@ describe('useTypingContent, a drill lesson (plan 12.5e)', () => {
 		const { last } = renderProbe(lesson(DRILLS[0]._id));
 
 		await waitFor(() => expect(last().status).toBe('ready'));
-		expect(textOf(last())).toBe(DRILLS[0].paragraphs.join(' | '));
+		expect(textOf(last())).toBe(DRILLS[0].paragraphs.join(' '));
 		expect(nextOf(last())).toEqual({
 			type: 'drill',
 			id: DRILLS[1]._id,

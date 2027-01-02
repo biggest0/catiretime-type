@@ -350,7 +350,7 @@ describe('mapPassageToTypingText (plan 12.3d)', () => {
 });
 
 describe('mapDrillLessonToSegments (plan 12.5e)', () => {
-	it('gives a lesson as written: each paragraph a segment, a paragraph break between, the end after the last', () => {
+	it('gives a lesson as written as one line, its paragraphs a space apart, as a random test is typed (owner, 12.13c-3: "we don\'t need a line break")', () => {
 		expect(
 			mapDrillLessonToSegments({
 				id: '2',
@@ -359,10 +359,6 @@ describe('mapDrillLessonToSegments (plan 12.5e)', () => {
 				newKeys: 'ei',
 				paragraphs: ['e i ei', 'de ki', 'eid ied'],
 			})
-		).toEqual([
-			{ text: 'e i ei', breakAfter: 'paragraph' },
-			{ text: 'de ki', breakAfter: 'paragraph' },
-			{ text: 'eid ied', breakAfter: 'end' },
-		]);
+		).toEqual([{ text: 'e i ei de ki eid ied', breakAfter: 'end' }]);
 	});
 });

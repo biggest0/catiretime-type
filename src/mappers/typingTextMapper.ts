@@ -202,14 +202,17 @@ export function mapPassageToTypingText(passage: PassageDetail): TypingText {
 }
 
 /**
- * A drill lesson as written, as segments (plan 12.5e): its paragraphs, as an
- * article's, a paragraph break between them (typed with Enter: ↵), the end
- * after the last. No typing text: a lesson has no credit, and the page's
+ * A drill lesson as written, as segments (plan 12.5e): **one line**, its
+ * paragraphs a space apart (owner, 12.13c-3: "we don't need a line break,
+ * lets just have them be continuous like the text generated from the
+ * chunks or seconds runs"), so it's typed as a random test is, with no
+ * Enter and no gap drawn between them; a paragraph break each until then,
+ * as an article's. No typing text: a lesson has no credit, and the page's
  * line says what Drills is.
  *
  * @param lesson - The lesson, built in or the backend's.
- * @returns One segment per paragraph.
+ * @returns One segment, the whole lesson.
  */
 export function mapDrillLessonToSegments(lesson: DrillLesson): TextSegment[] {
-	return paragraphSegments(lesson.paragraphs);
+	return [{ text: lesson.paragraphs.join(' '), breakAfter: 'end' }];
 }
