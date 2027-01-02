@@ -731,9 +731,19 @@ for (const viewport of [
 
 		// the text's line in the page, 8 px under the header, just below the
 		// choices ("the description should be closer under the control bar",
-		// 12.5j-2; 24 px from 0.7.1)
+		// 12.5j-2; 24 px from 0.7.1); on a phone, Practice's Words and
+		// Seconds (12.13e) on a line of their own first, 8 px under the
+		// header, the text's line 8 px under them
 		const line = page.getByRole('main').getByText(en.TYPING.KIND_PRACTICE_HINT);
-		expect(await spaceBetween(banner, line)).toBe(8);
+		if (wide) {
+			expect(await spaceBetween(banner, line)).toBe(8);
+		} else {
+			const choices = page
+				.getByRole('main')
+				.getByRole('group', { name: en.TYPING.WORDS_CHOICE });
+			expect(await spaceBetween(banner, choices)).toBe(8);
+			expect(await spaceBetween(choices, line)).toBe(8);
+		}
 		const window = page
 			.locator('main [aria-hidden="true"].overflow-hidden')
 			.filter({ has: page.locator('[data-index]') });

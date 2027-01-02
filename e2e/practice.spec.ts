@@ -113,3 +113,87 @@ test('a Practice search types a text holding it, focus in the text; none matchin
 	).toBeVisible();
 	await expect(field).toBeFocused();
 });
+
+/**
+ * Picks a length in one of Practice's groups in the toolbar: opened, then
+ * the length.
+ *
+ * @param page - The typing page.
+ * @param group - The group's name: Words or Seconds.
+ * @param length - The length, as its button reads: `'25'`.
+ */
+async function pickLength(page: Page, group: string, length: string) {
+	const choice = page.getByRole('group', { name: group });
+	await choice.getByRole('button').first().click();
+	await choice.getByRole('button', { name: length, exact: true }).click();
+}
+
+// Practice's Words and Seconds (owner, 12.13e: "if user selects lets say 25
+// words we only show the first 25 words ... And the time would just type 1
+// practice, then if one is finished and time is still not up we can type
+// another and so on"): in the toolbar, one line, the next texts after it
+test("Practice's Words 25: the text's first 25 words, one line, counted under it, typed to the results (owner, 12.13e)", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/?kind=practice&id=7');
+	await expect.poll(() => drawnText(page)).not.toBe('');
+	const bar = page.getByRole('banner').locator('[data-page-bar]');
+	await expect(
+		bar.getByRole('group', { name: en.TYPING.WORDS_CHOICE })
+	).toBeVisible();
+
+	await pickLength(page, en.TYPING.WORDS_CHOICE, '25');
+
+	await expect(page).toHaveURL(/\?kind=practice&id=7&words=25$/);
+	await expect(
+		page.getByText(en.TYPING.WORDS_other.replace('{{count, number}}', '25'))
+	).toBeVisible();
+	await expect(page.locator('main [data-index] + br')).toHaveCount(0);
+	const drawn = await drawnText(page);
+	await page.keyboard.type(drawn);
+	await expect(
+		page.getByRole('region', { name: en.TYPING.RESULTS })
+	).toBeVisible();
+	// Next: another text, the same 25 words
+	await clickNext(page);
+	await expect(page).toHaveURL(/\?kind=practice&id=\d+&words=25$/);
+});
+
+test("Practice's Seconds 15: the whole time until the first key, the texts growing as they're typed, the run ending by itself (owner, 12.13e)", async ({
+	page,
+}) => {
+	// a real 15 seconds, as a drill's timed test: the keys' times and the
+	// page's clock are one clock
+	test.setTimeout(60_000);
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/?kind=practice&id=7');
+	await expect.poll(() => drawnText(page)).not.toBe('');
+
+	await pickLength(page, en.TYPING.SECONDS, '15');
+
+	await expect(page).toHaveURL(/\?kind=practice&id=7&time=15$/);
+	const countdown = page.getByText(en.TYPING.TIME_LEFT).locator('..');
+	await expect(countdown).toHaveText(`${en.TYPING.TIME_LEFT} 0:15`);
+	const start = await drawnText(page);
+	// typed past what's ahead: it grows with the next texts
+	await page.keyboard.type('x'.repeat(start.length - 700));
+	await expect
+		.poll(async () => (await drawnText(page)).length)
+		.toBeGreaterThan(start.length);
+	await expect(
+		page.getByRole('region', { name: en.TYPING.RESULTS })
+	).toBeVisible({ timeout: 20_000 });
+});
+
+test("Practice's length on, pressed again, gives the whole text back", async ({
+	page,
+}) => {
+	await page.goto('/?kind=practice&id=7&words=25');
+	await expect.poll(() => drawnText(page)).not.toBe('');
+
+	await pickLength(page, en.TYPING.WORDS_CHOICE, '25');
+
+	await expect(page).toHaveURL(/\?kind=practice&id=7$/);
+	await expect(page.locator('main [data-index] + br').first()).toBeAttached();
+});
