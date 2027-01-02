@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { TYPING_QUERY } from '../src/constants/routes';
 import en from '../src/i18n/en/common.json' with { type: 'json' };
-import { clickNext, openAdvanced } from './support/home';
+import { clickNext } from './support/home';
 import { findTabKey } from './support/keyboard';
 import {
 	stubAnonymousVisitor,
@@ -179,54 +179,6 @@ for (const width of [320, 375]) {
 		]);
 	});
 }
-
-/**
- * Chooses a length for quotes and passages in the settings, then closes
- * them.
- *
- * @param page - The typing page.
- * @param name - The length's name.
- */
-async function chooseLength(page: Page, name: string) {
-	await page.getByRole('button', { name: en.TYPING.SETTINGS }).click();
-	// the lengths under Advanced settings (12.10)
-	await openAdvanced(page);
-	await page.getByRole('radio', { name }).click();
-	await page.keyboard.press('Escape');
-	await expect(page.getByRole('dialog')).toBeHidden();
-}
-
-test('a length chosen in the settings applies from the next text: the passage on screen stays (owner, 12.5d: 2b)', async ({
-	page,
-}) => {
-	const random = await stubRandomPassages(page);
-	await page.goto(passageAddress('prose', SECOND._id));
-	await expect.poll(() => drawnText(page)).toBe(drawnProse(SECOND));
-
-	await chooseLength(page, en.TYPING.LENGTH_SHORT);
-
-	expect(await drawnText(page)).toBe(drawnProse(SECOND));
-	await page.getByRole('link', { name: en.TYPING.NEW_TEXT }).click();
-
-	await expect(page).toHaveURL(new RegExp(`\\?kind=prose&id=${FIRST._id}$`));
-	await expect.poll(() => drawnText(page)).toBe(drawnProse(FIRST));
-	expect(random().at(-1)!.searchParams.get('length')).toBe('short');
-});
-
-test('no poem of that length: says so, and Any Length brings one (owner, 12.5d: 3a)', async ({
-	page,
-}) => {
-	await page.goto(passageAddress('poem', POEM._id));
-	await expect.poll(() => drawnText(page)).toBe(POEM_DRAWN);
-	await chooseLength(page, en.TYPING.LENGTH_LONG);
-
-	await page.getByRole('link', { name: en.TYPING.NEW_TEXT }).click();
-
-	await expect(page.getByRole('main')).toContainText(en.TYPING.NO_LENGTH_POEM);
-	await page.getByRole('button', { name: en.TYPING.LENGTH_ANY_ACTION }).click();
-
-	await expect.poll(() => drawnText(page)).toBe(POEM_DRAWN);
-});
 
 // the length in the toolbar (owner, 12.13: "If quotes, prose, poems are
 // selected a selection of all, short, medium, long"; "A new text at once"):
