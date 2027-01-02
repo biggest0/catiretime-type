@@ -53,8 +53,8 @@ function drawnText(page: Page): Promise<string> {
 }
 
 /**
- * A backend lesson as drawn: its paragraphs, a space between them (where
- * a line ends, the default since 12.9; a ↵ with Enter chosen).
+ * A backend lesson as drawn: its paragraphs, a space between them, one
+ * line (12.13c-3: no break between them, as a random test).
  *
  * @param lesson - One of `TEST_DRILLS`.
  * @returns The text drawn.
@@ -485,4 +485,33 @@ test("a drill's Chunks and Seconds go back into the row when the window widens a
 
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await expect(inBar).toHaveCount(2);
+});
+
+// a lesson as written is one line, its paragraphs a space apart, as a random
+// test (owner, 12.13c-3: "the built in 23, we don't need a line break, lets
+// just have them be continuous like the text generated from the chunks or
+// seconds runs"): with Enter chosen for a line's end, no ↵ and no break
+// drawn, and typed through with spaces alone
+test('a lesson as written is typed as one line, no line breaks, even with Enter chosen for line ends (owner, 12.13c-3)', async ({
+	page,
+}) => {
+	await page.addInitScript(
+		([key]) =>
+			localStorage.setItem(
+				key,
+				JSON.stringify({ typing: { lineBreaks: 'enter' } })
+			),
+		[APP_SETTING]
+	);
+	await page.goto(lessonAddress('7'));
+	await expect.poll(() => drawnText(page)).not.toBe('');
+	const drawn = await drawnText(page);
+
+	expect(drawn).not.toContain('↵');
+	await expect(page.locator('main [data-index] + br')).toHaveCount(0);
+	// typed with spaces alone to its end: the results
+	await page.keyboard.type(drawn);
+	await expect(
+		page.getByRole('region', { name: en.TYPING.RESULTS })
+	).toBeVisible();
 });
