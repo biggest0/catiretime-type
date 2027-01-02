@@ -930,6 +930,29 @@ test("News' paragraphs at 320 px: under the bar, above the credit, opening in pl
 	expect(open!.height).toBeCloseTo(36, 0);
 });
 
+// narrowed, the paragraphs go below; widened again, back into the row (the
+// owner's bug, found on Drills, 12.13c: the line below's box, as wide as
+// the line, was measured in their place)
+test("News' paragraphs go back into the row when the window widens again (12.13c)", async ({
+	page,
+}) => {
+	await stubArticle(page);
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto(ARTICLE_ADDRESS);
+	await expect(page.getByRole('textbox')).toBeAttached();
+	const inBar = page
+		.getByRole('banner')
+		.locator('[data-page-bar]')
+		.getByRole('group', { name: en.TYPING.SETTING_PARAGRAPHS });
+	await expect(inBar).toBeVisible();
+
+	await page.setViewportSize({ width: 320, height: 900 });
+	await expect(inBar).toHaveCount(0);
+
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await expect(inBar).toBeVisible();
+});
+
 // open, a letter typed goes to the text, which starts the run, and closes
 // the choice, focus having left it (useTypeToFocus)
 test("News' paragraphs: a letter typed while open goes to the text and closes them (owner, 12.13a)", async ({

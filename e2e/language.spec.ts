@@ -763,46 +763,40 @@ for (const visualStyle of ['classic', 'modern'] as const) {
 			await description.evaluate((p) => p.scrollWidth > p.clientWidth)
 		).toBe(true);
 
-		// the test's dropdown before it, on the same line (12.5f; owner, 1a):
-		// its longest choices whole, chunks and seconds (12.5g), inside the
-		// gutters
-		for (const [query, choice] of [
-			['chunks=100', fr.TYPING.CHUNKS_RANDOM_other.replace('{{count}}', '100')],
-			['time=120', fr.TYPING.CHUNKS_SECONDS_other.replace('{{count}}', '120')],
+		// how the lesson is typed (12.13c: As written, Blocs, Secondes): on a
+		// line of their own under the bar (the row leaves them too little),
+		// each box inside the gutters; opened, the page never scrolls
+		// sideways
+		for (const [query, group, value] of [
+			['chunks=100', fr.TYPING.CHUNKS, '100'],
+			['time=120', fr.TYPING.SECONDS, '120'],
 		] as const) {
 			await page.goto(`/fr/?kind=drill&id=15&${query}&seed=1`);
-			const testChoice = page.getByRole('combobox', {
-				name: fr.TYPING.CHUNKS,
-			});
-			await expect(testChoice).toHaveText(choice);
+			const choice = page.getByRole('group', { name: group });
+			const toggle = choice.getByRole('button').first();
+			await expect(toggle).toHaveAccessibleName(`${group} ${value}`);
 			await page.evaluate(() => document.fonts.ready);
-			const [choiceBox, lineBox] = await Promise.all([
-				testChoice.boundingBox(),
-				description.boundingBox(),
-			]);
-			expect(choiceBox!.x).toBeGreaterThanOrEqual(16);
-			expect(choiceBox!.x + choiceBox!.width).toBeLessThanOrEqual(lineBox!.x);
-			expect(lineBox!.x + lineBox!.width).toBeLessThanOrEqual(
-				NARROWEST - 16 + 0.5
-			);
+			await expect(page.getByRole('banner').getByRole('group')).toHaveCount(0);
+			for (const box of [
+				page.getByRole('button', { name: fr.TYPING.CHUNKS_AS_WRITTEN }),
+				page.getByRole('group', { name: fr.TYPING.CHUNKS }),
+				page.getByRole('group', { name: fr.TYPING.SECONDS }),
+			]) {
+				const drawn = await box.boundingBox();
+				expect(drawn!.x).toBeGreaterThanOrEqual(16);
+				expect(drawn!.x + drawn!.width).toBeLessThanOrEqual(
+					NARROWEST - 16 + 0.5
+				);
+			}
+			await toggle.click();
+			await expect(
+				choice.getByRole('button', { name: value, exact: true })
+			).toBeVisible();
 			expect(
-				Math.abs(
-					choiceBox!.y +
-						choiceBox!.height / 2 -
-						(lineBox!.y + lineBox!.height / 2)
+				await page.evaluate(
+					() => document.documentElement.scrollWidth - window.innerWidth
 				)
-			).toBeLessThan(1);
-			const choiceCut = await testChoice
-				.locator('[data-slot="select-value"]')
-				.evaluate((value) => {
-					const text = document.createRange();
-					text.selectNodeContents(value);
-					return (
-						text.getBoundingClientRect().width >
-						value.getBoundingClientRect().width + 0.01
-					);
-				});
-			expect(choiceCut, choice).toBe(false);
+			).toBe(0);
 			expect(
 				await description.evaluate((p) => p.scrollWidth > p.clientWidth)
 			).toBe(true);
