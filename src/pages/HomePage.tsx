@@ -8,7 +8,7 @@ import { TextStatus } from '@/components/typing/content/TextStatus';
 import TypingShortcuts from '@/components/typing/shortcuts/TypingShortcuts';
 import TypingPractice from '@/components/typing/TypingPractice';
 import DrillOptions from '@/components/typing/toolbar/DrillOptions';
-import DrillChunksChoice from '@/components/typing/toolbar/DrillChunksChoice';
+import DrillLengthChoices from '@/components/typing/toolbar/DrillLengthChoices';
 import LengthBandChoice from '@/components/typing/toolbar/LengthBandChoice';
 import ParagraphsChoice from '@/components/typing/toolbar/ParagraphsChoice';
 import TextChoices, {
@@ -146,13 +146,14 @@ const NO_LENGTH_TEXT = {
  * the last back to lesson 1. The lessons come from `useDrillLessons`: the
  * twenty built in, their file loaded only now, then the backend's. **A
  * random test** (12.5f; owner: 1a, 2a, 3a): 10, 25, 50 or 100 chunks of
- * the lesson's keys, chosen in the text's line (`DrillChunksChoice`), its
+ * the lesson's keys, chosen in the toolbar (`DrillLengthChoices`, 12.13c:
+ * As written, Chunks, Seconds; the text's line's dropdown until then), its
  * seed written in (`useChosenText`); Restart the same test, New Text and
  * Next a new one of the same lesson; another lesson keeps the length. **A
  * timed test** (12.5g; owner: 1a, 2a): 15, 30, 60 or 120 seconds, its
  * limit one of the run's settings and its text growing (the content's
  * `timeLimitMs` and `grow`), the time left under the text. **The last
- * choice is remembered** (12.5h; owner: 1a, 2a): a choice in the dropdown
+ * choice is remembered** (12.5h; owner: 1a, 2a): a pick in the toolbar
  * saves it (`rememberedFields`), and Drills chosen opens lesson 1 with it
  * (`rememberedTest`); an address with another test changes nothing saved.
  *
@@ -391,18 +392,16 @@ export default function HomePage() {
 						) : undefined
 					}
 					// each kind's own, in the toolbar (owner, 12.13): News' paragraphs;
-					// the length of quotes, prose and poems, a pick a new text at once
+					// the length of quotes, prose and poems, a pick a new text at
+					// once; how a drill's lesson is typed (12.13c; 12.5f's dropdown
+					// in the text's line until then)
 					choices={
 						kind === 'article' ? (
 							<ParagraphsChoice />
 						) : lengthKind !== null ? (
 							<LengthBandChoice newText={kindAddress(lengthKind, search)} />
-						) : undefined
-					}
-					// how the lesson is typed, in the text's line (owner, 12.5f: 1a)
-					lineStart={
-						request.type === 'drill' ? (
-							<DrillChunksChoice
+						) : request.type === 'drill' ? (
+							<DrillLengthChoices
 								test={drillTest}
 								addressOf={testAddress}
 								// remembered: Drills opens with it next time (12.5h)

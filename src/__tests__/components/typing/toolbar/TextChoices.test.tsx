@@ -62,8 +62,8 @@ function Address() {
  * @param search - The search on, if any.
  * @param credits - The text's credits, if it has any (an article's).
  * @param options - The kind's own choices, if it has any (a drill's).
- * @param lineStart - What starts the text's line, if anything (a drill's
- *   test).
+ * @param choices - The kind's choices for its texts, if it has any (a
+ *   drill's lengths, 12.13c).
  * @returns Testing Library's result.
  */
 const renderRow = (
@@ -71,7 +71,7 @@ const renderRow = (
 	search: string | null = null,
 	credits?: readonly Credit[],
 	options?: ReactNode,
-	lineStart?: ReactNode
+	choices?: ReactNode
 ) => {
 	searched = 0;
 	return renderWithProviders(
@@ -84,7 +84,7 @@ const renderRow = (
 				onSearch={() => (searched += 1)}
 				credits={credits}
 				options={options}
-				lineStart={lineStart}
+				choices={choices}
 			/>
 			<Address />
 		</>,
@@ -687,29 +687,60 @@ describe('TextChoices, drills (plan 12.5e)', () => {
 	});
 });
 
-describe("TextChoices, the text's line with a choice at its start (plan 12.5f)", () => {
-	it("draws it in the page, before what the kind is, on the line's one line (owner, 12.5f: 1a)", () => {
+describe("TextChoices, a drill's lesson and its choices (owner, 12.13c)", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	/**
+	 * Renders Drills with its lesson's dropdown and its choices' stand-in,
+	 * the row laid out: 343 px, the kind, the lesson and the gear 80 px each.
+	 *
+	 * @param choicesWidth - The choices' width.
+	 * @returns The lesson's stand-in.
+	 */
+	function renderDrill(choicesWidth: number) {
+		layRowOut(() => 343, choicesWidth);
 		renderRow(
 			'drill',
 			null,
 			undefined,
 			<button type="button">Lesson 7</button>,
-			<button type="button">25 chunks</button>
+			<button type="button" data-testid="choice">
+				As written
+			</button>
 		);
+		return screen.getByRole('button', { name: 'Lesson 7' });
+	}
 
-		const test = screen.getByRole('button', { name: '25 chunks' });
-		expect(headerBar()).not.toContainElement(test);
-		const line = screen.getByText(en.TYPING.KIND_DRILL_HINT);
-		expect(
-			test.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING
-		).toBeTruthy();
-		// one row: the choice, then the description, cut with "…" as before
-		// (its hidden overflow lets it shrink in the row)
-		expect(test.parentElement).toBe(line.parentElement);
-		expect(line.parentElement).toHaveClass('flex', 'items-center');
-		expect(line).toHaveClass('truncate');
-		// still the kind's description, for screen readers
-		expect(dropdown()).toHaveAccessibleDescription(en.TYPING.KIND_DRILL_HINT);
+	it("keeps the lesson's dropdown at its own width while the choices are in the row (shrink-0), so the room measured is the room there is", () => {
+		// the row leaves 343 - 3 × 80 = 103 px
+		const lesson = renderDrill(90);
+
+		expect(headerBar()).toContainElement(screen.getByTestId('choice'));
+		expect(lesson.parentElement).toHaveClass('shrink-0');
+		expect(lesson.parentElement).not.toHaveClass('min-w-0');
+		// 8 px between a drill's three boxes, as the row between its items
+		expect(screen.getByTestId('choice').parentElement).toHaveClass('gap-2');
+	});
+
+	it('lets it shrink with the row on a phone once the choices are below (min-w-0)', () => {
+		const lesson = renderDrill(150);
+
+		expect(headerBar()).not.toContainElement(screen.getByTestId('choice'));
+		expect(lesson.parentElement).toHaveClass('min-w-0');
+		// 8 px apart on the line below too (gap-x-4 until 12.13c)
+		expect(screen.getByTestId('choice').parentElement).toHaveClass('gap-2');
+		// as wide as they are there, not the line (w-fit, up to the line): the
+		// line's width, measured in their place, never fitted the row again
+		// once the window widened (the owner's bug, 12.13c)
+		expect(screen.getByTestId('choice').parentElement).toHaveClass(
+			'w-fit',
+			'max-w-full'
+		);
+		expect(screen.getByTestId('choice').parentElement).not.toHaveClass(
+			'gap-x-4'
+		);
 	});
 });
 

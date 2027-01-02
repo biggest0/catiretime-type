@@ -88,11 +88,6 @@ interface TextChoicesProps {
 	 */
 	options?: ReactNode;
 	/**
-	 * A choice at the start of the text's line, before what the kind is (a
-	 * drill's test, 12.5f: `DrillChunksChoice`).
-	 */
-	lineStart?: ReactNode;
-	/**
 	 * The kind's choices for its texts (12.13: News' paragraphs): in the
 	 * header's bar's row where they fit, after the search, else on their own
 	 * line above the text's line.
@@ -142,14 +137,9 @@ interface TextChoicesProps {
  * take the search's place, between the kind and the gear, on every
  * screen: a drill has no search (its text is letter groups), so neither
  * the field nor its 🔍 is drawn. On a phone they shrink to the room left,
- * their text cut with "…".
- *
- * **A choice at the start of the text's line** (`lineStart`, 12.5f: a
- * drill's test; owner, 1a) comes before what the kind is, on the line's
- * one line: the page's whole width on every screen, which the row hasn't
- * on a phone (a third dropdown there left the lesson's 19 to 43 px at
- * 320 px, measured). The description after it is cut with "…" where it
- * doesn't fit.
+ * their text cut with "…", unless the kind's choices for its texts share
+ * the row with them (12.13c: a drill's lengths), when they keep their own
+ * width, so the room the row leaves is measured as it is.
  *
  * **The kind's choices for its texts** (`choices`, owner, 12.13: "if news is
  * selected, it should have another selection bar there"; News' paragraphs,
@@ -169,7 +159,6 @@ interface TextChoicesProps {
  * @param props.onSearch - Told when a search is sent.
  * @param props.credits - The text's credits, if it has any.
  * @param props.options - The kind's own choices, if it has any.
- * @param props.lineStart - A choice at the start of the text's line.
  * @param props.choices - The kind's choices for its texts, if it has any.
  * @returns The row, drawn in the header's bar, and the text's line.
  */
@@ -180,7 +169,6 @@ export default function TextChoices({
 	onSearch,
 	credits = [],
 	options,
-	lineStart,
 	choices,
 }: TextChoicesProps) {
 	const { t } = useTranslation();
@@ -327,8 +315,17 @@ export default function TextChoices({
 							}}
 						/>
 					) : (
-						// the kind's own choices, shrinking with the row on a phone
-						<div className="flex min-w-0">{options}</div>
+						// the kind's own choices, shrinking with the row on a phone;
+						// at their own width while the choices share the row: shrunk,
+						// they'd leave the choices room the row hasn't (12.13c)
+						<div
+							className={cn(
+								'flex',
+								choices && choicesInRow ? 'shrink-0' : 'min-w-0'
+							)}
+						>
+							{options}
+						</div>
 					)}
 					{/* the kind's choices for its texts, where they fit (12.13a):
 					    the row's gap before them, as before the search; hidden
@@ -336,12 +333,14 @@ export default function TextChoices({
 					    (shrink-0): a choice wraps where its line is too narrow,
 					    and in the row it must stay one line, so that opened too
 					    wide it takes the row (12.13b: shrunk, it wrapped in the
-					    header instead, 66 px tall) */}
+					    header instead, 66 px tall). Several (a drill's three,
+					    12.13c) 8 px apart, as the row's items; one taking the
+					    row hides the others here too */}
 					{choices && choicesInRow && (
 						<div
 							ref={setChoicesBox}
 							className={cn(
-								'flex shrink-0 items-center',
+								'flex shrink-0 items-center gap-2 [&:has([data-takes-row])>:not([data-takes-row])]:hidden',
 								searchShown && 'max-md:hidden'
 							)}
 						>
@@ -381,11 +380,15 @@ export default function TextChoices({
 			    text stays above the keyboard */}
 			<div className="mb-6 md:mb-18">
 				{/* the kind's choices for its texts where the row hasn't the
-				    room: a line of their own above the text's line */}
+				    room: a line of their own above the text's line, 8 px
+				    apart as in the row (gap-x-4 until 12.13c). As wide as
+				    they are (w-fit, up to the line): useChoicesPlace measures
+				    this box, and as wide as the line it never fitted the row
+				    again once the window widened (the owner's bug, 12.13c) */}
 				{choices && !choicesInRow && (
 					<div
 						ref={setChoicesBox}
-						className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2"
+						className="mb-2 flex w-fit max-w-full flex-wrap items-center gap-2"
 					>
 						{choices}
 					</div>
@@ -398,12 +401,6 @@ export default function TextChoices({
 						</span>
 						<AttributionLine credits={credits} />
 					</>
-				) : lineStart ? (
-					// a choice before it (a drill's test, 12.5f), on the same line
-					<div className="flex items-center gap-3">
-						{lineStart}
-						{descriptionLine}
-					</div>
 				) : (
 					descriptionLine
 				)}
